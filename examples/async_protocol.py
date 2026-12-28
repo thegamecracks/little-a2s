@@ -1,4 +1,4 @@
-"""This uses the Sans-IO protocol to implement an asyncio A2S query client.
+"""Uses the Sans-IO protocol to implement an asyncio A2S query client.
 
 Example output (see host and port):
     Sent packet: ClientPacketInfo

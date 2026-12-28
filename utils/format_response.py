@@ -38,8 +38,8 @@ def format_bytes(b: bytes) -> str:
 def format_data(lines: list[str]) -> str:
     data = []
     for line in lines:
-        line, _, _ = line.partition("  ")
-        data.extend(rf"\x{c.lower()}" for c in line.split())
+        hex_data, _, _ = line.partition("  ")
+        data.extend(rf"\x{c.lower()}" for c in hex_data.split())
     return chunk_chars(data)
 
 

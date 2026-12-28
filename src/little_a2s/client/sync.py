@@ -1,6 +1,7 @@
 import logging
 import socket
 from collections.abc import Callable
+from types import TracebackType
 from typing import Self
 
 from little_a2s.client.constants import DEFAULT_TIMEOUT
@@ -85,7 +86,12 @@ class A2S:
         self._sock.__enter__()
         return self
 
-    def __exit__(self, exc_type, exc_val, tb) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         return self._sock.__exit__(exc_type, exc_val, tb)
 
     # Constructor methods
@@ -135,8 +141,8 @@ class A2S:
         else:
             addr = addresses[0]
 
-        family, type, proto, _, addr = addr
-        sock = socket.socket(family, type, proto)
+        family, sock_type, proto, _, addr = addr
+        sock = socket.socket(family, sock_type, proto)
         sock.settimeout(timeout)
         sock.connect(addr)
 
@@ -264,8 +270,9 @@ class A2S:
         return addr or self._remote_addr  # ty: ignore[invalid-explicit-return]
 
     def _get_protocol(self, addr: Address) -> A2SClientProtocol:
-        """Get the A2S protocol for the given address, creating a new one
-        if it doesn't already exist.
+        """Get the A2S protocol for the given address.
+
+        Creates a new protocol if one doesn't already exist.
 
         :param addr: The address to bind to, or None for the default protocol.
 
@@ -293,9 +300,9 @@ class A2S:
         addr: Address,
         payload: Callable[[], ClientPacket],
     ) -> ClientEventT:
-        """Use the given request function to generate an outbound packet,
-        and wait until the server responds with the given event type.
+        """Send a request and wait for the server to respond with the given event type.
 
+        Uses the given request function to generate an outbound packet.
         This automatically handles challenge responses, re-sending the request
         and waiting again.
 

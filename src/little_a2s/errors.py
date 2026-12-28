@@ -18,8 +18,7 @@ class PayloadError(ValueError, Error):
 
 
 class ChallengeError(Error):
-    """The server repeatedly challenged our client in spite of us attempting
-    to comply with their challenges.
+    """The server repeatedly challenged our client despite compliance attempts.
 
     This is a rare exception that suggests the server's A2S implementation is broken.
 

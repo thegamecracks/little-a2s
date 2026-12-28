@@ -11,8 +11,9 @@ from little_a2s.reader import Reader
 
 @dataclass(kw_only=True)
 class Arma3Rules:
-    """A deserialized set of rules, mods, and signatures for Arma 3
-    and similar Real Virtuality games like DayZ.
+    """A deserialized set of rules, mods, and signatures for Arma 3.
+
+    This also supports similar Real Virtuality games like DayZ.
 
     Reference: https://community.bistudio.com/wiki/Arma_3:_ServerBrowserProtocol3
 
@@ -211,7 +212,7 @@ class Arma3Mod:
         :raises ValueError: The data is malformed.
 
         """
-        hash = reader.read_ulong()
+        hash_ = reader.read_ulong()
 
         length = reader.read_byte()
         dlc = bool(length >> 4 & 1)
@@ -220,7 +221,7 @@ class Arma3Mod:
         name = reader.read_varchar1().decode()
 
         return cls(
-            hash=hash,
+            hash=hash_,
             dlc=dlc,
             steam_id=steam_id,
             name=name,

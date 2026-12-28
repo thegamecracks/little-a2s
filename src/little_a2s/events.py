@@ -126,7 +126,7 @@ class GoldsourceMod:
         reader.read_null()
         version = reader.read_ulong()
         size = reader.read_ulong()
-        type = GoldsourceModType(reader.read_byte())
+        mod_type = GoldsourceModType(reader.read_byte())
         dll = GoldsourceModDLL(reader.read_byte())
 
         return cls(
@@ -134,7 +134,7 @@ class GoldsourceMod:
             download_link=download_link,
             version=version,
             size=size,
-            type=type,
+            type=mod_type,
             dll=dll,
         )
 
@@ -210,14 +210,14 @@ class ClientEventInfo(ClientEvent):
         """Parse this class from a reader."""
         protocol = reader.read_byte()
         name = reader.read_null_utf8()
-        map = reader.read_null_utf8()
+        map_name = reader.read_null_utf8()
         folder = reader.read_null_utf8()
         game = reader.read_null_utf8()
-        id = reader.read_ushort()
+        app_id = reader.read_ushort()
         players = reader.read_byte()
         max_players = reader.read_byte()
         bots = reader.read_byte()
-        type = ServerType(reader.read_byte())
+        server_type = ServerType(reader.read_byte())
         environment = Environment(reader.read_byte())
         visibility = Visibility(reader.read_byte())
         vac = VAC(reader.read_byte())
@@ -234,14 +234,14 @@ class ClientEventInfo(ClientEvent):
         return cls(
             protocol=protocol,
             name=name,
-            map=map,
+            map=map_name,
             folder=folder,
             game=game,
-            id=id,
+            id=app_id,
             players=players,
             max_players=max_players,
             bots=bots,
-            type=type,
+            type=server_type,
             environment=environment,
             visibility=visibility,
             vac=vac,
@@ -288,13 +288,13 @@ class ClientEventGoldsourceInfo(ClientEvent):
         """Parse this class from a reader."""
         address = reader.read_null_utf8()
         name = reader.read_null_utf8()
-        map = reader.read_null_utf8()
+        map_name = reader.read_null_utf8()
         folder = reader.read_null_utf8()
         game = reader.read_null_utf8()
         players = reader.read_byte()
         max_players = reader.read_byte()
         protocol = reader.read_byte()
-        type = ServerType(ord(reader.read_char().lower()))
+        server_type = ServerType(ord(reader.read_char().lower()))
         environment = Environment(ord(reader.read_char().lower()))
         visibility = Visibility(reader.read_byte())
         mod = GoldsourceMod.from_reader(reader) if reader.read_byte() == 1 else None
@@ -304,13 +304,13 @@ class ClientEventGoldsourceInfo(ClientEvent):
         return cls(
             address=address,
             name=name,
-            map=map,
+            map=map_name,
             folder=folder,
             game=game,
             players=players,
             max_players=max_players,
             protocol=protocol,
-            type=type,
+            type=server_type,
             environment=environment,
             visibility=visibility,
             mod=mod,

@@ -6,6 +6,7 @@ import socket
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from functools import partial
+from types import TracebackType
 from typing import Self, cast
 
 from little_a2s.client.types import Address, ClientEventT
@@ -90,7 +91,12 @@ class AsyncA2S(asyncio.DatagramProtocol):
         await self.start()
         return self
 
-    async def __aexit__(self, exc_type, exc_val, tb):
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         await self.close()
         self._reset()
 
@@ -111,8 +117,9 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 raise RuntimeError("Connector failed to call connection_made()")
 
     async def close(self) -> None:
-        """Close the current datagram transport, raising any exception
-        if the connection improperly closed.
+        """Close the current datagram transport.
+
+        Raises any exception if the connection improperly closed.
 
         :raises RuntimeError: The transport is not connected.
 
@@ -295,8 +302,9 @@ class AsyncA2S(asyncio.DatagramProtocol):
         return addr or self._remote_addr  # ty: ignore[invalid-explicit-return]
 
     def _get_protocol(self, addr: Address) -> A2SClientProtocol:
-        """Get the A2S protocol for the given address, creating a new one
-        if it doesn't already exist.
+        """Get the A2S protocol for the given address.
+
+        Creates a new protocol if one doesn't already exist.
 
         :param addr: The address to bind to.
 

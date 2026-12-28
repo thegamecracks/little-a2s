@@ -266,13 +266,11 @@ def _print_query_results_text(results: QueryResults) -> None:
     if results.rules is not None:
         print("A2S_RULES:")
         try:
-            for k, v in results.rules.decode().items():
-                v = truncate_rule_value(v)
-                print(f"  {k}: {v}")
+            for k, raw_v in results.rules.decode().items():
+                print(f"  {k}: {truncate_rule_value(raw_v)}")
         except UnicodeDecodeError:
-            for k, v in results.rules.items():
-                v = truncate_rule_value(v)
-                print(f"  {k}: {v}")
+            for k, raw_v in results.rules.items():
+                print(f"  {k}: {truncate_rule_value(raw_v)}")
         print()
 
 

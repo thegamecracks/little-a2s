@@ -170,38 +170,38 @@ class A2SClientProtocol:
         """Create an A2S_RULES packet to send to the server."""
         return ClientPacketRules(challenge=self.challenge)
 
-    def invalidate_response(self, id: int) -> MultiPartResponse | None:
+    def invalidate_response(self, response_id: int) -> MultiPartResponse | None:
         """Invalidate an incomplete multi-part response with the given ID.
 
         This should be invoked after some sort of timeout.
 
         """
-        response = self._responses.pop(id, None)
+        response = self._responses.pop(response_id, None)
         if response:
             log.debug("Invalidated response %d", response.id)
         return response
 
     def _parse_header(self, reader: Reader) -> Header:
-        type = HeaderType(reader.read_long())
-        if type == HeaderType.SIMPLE:
+        header_type = HeaderType(reader.read_long())
+        if header_type == HeaderType.SIMPLE:
             log.debug("Parsing simple header")
             return self._parse_simple_header(reader)
-        if type == HeaderType.MULTI:
+        if header_type == HeaderType.MULTI:
             log.debug("Parsing multi-packet header")
             return self._parse_multi_header(reader)
-        assert_never(type)
+        assert_never(header_type)
 
     def _parse_simple_header(self, reader: Reader) -> Header:
         return SimpleHeader()
 
     def _parse_multi_header(self, reader: Reader) -> Header:
         # Source format
-        id = reader.read_ulong()
+        response_id = reader.read_ulong()
         total = reader.read_byte()
         current = reader.read_byte()
         size = reader.read_ushort()  # Some games omit this field!
 
-        if id >> 15:
+        if response_id >> 15:
             # Our crc32() function returns an unsigned int, so we need ulong here.
             log.debug("Payload is marked as compressed")
             decompressed_size = reader.read_ulong()
@@ -211,7 +211,7 @@ class A2SClientProtocol:
             compressed = None
 
         return MultiHeader(
-            id=id,
+            id=response_id,
             current=current,
             total=total,
             size=size,
@@ -315,8 +315,8 @@ class A2SGoldsourceClientProtocol(A2SClientProtocol):
     """
 
     def _parse_multi_header(self, reader: Reader) -> Header:
-        id = reader.read_ulong()
+        response_id = reader.read_ulong()
         number = reader.read_byte()
         current = number & 0xF0
         total = number & 0x0F
-        return MultiGoldsourceHeader(id=id, current=current, total=total)
+        return MultiGoldsourceHeader(id=response_id, current=current, total=total)
