@@ -70,7 +70,7 @@ branch = true
 source = ["src/"]
 
 [tool.pytest]
-addopts = ["--import-mode=importlib"]
+addopts = ["--cov", "--import-mode=importlib"]
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
