@@ -7,6 +7,7 @@ from tests.constants import A2S_RULES_ARMA3, A2S_RULES_DAYZ
 
 
 def test_parse_arma3_rules() -> None:
+    """Parse A2S_RULES data from an Arma 3 server."""
     event = ClientEventRules.from_reader(Reader(A2S_RULES_ARMA3[5:]))
     rules = Arma3Rules.from_rules(event)
     assert rules == Arma3Rules(
@@ -405,6 +406,7 @@ def test_parse_arma3_rules() -> None:
 
 
 def test_parse_dayz_rules() -> None:
+    """Parse A2S_RULES data from a DayZ server."""
     event = ClientEventRules.from_reader(Reader(A2S_RULES_DAYZ[5:]))
     rules = Arma3Rules.from_rules(event)
     assert rules == Arma3Rules(

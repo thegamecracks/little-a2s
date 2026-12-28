@@ -16,6 +16,7 @@ from little_a2s.reader import Reader
 if not TYPE_CHECKING:
 
     def override(func: Callable[..., object]) -> Callable[..., object]:
+        """No-op decorator used when type checking is disabled."""
         return func
 
 

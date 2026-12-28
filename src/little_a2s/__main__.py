@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 
 
 def main() -> None:
+    """Run the little-a2s command-line interface."""
     formats = [e.value for e in OutputFormat]
     formats_str = ", ".join(formats)
     parser = argparse.ArgumentParser(
@@ -144,6 +145,7 @@ class OutputFormat(StrEnum):
 
 
 def parse_address(addr: str) -> Address:
+    """Split a host:port string into a host and integer port."""
     host, _, port = addr.rpartition(":")
     # host = ip_address(host)  # IPv4 / IPv6 / DNS name validation?
     port = int(port)
@@ -151,6 +153,7 @@ def parse_address(addr: str) -> Address:
 
 
 def setup_logging(*, verbose: int) -> None:
+    """Configure root logging for the given verbosity level."""
     if verbose > 0:
         fmt = "%(levelname)-7s: %(name)-30s: %(message)s"
         root_level = logging.DEBUG
@@ -178,6 +181,7 @@ def query_addr(
     strict: bool,
     timeout: float,
 ) -> QueryResults:
+    """Query a server at the given address and return the results."""
     host, port = addr
     host = str(host)
 
@@ -224,6 +228,7 @@ def _query_addr(
 
 
 def print_query_results(results: QueryResults, *, fmt: OutputFormat) -> None:
+    """Print query results in the requested output format."""
     if fmt == OutputFormat.JSON:
         _print_query_results_json(results)
     elif fmt == OutputFormat.NONE:
@@ -281,10 +286,12 @@ def _print_query_results_text(results: QueryResults) -> None:
 
 
 def stringify_bytes(b: bytes) -> str:
+    """Convert bytes to a string, escaping non-printable bytes."""
     return "".join(c if (c := chr(n)).isprintable() else f"\\x{n:02x}" for n in b)
 
 
 def truncate_rule_value(v: bytes | str) -> str:
+    """Convert a rule value to a string truncated to a fixed length."""
     length = 80
     v = str(v)
     return v if len(v) <= length else str(v[:length]) + " [...]"

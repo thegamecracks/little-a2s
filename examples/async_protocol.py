@@ -13,7 +13,7 @@ Example output (see host and port):
     ClientEventPlayers(players=[Player(index=0, name='', score=0, duration=1948.5), ...])
     ClientEventRules(rules={b'allowedBuild': b'0', b'clientPort': b'0', ...})
 """
-# ruff: noqa: ANN001, ANN201, ANN204, D101, D102
+# ruff: noqa: ANN001, ANN201, ANN204, D101, D102, D103, D107
 
 import asyncio
 from collections.abc import Callable

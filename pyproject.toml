@@ -117,9 +117,7 @@ extend-select = [
 ignore = [
     "ARG",     # unused arguments
     "CPY",     # copyright
-    "D103",    # function docstring (TODO: resolve)
     "D105",    # magic docstring
-    "D107",    # init docstring (TODO: resolve)
     "D203",    # incorrect blank line before class
     "D213",    # multi line summary second line
     "EM101",   # raw strings in exceptions

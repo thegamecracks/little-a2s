@@ -18,6 +18,7 @@ class Reader:
     """A simple reader for parsing serialized data."""
 
     def __init__(self, data: bytes | Readable) -> None:
+        """Initialize the reader from bytes or a readable binary stream."""
         if not isinstance(data, Readable):
             data = BytesIO(data)
 

@@ -125,6 +125,7 @@ class A2SClientProtocol:
     _responses: dict[int, MultiPartResponse]
 
     def __init__(self, *, challenge: int = -1) -> None:
+        """Initialize the protocol with the given challenge sequence."""
         self.challenge = challenge
 
         self._events = []

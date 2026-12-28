@@ -16,6 +16,7 @@ b"\x30\x2e\x30\x2e\x30\x00"
 
 
 def main() -> None:
+    """Read and format hex dumps from standard input."""
     lines = []
     while True:
         line = input(": ")
@@ -31,11 +32,13 @@ def main() -> None:
 
 
 def format_bytes(b: bytes) -> str:
+    """Format bytes as a chunked Python bytes literal."""
     data = [rf"\x{n:02x}" for n in b]
     return chunk_chars(data)
 
 
 def format_data(lines: list[str]) -> str:
+    """Format documentation hex dump lines as a chunked Python bytes literal."""
     data = []
     for line in lines:
         hex_data, _, _ = line.partition("  ")
@@ -44,6 +47,7 @@ def format_data(lines: list[str]) -> str:
 
 
 def chunk_chars(data: list[str]) -> str:
+    """Join string chunks into Python bytes literal lines."""
     chunks = [data[i : i + 18] for i in range(0, len(data), 18)]
     chunks = [f'b"{"".join(c)}"' for c in chunks]
     return "\n".join(chunks)

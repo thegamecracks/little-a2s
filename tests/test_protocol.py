@@ -19,6 +19,7 @@ from tests.constants import (
 
 
 def test_single_packets() -> None:
+    """Process single-packet server responses into client events."""
     source = A2SClientProtocol()
     source.receive_datagram(S2C_CHALLENGE)
     source.receive_datagram(A2S_INFO_COUNTERSTRIKE_SOURCE)
@@ -39,6 +40,7 @@ def test_single_packets() -> None:
 
 
 def test_protocol_challenge() -> None:
+    """Update the challenge sequence from S2C_CHALLENGE responses."""
     protocol = A2SClientProtocol()
     assert protocol.challenge == -1
     assert protocol.info().challenge == -1

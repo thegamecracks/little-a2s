@@ -29,6 +29,7 @@ log = logging.getLogger(__name__)
 if not TYPE_CHECKING:
 
     def override(func: Callable[..., object]) -> Callable[..., object]:
+        """No-op decorator used when type checking is disabled."""
         return func
 
 
@@ -83,6 +84,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self,
         connector: Callable[[Self], Awaitable[Address | None]],
     ) -> None:
+        """Initialize the client with the given transport connector."""
         self.connector = connector
 
         self._lock = asyncio.Lock()

@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 if not TYPE_CHECKING:
 
     def override(func: Callable[..., object]) -> Callable[..., object]:
+        """No-op decorator used when type checking is disabled."""
         return func
 
 
@@ -84,6 +85,7 @@ class A2S:
     _protocols: dict[Address, A2SClientProtocol]
 
     def __init__(self, sock: socket.socket) -> None:
+        """Initialize the client with the given UDP socket."""
         if sock.type != socket.SOCK_DGRAM:
             raise TypeError("Socket type must be SOCK_DGRAM")
 

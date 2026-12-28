@@ -1,4 +1,5 @@
 """Query a server with the asynchronous A2S client."""
+# ruff: noqa: D103
 
 import asyncio
 

@@ -33,6 +33,7 @@ from tests.constants import (
 
 
 def test_a2s_info_counterstrike_source() -> None:
+    """Decode an A2S_INFO response from a Counter-Strike: Source server."""
     info = ClientEventInfo.from_reader(Reader(A2S_INFO_COUNTERSTRIKE_SOURCE[5:]))
     assert info == ClientEventInfo(
         protocol=2,
@@ -54,6 +55,7 @@ def test_a2s_info_counterstrike_source() -> None:
 
 
 def test_a2s_info_sin1_mp() -> None:
+    """Decode an A2S_INFO response from a SiN multiplayer server."""
     info = ClientEventInfo.from_reader(Reader(A2S_INFO_SIN1_MP[5:]))
     assert info == ClientEventInfo(
         protocol=47,
@@ -75,6 +77,7 @@ def test_a2s_info_sin1_mp() -> None:
 
 
 def test_a2s_info_project_zomboid() -> None:
+    """Decode an A2S_INFO response with extra data from a Project Zomboid server."""
     info = ClientEventInfo.from_reader(Reader(A2S_INFO_PROJECT_ZOMBOID[5:]))
     assert info == ClientEventInfo(
         protocol=17,
@@ -103,6 +106,7 @@ def test_a2s_info_project_zomboid() -> None:
 
 
 def test_a2s_info_arma3() -> None:
+    """Decode an A2S_INFO response with extra data from an Arma 3 server."""
     info = ClientEventInfo.from_reader(Reader(A2S_INFO_ARMA3[5:]))
     assert info == ClientEventInfo(
         protocol=17,
@@ -131,6 +135,7 @@ def test_a2s_info_arma3() -> None:
 
 
 def test_a2s_info_goldsource() -> None:
+    """Decode a Goldsource A2S_INFO response from a Counter-Strike server."""
     info = ClientEventGoldsourceInfo.from_reader(Reader(A2S_INFO_GOLDSOURCE_COUNTERSTRIKE[5:]))
     assert info == ClientEventGoldsourceInfo(
         address="77.111.194.110:27015",
@@ -158,6 +163,7 @@ def test_a2s_info_goldsource() -> None:
 
 
 def test_a2s_player() -> None:
+    """Decode an A2S_PLAYER response with multiple players."""
     players = ClientEventPlayers.from_reader(Reader(A2S_PLAYER[5:]))
     assert players == ClientEventPlayers(
         players=[
@@ -178,11 +184,13 @@ def test_a2s_player() -> None:
 
 
 def test_a2s_player_empty() -> None:
+    """Decode an A2S_PLAYER response with no players."""
     players = ClientEventPlayers.from_reader(Reader(A2S_PLAYER_EMPTY[5:]))
     assert players == ClientEventPlayers(players=[])
 
 
 def test_a2s_player_malformed_utf8() -> None:
+    """Decode an A2S_PLAYER response containing malformed UTF-8."""
     players = ClientEventPlayers.from_reader(Reader(A2S_PLAYER_MALFORMED_UTF8[5:]))
     assert players == ClientEventPlayers(
         players=[
@@ -197,6 +205,7 @@ def test_a2s_player_malformed_utf8() -> None:
 
 
 def test_a2s_rules_project_zomboid() -> None:
+    """Decode an A2S_RULES response from a Project Zomboid server."""
     rules = ClientEventRules.from_reader(Reader(A2S_RULES_PROJECT_ZOMBOID[5:]))
     assert rules == ClientEventRules(
         rules={
@@ -212,6 +221,7 @@ def test_a2s_rules_project_zomboid() -> None:
 
 
 def test_a2s_rules_arma3() -> None:
+    """Decode an A2S_RULES response from an Arma 3 server."""
     rules = ClientEventRules.from_reader(Reader(A2S_RULES_ARMA3[5:]))
     # ruff: disable[E501]
     assert rules == ClientEventRules(
@@ -248,5 +258,6 @@ def test_a2s_rules_arma3() -> None:
 
 
 def test_s2c_challenge() -> None:
+    """Decode an S2C_CHALLENGE response."""
     challenge = ClientEventChallenge.from_reader(Reader(S2C_CHALLENGE[5:]))
     assert challenge == ClientEventChallenge(challenge=584425803)
