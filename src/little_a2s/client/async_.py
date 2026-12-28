@@ -229,7 +229,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         loop = asyncio.get_running_loop()
         await loop.create_datagram_endpoint(
             lambda: self,
-            local_addr=("::" if family == socket.AF_INET6 else "0.0.0.0", 0),
+            local_addr=("::" if family == socket.AF_INET6 else "0.0.0.0", 0),  # noqa: S104
             family=family,
             proto=socket.IPPROTO_UDP,
         )
@@ -407,7 +407,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 class AsyncA2SGoldsource(AsyncA2S):
     """A asynchronous client for A2S Goldsource queries."""
 
-    async def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # type: ignore
+    async def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
         addr = self._get_addr(addr)
         proto = self._get_protocol(addr)
         return await self._send(ClientEventGoldsourceInfo, addr, proto.info)

@@ -132,7 +132,7 @@ class Reader:
         if not 0x00 <= sep < 0xFF:
             raise ValueError(f"Expected sep in range [0, 255], got {sep!r}")
 
-        # FIXME: is this hot loop slow?
+        # TODO: is this hot loop slow?
         data = bytearray()
         while (char := self.read_byte()) != sep:
             data.append(char)

@@ -85,8 +85,8 @@ class MultiPartResponse:
         return self._decompress_payload(payload)
 
     def _decompress_payload(self, payload: bytes) -> bytes:
-        import bz2
-        import zlib
+        import bz2  # noqa: PLC0415
+        import zlib  # noqa: PLC0415
 
         assert self.compressed is not None
         size = self.compressed.size

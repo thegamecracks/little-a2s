@@ -76,7 +76,7 @@ class A2S:
             raise TypeError("Socket type must be SOCK_DGRAM")
 
         self._sock = sock
-        self._remote_addr = None  # FIXME: can this be introspected from sock?
+        self._remote_addr = None  # TODO: can this be introspected from sock?
         self._protocols = {}
 
     # Connection methods
@@ -359,7 +359,7 @@ class A2S:
 class A2SGoldsource(A2S):
     """A synchronous client for A2S Goldsource queries."""
 
-    def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # type: ignore
+    def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
         addr = self._get_addr(addr)
         proto = self._get_protocol(addr)
         return self._send(ClientEventGoldsourceInfo, addr, proto.info)

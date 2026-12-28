@@ -124,7 +124,7 @@ class Arma3Rules:
 
     @staticmethod
     def _translate_escapes(data: bytes) -> bytes:
-        # FIXME: does this need to be optimized?
+        # TODO: does this need to be optimized?
         data = data.replace(b"\x01\x03", b"\xff")
         data = data.replace(b"\x01\x02", b"\x00")
         return data.replace(b"\x01\x01", b"\x01")

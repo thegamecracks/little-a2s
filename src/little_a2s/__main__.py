@@ -10,6 +10,7 @@ Examples:
 import argparse
 import json
 import logging
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import timedelta
@@ -60,17 +61,18 @@ def main() -> None:
         "-f",
         "--format",
         default="text",
+        dest="fmt",
         choices=formats,
         help=f"The output format to use ({formats_str}) (default: %(default)s)",
         type=OutputFormat,
     )
-    # FIXME: this flag will become obsolete once A2SGoldsource is merged into A2S
+    # TODO: this flag will become obsolete once A2SGoldsource is merged into A2S
     parser.add_argument(
         "--goldsource",
         action="store_true",
         help="[EXPERIMENTAL] Parse Goldsource A2S_INFO responses instead of Source",
     )
-    # FIXME: is there a better name for this flag?
+    # TODO: is there a better name for this flag?
     parser.add_argument(
         "--strict",
         action="store_true",
@@ -101,7 +103,7 @@ def main() -> None:
     info: bool = args.info
     players: bool = args.players
     rules: bool = args.rules
-    format: OutputFormat = args.format
+    fmt: OutputFormat = args.fmt
     goldsource: bool = args.goldsource
     strict: bool = args.strict
     timeout: float = args.timeout
@@ -120,7 +122,7 @@ def main() -> None:
     except (Error, TimeoutError) as e:
         return log.error("Failed to query server: %s", e)  # noqa: TRY400
 
-    print_query_results(results, format=format)
+    print_query_results(results, fmt=fmt)
     return None
 
 
@@ -146,13 +148,13 @@ def parse_address(addr: str) -> Address:
 
 def setup_logging(*, verbose: int) -> None:
     if verbose > 0:
-        format = "%(levelname)-7s: %(name)-30s: %(message)s"
+        fmt = "%(levelname)-7s: %(name)-30s: %(message)s"
         root_level = logging.DEBUG
     else:
-        format = "%(levelname)s: %(message)s"
+        fmt = "%(levelname)s: %(message)s"
         root_level = logging.INFO
 
-    logging.basicConfig(format=format, level=root_level)
+    logging.basicConfig(format=fmt, level=root_level)
 
 
 @dataclass(kw_only=True)
@@ -189,7 +191,7 @@ def _query_addr(
     strict: bool,
 ) -> QueryResults:
     @contextmanager
-    def maybe_query(name: str):
+    def maybe_query(name: str) -> Generator[None]:
         log.info("Querying %s...", name)
         try:
             yield
@@ -215,15 +217,15 @@ def _query_addr(
     return results
 
 
-def print_query_results(results: QueryResults, *, format: OutputFormat) -> None:
-    if format == OutputFormat.JSON:
+def print_query_results(results: QueryResults, *, fmt: OutputFormat) -> None:
+    if fmt == OutputFormat.JSON:
         _print_query_results_json(results)
-    elif format == OutputFormat.NONE:
+    elif fmt == OutputFormat.NONE:
         pass  # useful for checking that a server is online without output
-    elif format == OutputFormat.TEXT:
+    elif fmt == OutputFormat.TEXT:
         _print_query_results_text(results)
     else:
-        assert_never(format)
+        assert_never(fmt)
 
 
 def _print_query_results_json(results: QueryResults) -> None:

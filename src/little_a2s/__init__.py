@@ -60,7 +60,7 @@ from .rules import (
 
 
 def _get_version() -> str:
-    from importlib.metadata import version
+    from importlib.metadata import version  # noqa: PLC0415
 
     return version(_dist_name)
 

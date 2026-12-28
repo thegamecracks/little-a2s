@@ -39,6 +39,6 @@ def last(t: type[T] | tuple[type[T], ...], it: Iterable[object], /) -> T | None:
 
     """
     x = None
-    for x in filter_type(t, it):
+    for x in filter_type(t, it):  # noqa: B007
         pass
     return x

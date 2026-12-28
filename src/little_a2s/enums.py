@@ -1,4 +1,4 @@
 class _EnumReprMixin:
     def __repr__(self) -> str:
-        name = self.name  # type: ignore
+        name = self.name  # ty: ignore[missing-attribute]
         return f"{type(self).__name__}.{name}"

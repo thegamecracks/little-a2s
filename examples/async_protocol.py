@@ -13,9 +13,11 @@ Example output (see host and port):
     ClientEventPlayers(players=[Player(index=0, name='', score=0, duration=1948.5), ...])
     ClientEventRules(rules={b'allowedBuild': b'0', b'clientPort': b'0', ...})
 """
+# ruff: noqa: ANN001, ANN201, ANN204
 
 import asyncio
 from collections.abc import Callable
+from contextlib import suppress
 
 from little_a2s import (
     # This is the class that handles parsing datagrams into events.
@@ -94,10 +96,9 @@ class MyA2SProtocol(asyncio.DatagramProtocol):
             return
 
         print(f"Parsed event: {type(events[0]).__name__}")
-        try:
+        with suppress(asyncio.InvalidStateError):
             self._send_fut.set_result(events)
-        except asyncio.InvalidStateError:
-            pass  # Future was probably cancelled
+        # If raised, future was probably cancelled
 
     # Bridge methods
     # This is how we convert our low-level, callback-based transport

@@ -200,7 +200,7 @@ def test_a2s_rules_project_zomboid() -> None:
         rules={
             b"description": b"",
             b"modCount": b"304",
-            b"mods": b"CasterPlus;TombBodyCompat;TombBody;TombBodyCustom;TombBodyTex;TombBodyTexDOLL;TombBodyTexNUDE;velkiel_fixed_cooking_recipes",
+            b"mods": b"CasterPlus;TombBodyCompat;TombBody;TombBodyCustom;TombBodyTex;TombBodyTexDOLL;TombBodyTexNUDE;velkiel_fixed_cooking_recipes",  # noqa: E501
             b"open": b"0",
             b"public": b"1",
             b"pvp": b"1",
@@ -211,6 +211,7 @@ def test_a2s_rules_project_zomboid() -> None:
 
 def test_a2s_rules_arma3() -> None:
     rules = ClientEventRules.from_reader(Reader(A2S_RULES_ARMA3[5:]))
+    # ruff: disable[E501]
     assert rules == ClientEventRules(
         rules={
             b"\x01\x1a": b'\x03\x08\x01\x03\x1b\x9b\x01\x02ba3\xf6\x85\x9f\x0e\x14~>\xc3a\xf8>v;<\xe1^\x12\x15Q3\x7f\xec\x01\x03}\x10\xf5\xaa\xd6\xaad\xd0PQ\x16\x03"n/\x90(\xb4\x90\xad\xceE#\xfa\xac\xa8\xd6\x13\x12\xa7\x19\x01\x026M\x0e\xf6\x13\xd0f(\x01\x02_\xfc\xe8$\x13\x16g(\x01\x02\x1c\x9f\xcc\x05\x04q\x11\x94\xa6\x15Advanced Vault System\xb7K\\4\x04b\xfe\x07',
@@ -241,6 +242,7 @@ def test_a2s_rules_arma3() -> None:
             b"\x1a\x1a": b"1.15.1.36",
         },
     )
+    # ruff: enable[E501]
 
 
 def test_s2c_challenge() -> None:

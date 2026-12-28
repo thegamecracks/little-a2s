@@ -20,7 +20,7 @@ def main() -> None:
     while True:
         line = input(": ")
         if line.startswith(('b"', "b'")):
-            print(format_bytes(eval(line)))
+            print(format_bytes(eval(line)))  # noqa: S307
         elif line:
             lines.append(line)
         elif lines:
