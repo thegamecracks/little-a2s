@@ -1,3 +1,5 @@
+"""Packets sent by A2S clients."""
+
 from dataclasses import dataclass, field
 
 

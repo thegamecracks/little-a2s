@@ -1,3 +1,5 @@
+"""Events and data models representing decoded A2S responses."""
+
 from collections.abc import ItemsView, Iterator, KeysView, Mapping, Sequence, ValuesView
 from dataclasses import dataclass
 from enum import IntEnum

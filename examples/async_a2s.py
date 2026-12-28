@@ -1,3 +1,5 @@
+"""Query a server with the asynchronous A2S client."""
+
 import asyncio
 
 from little_a2s import AsyncA2S

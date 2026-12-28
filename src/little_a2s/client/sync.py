@@ -1,3 +1,5 @@
+"""Synchronous A2S client implementations."""
+
 import logging
 import socket
 from collections.abc import Callable

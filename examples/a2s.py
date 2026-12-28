@@ -1,3 +1,5 @@
+"""Query a server with the synchronous A2S client."""
+
 from little_a2s import A2S
 
 host = "127.0.0.1"

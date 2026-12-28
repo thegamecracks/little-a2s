@@ -1,3 +1,5 @@
+"""Sans-I/O protocol state machine for A2S queries."""
+
 import logging
 from dataclasses import dataclass, field
 from typing import assert_never

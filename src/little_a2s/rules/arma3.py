@@ -1,3 +1,5 @@
+"""Parsing and models for Arma 3 server rules."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping

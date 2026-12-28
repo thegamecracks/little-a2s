@@ -1,3 +1,5 @@
+"""Headers for A2S response packets."""
+
 # https://developer.valvesoftware.com/wiki/Server_queries
 from dataclasses import dataclass
 from enum import IntEnum

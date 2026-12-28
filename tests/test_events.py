@@ -1,3 +1,5 @@
+"""Tests for A2S event decoding."""
+
 from little_a2s.events import (
     VAC,
     ClientEventChallenge,

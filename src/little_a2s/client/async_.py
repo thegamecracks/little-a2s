@@ -1,3 +1,5 @@
+"""Asynchronous A2S client implementations."""
+
 from __future__ import annotations
 
 import asyncio

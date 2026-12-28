@@ -1,3 +1,5 @@
+"""Tests for the sans-I/O A2S protocol."""
+
 from little_a2s.events import (
     ClientEventChallenge,
     ClientEventGoldsourceInfo,

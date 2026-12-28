@@ -1,3 +1,5 @@
+"""Tests for game-specific rule parsers."""
+
 from little_a2s.events import ClientEventRules
 from little_a2s.reader import Reader
 from little_a2s.rules.arma3 import Arma3Difficulty, Arma3DLC, Arma3Mod, Arma3Rules

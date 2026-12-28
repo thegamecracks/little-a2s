@@ -1,3 +1,5 @@
+"""A sync + async + sans-I/O library for the Valve Source Query (A2S) protocol."""
+
 from .client import (
     A2S as A2S,
     A2SGoldsource as A2SGoldsource,

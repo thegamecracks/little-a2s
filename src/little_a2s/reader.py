@@ -1,3 +1,5 @@
+"""A simple binary reader used to parse A2S data."""
+
 import struct
 from io import BytesIO
 from typing import Protocol, runtime_checkable

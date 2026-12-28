@@ -1,3 +1,6 @@
+"""Exceptions raised by little-a2s."""
+
+
 class Error(Exception):
     """The base class for A2S exceptions.
 

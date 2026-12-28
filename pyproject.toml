@@ -116,11 +116,9 @@ extend-select = [
 ignore = [
     "ARG",     # unused arguments
     "CPY",     # copyright
-    "D100",    # module docstring (TODO: resolve)
     "D101",    # class docstring (TODO: resolve)
     "D102",    # method docstring (TODO: resolve)
     "D103",    # function docstring (TODO: resolve)
-    "D104",    # package docstring (TODO: resolve)
     "D105",    # magic docstring
     "D107",    # init docstring (TODO: resolve)
     "D203",    # incorrect blank line before class

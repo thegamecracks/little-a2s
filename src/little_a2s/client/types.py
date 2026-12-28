@@ -1,3 +1,5 @@
+"""Types and helpers for the A2S clients."""
+
 from collections.abc import Iterable, Iterator
 from typing import TypeVar
 
