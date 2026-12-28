@@ -129,9 +129,7 @@ def test_a2s_info_arma3() -> None:
 
 
 def test_a2s_info_goldsource() -> None:
-    info = ClientEventGoldsourceInfo.from_reader(
-        Reader(A2S_INFO_GOLDSOURCE_COUNTERSTRIKE[5:])
-    )
+    info = ClientEventGoldsourceInfo.from_reader(Reader(A2S_INFO_GOLDSOURCE_COUNTERSTRIKE[5:]))
     assert info == ClientEventGoldsourceInfo(
         address="77.111.194.110:27015",
         name="FR - VeryGames.net - Deatmatch - only surf_ski - ngR",

@@ -257,9 +257,7 @@ def _print_query_results_text(results: QueryResults) -> None:
         print("A2S_PLAYER:")
         for i, player in enumerate(results.players, start=1):
             duration = datetime.timedelta(seconds=int(player.duration))
-            print(
-                f"  {i: 3d}. {player.name!r:32s} (score: {player.score}, duration: {duration})"
-            )
+            print(f"  {i: 3d}. {player.name!r:32s} (score: {player.score}, duration: {duration})")
         print()
 
     if results.rules is not None:

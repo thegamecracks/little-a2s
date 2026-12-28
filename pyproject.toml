@@ -85,6 +85,10 @@ exclude = [
 ]
 respect-gitignore = true
 
+# https://docs.astral.sh/ruff/configuration/
+[tool.ruff]
+line-length = 100
+
 [tool.rumdl.MD013]
 code-blocks = false
 tables = false
