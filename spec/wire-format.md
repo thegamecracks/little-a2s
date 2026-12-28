@@ -46,13 +46,12 @@ first part.
 `id` (`uint32`) and one packet-number byte. The high nibble is the zero-based
 `current` index and the low nibble is `total`, so `current = byte >> 4` and
 `total = byte & 0x0F`. `total` MUST be greater than zero and `current < total`.
-`MultiGoldsourceHeader` exposes the decoded values in `current` and `total`,
-not the packed byte.
+`MultiGoldsourceHeader` exposes the decoded values in `current` and `total`, not
+the packed byte.
 
 **WIRE-005:** After the framing header, all remaining datagram bytes are that
 part's payload. Simple payloads are parsed directly. Multipart payloads are
-buffered and assembled according to `sans-io.md` before their payload is
-parsed.
+buffered and assembled according to `sans-io.md` before their payload is parsed.
 
 ## Response payloads
 
@@ -79,8 +78,8 @@ Any other payload byte raises `PayloadError`.
 3. `id`: `uint16`
 4. `players`, `max_players`, `bots`: three `uint8` values
 5. `type`: one byte, one of `d` (dedicated), `l` (listen), `p` (relay)
-6. `environment`: one byte, one of `l` (Linux), `w` (Windows), `m` or `o`
-   (macOS variants)
+6. `environment`: one byte, one of `l` (Linux), `w` (Windows), `m` or `o` (macOS
+   variants)
 7. `visibility`: `uint8`, `0` (public) or `1` (private)
 8. `vac`: `uint8`, `0` (insecure) or `1` (secure)
 9. `version`: cstring
@@ -109,8 +108,8 @@ are all `None`; it does not produce `extra=None`. Unknown enum values raise
 3. `type`: one ASCII lowercase byte, one of `d`, `l`, `p`
 4. `environment`: one ASCII lowercase byte, one of `l`, `w`, `m`, `o`
 5. `visibility`: `uint8`, `0` or `1`
-6. `mod`: one `uint8` that MUST be `0` or `1`; `1` is followed by the mod
-   record below
+6. `mod`: one `uint8` that MUST be `0` or `1`; `1` is followed by the mod record
+   below
 7. `vac`: `uint8`, `0` or `1`
 8. `bots`: `uint8`
 
@@ -141,17 +140,16 @@ uniqueness or ordering rule is imposed. The Ship per-player extra data is
 `UNSPEC` (see `unspecified.md`).
 
 **WIRE-011 — Rules (`0x45`):** A `uint16` count is followed by that many
-name/value pairs. Each name and each value is a cstring returned as raw
-`bytes`; empty strings are valid. Zero pairs is valid. If a name repeats, the
-last value wins. Rules are not decoded as UTF-8 unless
-`ClientEventRules.decode()` is called.
+name/value pairs. Each name and each value is a cstring returned as raw `bytes`;
+empty strings are valid. Zero pairs is valid. If a name repeats, the last value
+wins. Rules are not decoded as UTF-8 unless `ClientEventRules.decode()` is
+called.
 
-**WIRE-012:** Except for data explicitly marked `UNSPEC` (including
-`UNSPEC-001` and `UNSPEC-002`), every payload parser MUST consume exactly the
-bytes belonging to the defined format. Truncation, invalid values, and
-unexpected trailing bytes are malformed. Through protocol/client interfaces
-these raise `PayloadError`; direct public parser methods are covered by
-WIRE-022.
+**WIRE-012:** Except for data explicitly marked `UNSPEC` (including `UNSPEC-001`
+and `UNSPEC-002`), every payload parser MUST consume exactly the bytes belonging
+to the defined format. Truncation, invalid values, and unexpected trailing bytes
+are malformed. Through protocol/client interfaces these raise `PayloadError`;
+direct public parser methods are covered by WIRE-022.
 
 ## Packet value objects and serialization
 
@@ -166,8 +164,8 @@ Header and compression dataclasses have these attributes:
 | `MultiHeader` | `id: int`, `current: int`, `total: int`, `size: int`, `compressed: Compression \| None` |
 | `MultiGoldsourceHeader` | `id: int`, `current: int`, `total: int` |
 
-`MultiHeader.id` and `MultiPartResponse.id` retain the full raw ID including
-the compression bit. An uncompressed `MultiHeader` has `compressed=None`.
+`MultiHeader.id` and `MultiPartResponse.id` retain the full raw ID including the
+compression bit. An uncompressed `MultiHeader` has `compressed=None`.
 
 **WIRE-014:** A `ClientPacket` has `header` (`bytes`), `payload` (`bytes`), and
 `challenge` (`int`). Its byte representation is:
@@ -192,14 +190,14 @@ are signed 32-bit integers.
 
 **WIRE-016:** `Readable` is a runtime-checkable protocol for objects providing
 `read(n: int = -1, /) -> bytes`. A conforming `Readable.read(n)` returns up to
-`n` requested bytes (or all remaining bytes for negative `n`) and returns
-`b""` only at EOF; it may return short chunks before EOF. `Reader(data)` accepts
+`n` requested bytes (or all remaining bytes for negative `n`) and returns `b""`
+only at EOF; it may return short chunks before EOF. `Reader(data)` accepts
 `bytes`, `bytearray`, `memoryview`, or a `Readable`. Other non-`Readable`
-objects raise `TypeError`. `Reader` reads from the supplied stream
-sequentially and owns its current position, not the stream's lifetime.
+objects raise `TypeError`. `Reader` reads from the supplied stream sequentially
+and owns its current position, not the stream's lifetime.
 
-**WIRE-017:** `Reader.read(n=-1)` returns all remaining bytes when `n < 0`.
-For `n >= 0`, it loops reading until it has exactly `n` bytes or the underlying
+**WIRE-017:** `Reader.read(n=-1)` returns all remaining bytes when `n < 0`. For
+`n >= 0`, it loops reading until it has exactly `n` bytes or the underlying
 stream returns `b""`. If `b""` arrives before `n` bytes are collected, it raises
 `EOFError`; all bytes collected before EOF have been consumed. Short chunks
 returned by a `Readable` before EOF are not by themselves an error.
@@ -213,8 +211,8 @@ returned by a `Readable` before EOF are not by themselves an error.
 - `read_float()`: IEEE 754 binary32
 - `read_char()`: exactly one byte decoded as strict ASCII
 
-All raise `EOFError` when truncated. `read_char()` raises
-`UnicodeDecodeError` for a non-ASCII byte.
+All raise `EOFError` when truncated. `read_char()` raises `UnicodeDecodeError`
+for a non-ASCII byte.
 
 **WIRE-019:** `read_null()` reads one byte, returns `0`, and raises `ValueError`
 if the byte is nonzero. `read_null_string()` reads until and consumes a zero
@@ -235,14 +233,13 @@ raises `EOFError` with the same stream-consumption rules as WIRE-017.
 `ClientEventChallenge.from_reader(reader)`,
 `ClientEventInfo.from_reader(reader)`,
 `ClientEventGoldsourceInfo.from_reader(reader)`,
-`ClientEventPlayers.from_reader(reader)`,
-`ClientEventRules.from_reader(reader)` (each starting after the WIRE-006
-selector byte), and `Arma3Rules.from_rules(...)`. These consume the complete
-payload (or assembled rules) and reject unexpected trailing data. Nested helper
-parsers `ExtraInfo.from_reader(reader, flag)`,
-`GoldsourceMod.from_reader(reader)`, and `Arma3Mod.from_reader(reader)` consume
-exactly their own record and leave enclosing fields for the caller; they do not
-check for trailing data. `ClientEvent` has no `from_reader()`, and
-`Arma3Difficulty` uses `from_int()`. Direct calls raise `EOFError` for
-truncation and `ValueError` for malformed data; protocol/client parsing
-translates those failures to `PayloadError`.
+`ClientEventPlayers.from_reader(reader)`, `ClientEventRules.from_reader(reader)`
+(each starting after the WIRE-006 selector byte), and
+`Arma3Rules.from_rules(...)`. These consume the complete payload (or assembled
+rules) and reject unexpected trailing data. Nested helper parsers
+`ExtraInfo.from_reader(reader, flag)`, `GoldsourceMod.from_reader(reader)`, and
+`Arma3Mod.from_reader(reader)` consume exactly their own record and leave
+enclosing fields for the caller; they do not check for trailing data.
+`ClientEvent` has no `from_reader()`, and `Arma3Difficulty` uses `from_int()`.
+Direct calls raise `EOFError` for truncation and `ValueError` for malformed
+data; protocol/client parsing translates those failures to `PayloadError`.

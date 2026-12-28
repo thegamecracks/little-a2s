@@ -1,8 +1,8 @@
 # Arma 3 rules
 
-Arma 3 and related Real Virtuality games encode structured server details,
-mods, and signatures in binary chunks carried inside A2S_RULES names and
-values. `Arma3Rules.from_rules()` parses either a `ClientEventRules` or a
+Arma 3 and related Real Virtuality games encode structured server details, mods,
+and signatures in binary chunks carried inside A2S_RULES names and values.
+`Arma3Rules.from_rules()` parses either a `ClientEventRules` or a
 `Mapping[bytes, bytes]` of rule names to values.
 
 **ARMA-001:** `from_rules()` uses the mapping's key/value bytes without any
@@ -21,8 +21,8 @@ integers.
 
 **ARMA-003:** Chunks are one-based. Collect all entries whose key has length two
 as `(current, final)` pairs, independent of mapping insertion order. Let `N` be
-the common `final` byte. Assembly requires the set of collected `current`
-values to be exactly `{1, 2, ..., N}` with no duplicates and `N >= 1`, then
+the common `final` byte. Assembly requires the set of collected `current` values
+to be exactly `{1, 2, ..., N}` with no duplicates and `N >= 1`, then
 concatenates values in ascending `current` order.
 
 **ARMA-004:** Assembly rejects with `ValueError` when there are no two-byte
@@ -45,9 +45,9 @@ not be used; each input byte is consumed at most once.
 
 ## Parsed Arma payload
 
-**ARMA-006:** The Arma payload begins with `version` (`uint8`) and
-`overflow` (`uint8`). Unsupported versions raise `ValueError`. Only versions
-`2` and `3` are defined.
+**ARMA-006:** The Arma payload begins with `version` (`uint8`) and `overflow`
+(`uint8`). Unsupported versions raise `ValueError`. Only versions `2` and `3`
+are defined.
 
 **ARMA-007:** For version `2`, `dlc` is read as `uint16` and `difficulty` is
 forced to `Arma3Difficulty.from_int(0)`. For version `3`, `dlc` is read as
@@ -63,8 +63,8 @@ valid. Each mod record is:
 
 1. `hash`: `uint32`
 2. a length byte whose bit `0x10` (value 16) is the `dlc` flag and whose low
-   nibble is the length of the variable-length Steam ID; reserved upper bits
-   are `UNSPEC`
+   nibble is the length of the variable-length Steam ID; reserved upper bits are
+   `UNSPEC`
 3. `steam_id`: unsigned little-endian integer of exactly that nibble length
 4. `name`: a `read_varchar1()` byte string decoded as UTF-8 with replacement
 
@@ -77,11 +77,11 @@ reserved bits is `UNSPEC-003`.
 signature is a `read_varchar1()` byte string decoded as UTF-8 with replacement.
 After all signatures, any remaining bytes are malformed and raise `ValueError`.
 
-**ARMA-011:** `Arma3DLC` is an `IntFlag` with these defined bits:
-`KART=0x1`, `MARKSMEN=0x2`, `HELI=0x4`, `CURATOR=0x8`, `EXPANSION=0x10`,
-`JETS=0x20`, `ORANGE=0x40`, `ARGO=0x80`, `TACOPS=0x100`, `TANKS=0x200`,
-`CONTACT=0x400`, `ENOCH=0x800`, `ART_OF_WAR=0x1000`. Unknown bits up to the
-16-bit field width remain present in the flag value.
+**ARMA-011:** `Arma3DLC` is an `IntFlag` with these defined bits: `KART=0x1`,
+`MARKSMEN=0x2`, `HELI=0x4`, `CURATOR=0x8`, `EXPANSION=0x10`, `JETS=0x20`,
+`ORANGE=0x40`, `ARGO=0x80`, `TACOPS=0x100`, `TANKS=0x200`, `CONTACT=0x400`,
+`ENOCH=0x800`, `ART_OF_WAR=0x1000`. Unknown bits up to the 16-bit field width
+remain present in the flag value.
 
 **ARMA-012:** `Arma3Difficulty.from_int(n)` accepts `0 <= n <= 0xFFFF` and
 raises `ValueError` outside that range. It decodes:

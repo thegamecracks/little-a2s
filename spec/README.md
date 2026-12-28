@@ -1,12 +1,12 @@
 # little-a2s specification
 
-This directory is the normative specification of how `little-a2s` is intended
-to behave. It is not a description of the current implementation. Tests must
-assert this specification even when the current implementation fails them.
+This directory is the normative specification of how `little-a2s` is intended to
+behave. It is not a description of the current implementation. Tests must assert
+this specification even when the current implementation fails them.
 
 Requirement IDs are stable references for tests and review. The keywords
-**MUST**, **MUST NOT**, **SHOULD**, and **MAY** are used as described by RFC 2119.
-A requirement without an explicit keyword is normative in the same way as
+**MUST**, **MUST NOT**, **SHOULD**, and **MAY** are used as described by RFC
+2119. A requirement without an explicit keyword is normative in the same way as
 **MUST**.
 
 Examples and byte vectors are non-normative unless a requirement explicitly
@@ -43,8 +43,8 @@ The following top-level names exported by `little_a2s` are the public API:
   `VAC`
 - Headers: `Compression`, `Header`, `HeaderType`, `MultiGoldsourceHeader`,
   `MultiHeader`, `SimpleHeader`
-- Packets: `Packet`, `ClientPacket`, `ClientPacketInfo`,
-  `ClientPacketPlayers`, `ClientPacketRules`
+- Packets: `Packet`, `ClientPacket`, `ClientPacketInfo`, `ClientPacketPlayers`,
+  `ClientPacketRules`
 - Protocol utilities: `A2SClientProtocol`, `A2SGoldsourceClientProtocol`,
   `MultiPartResponse`
 - Reader utilities: `Readable`, `Reader`
@@ -68,9 +68,9 @@ are not contractual.
   `ClientEventRules.from_reader(reader)`, plus `Arma3Rules.from_rules(...)`.
   These consume the complete payload/assembled rules and reject trailing data.
 - Nested record helpers: `ExtraInfo.from_reader(reader, flag)`,
-  `GoldsourceMod.from_reader(reader)`, and `Arma3Mod.from_reader(reader)`.
-  These consume exactly their own record and leave enclosing fields on the
-  supplied reader; they do not inspect for trailing data.
+  `GoldsourceMod.from_reader(reader)`, and `Arma3Mod.from_reader(reader)`. These
+  consume exactly their own record and leave enclosing fields on the supplied
+  reader; they do not inspect for trailing data.
 - `Arma3Difficulty` uses `from_int(n)`. The base `ClientEvent` has no
   `from_reader()`.
 
@@ -88,18 +88,18 @@ frozen. Assigning to one of their fields raises
 `dataclasses.FrozenInstanceError`. They are hashable when all their field values
 are hashable, following normal frozen-dataclass rules.
 
-**API-004:** The collection-bearing exported dataclasses
-`ClientEventPlayers`, `ClientEventRules`, and `Arma3Rules` MUST be keyword-only
-and use slots, but MUST NOT be frozen. Their collection fields are annotated
-with immutable interfaces (`Sequence` or `Mapping`), but constructors retain
-the caller's backing collection without copying or converting it. Attribute
-reassignment remains allowed on these classes. Because their backing
-collections may be mutable, they are not required to be hashable.
+**API-004:** The collection-bearing exported dataclasses `ClientEventPlayers`,
+`ClientEventRules`, and `Arma3Rules` MUST be keyword-only and use slots, but
+MUST NOT be frozen. Their collection fields are annotated with immutable
+interfaces (`Sequence` or `Mapping`), but constructors retain the caller's
+backing collection without copying or converting it. Attribute reassignment
+remains allowed on these classes. Because their backing collections may be
+mutable, they are not required to be hashable.
 
 **API-005:** Manual construction of a public dataclass does not perform extra
 domain validation or runtime type enforcement beyond normal Python behavior.
-Wire parsing is where packet-domain validation happens. `MultiPartResponse` is
-a fourth exception to the frozen value-object contract: it is keyword-only and
+Wire parsing is where packet-domain validation happens. `MultiPartResponse` is a
+fourth exception to the frozen value-object contract: it is keyword-only and
 slotted, but mutable and not frozen; it is a stateful utility rather than an
 immutable event/value object.
 
@@ -174,11 +174,11 @@ their own documented standard exceptions, and Arma 3 parsing raises `EOFError`
 for truncation and `ValueError` for malformed data.
 
 **API-009:** Misused API arguments raise `TypeError`; lifecycle misuse raises
-`RuntimeError` unless a more specific requirement says otherwise;
-socket/network failures retain `OSError` or `TimeoutError`. Tests MUST assert
-the minimum documented exception type with `isinstance`, not exact concrete
-class identity. Future library exceptions MUST subclass an existing public
-exception they refine so existing `except` clauses remain compatible.
+`RuntimeError` unless a more specific requirement says otherwise; socket/network
+failures retain `OSError` or `TimeoutError`. Tests MUST assert the minimum
+documented exception type with `isinstance`, not exact concrete class identity.
+Future library exceptions MUST subclass an existing public exception they refine
+so existing `except` clauses remain compatible.
 
 ## Public utility functions
 
@@ -195,8 +195,7 @@ third-party dependencies. Network I/O uses UDP datagrams. The provided async
 client uses asyncio only; the sans-I/O protocol is event-loop agnostic.
 
 **RUNTIME-002:** Documented signature defaults are contractual, including
-`timeout=3.0` for synchronous client constructors and `timeout=1.0` for the
-CLI.
+`timeout=3.0` for synchronous client constructors and `timeout=1.0` for the CLI.
 
 ## Non-contractual details
 

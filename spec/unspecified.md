@@ -20,8 +20,8 @@ multipart headers. Because the remaining bytes are not self-describing, the
 standard WIRE-003 header requires `size`, but omitted-size headers are outside
 the testable contract and are an explicit exception to WIRE-003/WIRE-012.
 Heuristic parsing is not defined. Tests MUST NOT construct or assert acceptance
-or rejection of omitted-size Source multipart headers until a decision is
-made. All standard-header validation in WIRE-003/WIRE-012 remains normative.
+or rejection of omitted-size Source multipart headers until a decision is made.
+All standard-header validation in WIRE-003/WIRE-012 remains normative.
 
 ## UNSPEC-003 — Reserved bits in the Arma 3 mod length byte
 

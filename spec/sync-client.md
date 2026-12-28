@@ -5,12 +5,11 @@ except that it uses Goldsource multipart framing and its `info()` method waits
 for `ClientEventGoldsourceInfo` instead of `ClientEventInfo`.
 
 **CLIENT-001:** Clients use UDP datagram sockets and are not thread-safe. No
-synchronization guarantees are made for concurrent access from multiple
-threads.
+synchronization guarantees are made for concurrent access from multiple threads.
 
 **CLIENT-002:** Request methods are `info(addr=None)`, `players(addr=None)`, and
-`rules(addr=None)`. `addr` may be positional. They send the corresponding
-packet and return the corresponding event:
+`rules(addr=None)`. `addr` may be positional. They send the corresponding packet
+and return the corresponding event:
 
 - `A2S.info()` -> `ClientEventInfo`
 - `A2SGoldsource.info()` -> `ClientEventGoldsourceInfo`
@@ -37,8 +36,8 @@ resolves the host for UDP, creating a connected socket and recording the
 resolved remote address. If resolution returns no addresses, it raises
 `OSError`. With `prefer_ipv4=True`, the first IPv4 result is chosen if present,
 otherwise the first result; with `False`, the first result is used. The timeout
-is passed directly to `socket.settimeout()` without extra library validation,
-so its accepted values and errors follow Python socket semantics (`None` for
+is passed directly to `socket.settimeout()` without extra library validation, so
+its accepted values and errors follow Python socket semantics (`None` for
 blocking, `0` for non-blocking, invalid values raising accordingly).
 
 **CLIENT-006:** `from_ipv4(timeout=3.0)` and `from_ipv6(timeout=3.0)` create
@@ -54,16 +53,16 @@ Address identity for protocol state and response matching is canonical numeric
 host plus port; IPv6 flow-info and scope-id are not part of identity. Invalid
 address forms raise `TypeError` or `ValueError` before sending.
 
-**CLIENT-008:** The synchronous clients operate on datagrams in blocking
-fashion according to the socket timeout. A datagram whose source address does
-not match the current request address is dropped before protocol lookup,
-whether that source address is unknown or previously known; it never updates
-another address's challenge or multipart state and cannot raise for the
-current request. Well-formed events from the request address that are neither
-the requested event type nor a challenge are ignored, and the client continues
-waiting rather than treating them as timeouts. A socket timeout raises
-`TimeoutError`; socket send/receive failures propagate as `OSError`. Malformed
-datagrams from the request address raise `PayloadError`.
+**CLIENT-008:** The synchronous clients operate on datagrams in blocking fashion
+according to the socket timeout. A datagram whose source address does not match
+the current request address is dropped before protocol lookup, whether that
+source address is unknown or previously known; it never updates another
+address's challenge or multipart state and cannot raise for the current request.
+Well-formed events from the request address that are neither the requested event
+type nor a challenge are ignored, and the client continues waiting rather than
+treating them as timeouts. A socket timeout raises `TimeoutError`; socket
+send/receive failures propagate as `OSError`. Malformed datagrams from the
+request address raise `PayloadError`.
 
 ## Challenge and retry behavior
 
@@ -79,10 +78,9 @@ without a target event, raise `ChallengeError`.
 
 **CLIENT-011:** The synchronous client processes one datagram at a time; under
 WIRE-006/PROTO-006 each successful datagram yields at most one event, so a
-target event and a challenge cannot be delivered in one datagram. A target
-event returns immediately; a challenge event updates protocol state and
-retries according to CLIENT-010; an unrelated event is ignored and waiting
-continues.
+target event and a challenge cannot be delivered in one datagram. A target event
+returns immediately; a challenge event updates protocol state and retries
+according to CLIENT-010; an unrelated event is ignored and waiting continues.
 
 **CLIENT-012:** A malformed datagram from the request address encountered while
 waiting raises `PayloadError` and, because protocol parsing is atomic, does not
@@ -101,6 +99,6 @@ underlying socket error; the client is not reusable with a new socket.
 **CLIENT-014:** Protocol state is isolated per address. Using one unconnected
 client for multiple addresses keeps separate challenge and multipart state for
 each address, while operations themselves remain sequential because the client
-is synchronous. Datagrams from non-request addresses are dropped before
-protocol lookup as required by CLIENT-008, so background traffic for one
-address never mutates another address's stored state.
+is synchronous. Datagrams from non-request addresses are dropped before protocol
+lookup as required by CLIENT-008, so background traffic for one address never
+mutates another address's stored state.

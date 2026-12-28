@@ -7,24 +7,24 @@ method waits for `ClientEventGoldsourceInfo` instead of `ClientEventInfo`.
 ## Construction and lifecycle
 
 **ASYNC-001:** `AsyncA2S(connector)` accepts a connector callable taking the
-client instance and returning an awaitable that resolves to a remote address
-or `None`. Construction MAY occur outside a running event loop. The client
-binds to the running loop when `start()` is called; all later operations MUST
-occur on that same loop, and operations invoked from a different running loop
-raise `RuntimeError`.
+client instance and returning an awaitable that resolves to a remote address or
+`None`. Construction MAY occur outside a running event loop. The client binds to
+the running loop when `start()` is called; all later operations MUST occur on
+that same loop, and operations invoked from a different running loop raise
+`RuntimeError`.
 
 **ASYNC-002:** `start()` awaits the connector exactly once. The connector MUST
-call `connection_made()` with a usable datagram transport before it returns.
-The connector's return value becomes the default remote address; `None` means
+call `connection_made()` with a usable datagram transport before it returns. The
+connector's return value becomes the default remote address; `None` means
 unconnected. If the connector raises, that exception propagates and the client
 rolls back to the unstarted state: any transport established during the failed
-attempt is closed and discarded, stored transport/remote state is cleared, and
-a later `start()` is allowed. If the connector returns without establishing a
+attempt is closed and discarded, stored transport/remote state is cleared, and a
+later `start()` is allowed. If the connector returns without establishing a
 transport, `start()` clears partial state and raises `RuntimeError`, also
 leaving the client unstarted.
 
-**ASYNC-003:** Starting an already-started client raises `RuntimeError`.
-The async context manager calls `start()` on entry and returns the client.
+**ASYNC-003:** Starting an already-started client raises `RuntimeError`. The
+async context manager calls `start()` on entry and returns the client.
 
 **ASYNC-004:** `from_addr(host, port, *, prefer_ipv4=True)` resolves the host
 for UDP and creates a connected datagram endpoint with `remote_addr` set to the
@@ -34,11 +34,11 @@ otherwise the first result. If no result exists, resolution fails with
 `OSError`. There is no internal request timeout.
 
 **ASYNC-005:** `from_ipv4()` and `from_ipv6()` create unconnected datagram
-endpoints bound to an ephemeral local port of the selected family. They have
-no default remote address and no internal timeout. As with the synchronous
-client, unconnected request addresses must be numeric IP addresses; IPv6
-two-tuples and OS four-tuples are accepted and matched by canonical host plus
-port, ignoring flow-info and scope-id.
+endpoints bound to an ephemeral local port of the selected family. They have no
+default remote address and no internal timeout. As with the synchronous client,
+unconnected request addresses must be numeric IP addresses; IPv6 two-tuples and
+OS four-tuples are accepted and matched by canonical host plus port, ignoring
+flow-info and scope-id.
 
 **ASYNC-006:** `transport` returns the current datagram transport or raises
 `RuntimeError` when no transport is connected. After clean `close()` or
@@ -51,8 +51,7 @@ transport and waits for teardown. On a clean close or clean
 `connection_lost(None)`, all active and queued pending requests fail with
 `ConnectionError`. If transport loss reported an exception, all active and
 queued pending requests fail with that original exception and the first
-`close()` re-raises it after teardown; subsequent `close()` calls return
-`None`.
+`close()` re-raises it after teardown; subsequent `close()` calls return `None`.
 
 **ASYNC-008:** Exiting the async context manager calls `close()` and resets
 per-connection state in a `finally` path even if `close()` re-raises a
@@ -67,9 +66,9 @@ requests.
 ## Address and request behavior
 
 **ASYNC-009:** `info(addr=None)`, `players(addr=None)`, and `rules(addr=None)`
-send the corresponding packet and wait for the corresponding event. A
-connected client forbids an explicit address; an unconnected client requires
-one. Violating this raises `TypeError`.
+send the corresponding packet and wait for the corresponding event. A connected
+client forbids an explicit address; an unconnected client requires one.
+Violating this raises `TypeError`.
 
 **ASYNC-010:** An address is *known* once a protocol instance exists for it,
 which happens when a request uses that address; an address with no protocol
@@ -81,10 +80,10 @@ challenge retries, cancellation, or transport closure. Malformed data handling
 is defined by ASYNC-014.
 
 **ASYNC-011:** Each address has its own protocol instance and challenge state.
-Every successfully parsed challenge from a known address updates that
-address's protocol, even when the address is idle, so the updated challenge is
-used by future requests. The last challenge received wins; there is no
-per-packet-type challenge scoping.
+Every successfully parsed challenge from a known address updates that address's
+protocol, even when the address is idle, so the updated challenge is used by
+future requests. The last challenge received wins; there is no per-packet-type
+challenge scoping.
 
 ## Concurrency
 
@@ -117,18 +116,17 @@ ignored.
 
 **ASYNC-015:** Canceling one pending request releases its key and wakes any
 queued request for that key. Cancellation does not cancel other requests,
-discard protocol state, or stop challenge processing for other pending
-requests.
+discard protocol state, or stop challenge processing for other pending requests.
 
 ## Context manager and transport callbacks
 
-**ASYNC-016:** `__aenter__` calls `start()` and returns the client.
-`__aexit__` calls `close()` and resets per-connection state in a `finally` path
-so reset still happens if `close()` raises. `connection_made()` records the
-transport. `connection_lost(exc)` completes teardown and clears the transport
-reference: when `exc` is not `None`, it is delivered to all active and queued
-pending requests and to the first `close()`; when `exc` is `None`, all active
-and queued pending requests receive `ConnectionError` and a clean `close()`
-returns `None`. Subsequent `close()` calls return `None`. Datagram callbacks
-route by normalized address identity; known-address handling follows
-ASYNC-010/011/014 and unknown addresses are ignored.
+**ASYNC-016:** `__aenter__` calls `start()` and returns the client. `__aexit__`
+calls `close()` and resets per-connection state in a `finally` path so reset
+still happens if `close()` raises. `connection_made()` records the transport.
+`connection_lost(exc)` completes teardown and clears the transport reference:
+when `exc` is not `None`, it is delivered to all active and queued pending
+requests and to the first `close()`; when `exc` is `None`, all active and queued
+pending requests receive `ConnectionError` and a clean `close()` returns `None`.
+Subsequent `close()` calls return `None`. Datagram callbacks route by normalized
+address identity; known-address handling follows ASYNC-010/011/014 and unknown
+addresses are ignored.
