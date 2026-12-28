@@ -423,6 +423,7 @@ dev = [
     { name = "coverage" },
     { name = "pytest" },
     { name = "pytest-cov" },
+    { name = "typing-extensions" },
 ]
 docs = [
     { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -440,6 +441,7 @@ dev = [
     { name = "coverage", specifier = ">=7.18.0" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
+    { name = "typing-extensions", specifier = ">=4.16.0" },
 ]
 docs = [
     { name = "sphinx", specifier = ">=9.0" },
