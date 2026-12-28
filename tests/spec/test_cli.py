@@ -6,20 +6,21 @@ import json
 import socket
 import struct
 import time
-from pathlib import Path
 
 import pytest
+
+from little_a2s import A2S
 
 from ._cli_helpers import (
     LoopbackServer,
     goldsource_info_payload,
     goldsource_multipart,
+    invoke_cli,
     players_payload,
     rules_payload,
-    run_cli,
+    run_cli_subprocess,
     simple_response,
     source_info_payload,
-    write_resolver_sitecustomize,
 )
 
 NULL_JSON = {"info": None, "players": None, "rules": None}
@@ -62,9 +63,10 @@ def _all_good_responses() -> dict[str, bytes]:
         "127.0.0.1:-1",
     ],
 )
-def test_invalid_addresses_are_usage_errors(addr: str) -> None:
+def test_invalid_addresses_are_usage_errors(addr: str, capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-001."""
-    result = run_cli(
+    result = invoke_cli(
+        capsys,
         "--no-info",
         "--no-players",
         "--no-rules",
@@ -79,9 +81,10 @@ def test_invalid_addresses_are_usage_errors(addr: str) -> None:
 
 
 @pytest.mark.parametrize("port", ["1", "65535"])
-def test_valid_port_boundaries_are_accepted(port: str) -> None:
+def test_valid_port_boundaries_are_accepted(port: str, capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-001."""
-    result = run_cli(
+    result = invoke_cli(
+        capsys,
         "--no-info",
         "--no-players",
         "--no-rules",
@@ -94,13 +97,14 @@ def test_valid_port_boundaries_are_accepted(port: str) -> None:
     assert json.loads(result.stdout) == NULL_JSON
 
 
-def test_ipv6_literal_uses_last_colon() -> None:
+def test_ipv6_literal_uses_last_colon(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-001."""
     with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as sock:
         sock.bind(("::1", 0))
         port = sock.getsockname()[1]
 
-    result = run_cli(
+    result = invoke_cli(
+        capsys,
         "--no-info",
         "--no-players",
         "--no-rules",
@@ -113,9 +117,12 @@ def test_ipv6_literal_uses_last_colon() -> None:
     assert json.loads(result.stdout) == NULL_JSON
 
 
-def test_all_sections_disabled_short_circuits_before_resolution() -> None:
+def test_all_sections_disabled_short_circuits_before_resolution(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Requirement: CLI-002."""
-    result = run_cli(
+    result = invoke_cli(
+        capsys,
         "--no-info",
         "--no-players",
         "--no-rules",
@@ -133,10 +140,12 @@ def test_all_sections_disabled_short_circuits_before_resolution() -> None:
 def test_all_sections_disabled_prints_empty_or_null_by_format(
     fmt: str,
     expected: str | None,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Requirement: CLI-002."""
     with LoopbackServer(_all_good_responses()) as server:
-        result = run_cli(
+        result = invoke_cli(
+            capsys,
             "--no-info",
             "--no-players",
             "--no-rules",
@@ -154,10 +163,10 @@ def test_all_sections_disabled_prints_empty_or_null_by_format(
             assert result.stdout == expected
 
 
-def test_sections_requested_in_order_by_default() -> None:
+def test_sections_requested_in_order_by_default(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-002."""
     with LoopbackServer(_all_good_responses()) as server:
-        result = run_cli("-f", "json", server.addressee)
+        result = invoke_cli(capsys, "-f", "json", server.addressee)
 
         assert result.returncode == 0
         assert server.sections == ["info", "players", "rules"]
@@ -180,10 +189,11 @@ def test_no_flag_disables_section(
     flag: str,
     disabled: str,
     expected_sections: list[str],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Requirement: CLI-002."""
     with LoopbackServer(_all_good_responses()) as server:
-        result = run_cli(flag, "-f", "json", server.addressee)
+        result = invoke_cli(capsys, flag, "-f", "json", server.addressee)
 
         assert result.returncode == 0
         assert server.sections == expected_sections
@@ -194,11 +204,14 @@ def test_no_flag_disables_section(
         assert data[section] is not None
 
 
-def test_goldsource_selects_goldsource_multipart_and_info_parsing() -> None:
+def test_goldsource_selects_goldsource_multipart_and_info_parsing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Requirement: CLI-003."""
     payload = goldsource_info_payload(name="Goldsource Multipart")
     with LoopbackServer({"info": goldsource_multipart(payload)}) as server:
-        result = run_cli(
+        result = invoke_cli(
+            capsys,
             "--goldsource",
             "--no-players",
             "--no-rules",
@@ -216,7 +229,7 @@ def test_goldsource_selects_goldsource_multipart_and_info_parsing() -> None:
     assert data["info"]["address"] == "127.0.0.1:27015"
 
 
-def test_goldsource_json_info_includes_nested_mod() -> None:
+def test_goldsource_json_info_includes_nested_mod(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-003, CLI-009."""
     mod = ("http://mod.test/", "http://dl.test/", 7, 12345, 1, 0)
     payload = goldsource_info_payload(
@@ -236,7 +249,8 @@ def test_goldsource_json_info_includes_nested_mod() -> None:
         bots=0,
     )
     with LoopbackServer({"info": simple_response(payload)}) as server:
-        result = run_cli(
+        result = invoke_cli(
+            capsys,
             "--goldsource",
             "--no-players",
             "--no-rules",
@@ -272,7 +286,9 @@ def test_goldsource_json_info_includes_nested_mod() -> None:
     }
 
 
-def test_strict_aborts_on_first_failure_with_empty_stdout() -> None:
+def test_strict_aborts_on_first_failure_with_empty_stdout(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Requirement: CLI-003, CLI-006."""
     responses = {
         "info": _simple_info(),
@@ -280,7 +296,7 @@ def test_strict_aborts_on_first_failure_with_empty_stdout() -> None:
         "rules": _simple_rules(),
     }
     with LoopbackServer(responses) as server:
-        result = run_cli("--strict", "--timeout", "0.5", "-f", "json", server.addressee)
+        result = invoke_cli(capsys, "--strict", "--timeout", "0.5", "-f", "json", server.addressee)
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -289,9 +305,13 @@ def test_strict_aborts_on_first_failure_with_empty_stdout() -> None:
 
 
 @pytest.mark.parametrize("timeout", ["0", "-1", "-0.5", "nan", "inf", "-inf"])
-def test_invalid_timeout_values_are_usage_errors(timeout: str) -> None:
+def test_invalid_timeout_values_are_usage_errors(
+    timeout: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Requirement: CLI-003."""
-    result = run_cli(
+    result = invoke_cli(
+        capsys,
         "--no-info",
         "--no-players",
         "--no-rules",
@@ -305,17 +325,17 @@ def test_invalid_timeout_values_are_usage_errors(timeout: str) -> None:
     assert result.stderr != ""
 
 
-def test_default_timeout_is_one_second() -> None:
+def test_default_timeout_is_one_second(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-003."""
     with LoopbackServer() as server:
         start = time.monotonic()
-        result = run_cli(
+        result = invoke_cli(
+            capsys,
             "--no-players",
             "--no-rules",
             "-f",
             "json",
             server.addressee,
-            timeout=6.0,
         )
         elapsed = time.monotonic() - start
 
@@ -325,17 +345,26 @@ def test_default_timeout_is_one_second() -> None:
 
 
 @pytest.mark.parametrize("flag", ["-v", "--verbose"])
-def test_verbose_increases_logging(flag: str) -> None:
+def test_verbose_increases_logging(
+    flag: str,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Requirement: CLI-003."""
     with LoopbackServer(_all_good_responses()) as server:
-        baseline = run_cli(
+        caplog.clear()
+        baseline = invoke_cli(
+            capsys,
             "--no-players",
             "--no-rules",
             "-f",
             "json",
             server.addressee,
         )
-        verbose = run_cli(
+        baseline_records = len(caplog.records)
+        caplog.clear()
+        verbose = invoke_cli(
+            capsys,
             flag,
             "--no-players",
             "--no-rules",
@@ -343,20 +372,21 @@ def test_verbose_increases_logging(flag: str) -> None:
             "json",
             server.addressee,
         )
+        verbose_records = len(caplog.records)
 
     assert baseline.returncode == 0
     assert verbose.returncode == 0
     assert verbose.stderr != ""
-    assert len(verbose.stderr) > len(baseline.stderr)
+    assert verbose_records > baseline_records
 
 
-def test_output_format_selection_and_streams() -> None:
+def test_output_format_selection_and_streams(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-004, CLI-007."""
     with LoopbackServer(_all_good_responses()) as server:
-        default = run_cli(server.addressee)
-        text = run_cli("-f", "text", server.addressee)
-        json_result = run_cli("--format", "json", server.addressee)
-        none_result = run_cli("-f", "none", server.addressee)
+        default = invoke_cli(capsys, server.addressee)
+        text = invoke_cli(capsys, "-f", "text", server.addressee)
+        json_result = invoke_cli(capsys, "--format", "json", server.addressee)
+        none_result = invoke_cli(capsys, "-f", "none", server.addressee)
 
     assert default.returncode == 0
     assert text.returncode == 0
@@ -369,33 +399,41 @@ def test_output_format_selection_and_streams() -> None:
     assert none_result.stdout == ""
 
 
-def test_format_none_stdout_empty_even_on_failure() -> None:
+def test_format_none_stdout_empty_even_on_failure(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-004, CLI-007."""
     malformed = simple_response(b"\x7f")
     with LoopbackServer({"info": malformed, "players": malformed, "rules": malformed}) as server:
-        result = run_cli("-f", "none", "--timeout", "0.5", server.addressee)
+        result = invoke_cli(capsys, "-f", "none", "--timeout", "0.5", server.addressee)
 
     assert result.returncode == 0
     assert result.stdout == ""
     assert result.stderr != ""
 
 
-def test_resolution_prefers_ipv4(tmp_path: Path) -> None:
+def test_resolution_prefers_ipv4(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-005."""
     host = "cli-conformance.invalid"
-    log_path = tmp_path / "resolver.log"
+    calls: list[tuple[str, int, float, bool, bool]] = []
     with LoopbackServer({"info": _simple_info()}) as server:
-        results = [
-            (10, 2, 17, "", ("::1", server.port, 0, 0)),
-            (2, 2, 17, "", ("127.0.0.1", server.port)),
-        ]
-        env = write_resolver_sitecustomize(
-            tmp_path,
-            host=host,
-            results=results,
-            log_path=log_path,
-        )
-        result = run_cli(
+
+        def client_factory(
+            requested_host: str,
+            port: int,
+            *,
+            timeout: float,
+            prefer_ipv4: bool,
+            goldsource: bool,
+        ) -> A2S:
+            calls.append((requested_host, port, timeout, prefer_ipv4, goldsource))
+            return A2S.from_addr(
+                "127.0.0.1",
+                server.port,
+                timeout=timeout,
+                prefer_ipv4=prefer_ipv4,
+            )
+
+        result = invoke_cli(
+            capsys,
             "--no-players",
             "--no-rules",
             "--timeout",
@@ -403,22 +441,23 @@ def test_resolution_prefers_ipv4(tmp_path: Path) -> None:
             "-f",
             "json",
             f"{host}:{server.port}",
-            env=env,
+            client_factory=client_factory,
         )
 
         assert result.returncode == 0
         assert server.sections == ["info"]
 
+    assert calls == [(host, server.port, 0.3, True, False)]
     data = json.loads(result.stdout)
     assert data["info"] is not None
-    assert f"{host}:{server.port}" in log_path.read_text(encoding="utf-8")
 
 
-def test_requested_timeout_applies_to_query() -> None:
+def test_requested_timeout_applies_to_query(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-003, CLI-005, CLI-006."""
     with LoopbackServer() as server:
         start = time.monotonic()
-        result = run_cli(
+        result = invoke_cli(
+            capsys,
             "--no-players",
             "--no-rules",
             "--timeout",
@@ -438,7 +477,7 @@ def test_requested_timeout_applies_to_query() -> None:
     assert result.stderr != ""
 
 
-def test_nonstrict_failure_logs_and_continues() -> None:
+def test_nonstrict_failure_logs_and_continues(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-006."""
     responses = {
         "info": _simple_info(),
@@ -446,7 +485,7 @@ def test_nonstrict_failure_logs_and_continues() -> None:
         "rules": _simple_rules(),
     }
     with LoopbackServer(responses) as server:
-        result = run_cli("--timeout", "0.5", "-f", "json", server.addressee)
+        result = invoke_cli(capsys, "--timeout", "0.5", "-f", "json", server.addressee)
 
         assert result.returncode == 0
         assert server.sections == ["info", "players", "rules"]
@@ -458,11 +497,11 @@ def test_nonstrict_failure_logs_and_continues() -> None:
     assert result.stderr != ""
 
 
-def test_nonstrict_all_failures_exit_zero() -> None:
+def test_nonstrict_all_failures_exit_zero(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-006."""
     malformed = simple_response(b"\x7f")
     with LoopbackServer({"info": malformed, "players": malformed, "rules": malformed}) as server:
-        result = run_cli("--timeout", "0.5", "-f", "json", server.addressee)
+        result = invoke_cli(capsys, "--timeout", "0.5", "-f", "json", server.addressee)
 
         assert result.returncode == 0
         assert server.sections == ["info", "players", "rules"]
@@ -478,11 +517,12 @@ def test_nonstrict_all_failures_exit_zero() -> None:
 def test_resolution_failure_exit_behavior(
     extra_args: list[str],
     expected_returncode: int,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Requirement: CLI-006."""
     args = ["--timeout", "0.5", "-f", "json", *extra_args, "256.256.256.256:27015"]
 
-    result = run_cli(*args)
+    result = invoke_cli(capsys, *args)
 
     assert result.returncode == expected_returncode
     assert result.stderr != ""
@@ -492,7 +532,7 @@ def test_resolution_failure_exit_behavior(
         assert json.loads(result.stdout) == NULL_JSON
 
 
-def test_json_top_level_keys_and_null_sections() -> None:
+def test_json_top_level_keys_and_null_sections(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-008."""
     responses = {
         "info": simple_response(b"\x7f"),
@@ -500,7 +540,15 @@ def test_json_top_level_keys_and_null_sections() -> None:
         "rules": _simple_rules(),
     }
     with LoopbackServer(responses) as server:
-        result = run_cli("--no-rules", "--timeout", "0.5", "-f", "json", server.addressee)
+        result = invoke_cli(
+            capsys,
+            "--no-rules",
+            "--timeout",
+            "0.5",
+            "-f",
+            "json",
+            server.addressee,
+        )
 
     assert result.returncode == 0
     data = json.loads(result.stdout)
@@ -510,7 +558,9 @@ def test_json_top_level_keys_and_null_sections() -> None:
     assert data["rules"] is None
 
 
-def test_json_info_mirrors_source_fields_with_enums_and_nullable_extra() -> None:
+def test_json_info_mirrors_source_fields_with_enums_and_nullable_extra(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Requirement: CLI-008, CLI-009."""
     extra_data = struct.pack("<H", 27015) + b"tag1,tag2\x00"
     payload = source_info_payload(
@@ -532,7 +582,7 @@ def test_json_info_mirrors_source_fields_with_enums_and_nullable_extra() -> None
         extra_data=extra_data,
     )
     with LoopbackServer({"info": simple_response(payload)}) as server:
-        result = run_cli("--no-players", "--no-rules", "-f", "json", server.addressee)
+        result = invoke_cli(capsys, "--no-players", "--no-rules", "-f", "json", server.addressee)
 
     assert result.returncode == 0
     data = json.loads(result.stdout)
@@ -565,14 +615,14 @@ def test_json_info_mirrors_source_fields_with_enums_and_nullable_extra() -> None
     }
 
 
-def test_json_players_lists_fields() -> None:
+def test_json_players_lists_fields(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-010."""
     players = [
         (1, "Alice", -5, 12.5),
         (2, "Bob", 7, 0.0),
     ]
     with LoopbackServer({"players": _simple_players(players)}) as server:
-        result = run_cli("--no-info", "--no-rules", "-f", "json", server.addressee)
+        result = invoke_cli(capsys, "--no-info", "--no-rules", "-f", "json", server.addressee)
 
     assert result.returncode == 0
     data = json.loads(result.stdout)
@@ -584,16 +634,16 @@ def test_json_players_lists_fields() -> None:
     ]
 
 
-def test_json_empty_players_is_empty_list() -> None:
+def test_json_empty_players_is_empty_list(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-010."""
     with LoopbackServer({"players": _simple_players([])}) as server:
-        result = run_cli("--no-info", "--no-rules", "-f", "json", server.addressee)
+        result = invoke_cli(capsys, "--no-info", "--no-rules", "-f", "json", server.addressee)
 
     assert result.returncode == 0
     assert json.loads(result.stdout)["players"] == []
 
 
-def test_json_rules_utf8_strings() -> None:
+def test_json_rules_utf8_strings(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-011."""
     rules = [
         (b"alpha", b"beta"),
@@ -601,7 +651,7 @@ def test_json_rules_utf8_strings() -> None:
         (b"multi", b"a\nb"),
     ]
     with LoopbackServer({"rules": _simple_rules(rules)}) as server:
-        result = run_cli("--no-info", "--no-players", "-f", "json", server.addressee)
+        result = invoke_cli(capsys, "--no-info", "--no-players", "-f", "json", server.addressee)
 
     assert result.returncode == 0
     assert json.loads(result.stdout)["rules"] == {
@@ -611,7 +661,9 @@ def test_json_rules_utf8_strings() -> None:
     }
 
 
-def test_json_rules_invalid_utf8_escapes_all_names_and_values() -> None:
+def test_json_rules_invalid_utf8_escapes_all_names_and_values(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Requirement: CLI-011."""
     rules = [
         (b"plain", b"ascii"),
@@ -620,7 +672,7 @@ def test_json_rules_invalid_utf8_escapes_all_names_and_values() -> None:
         (b"line\nbreak", b"tab\tvalue"),
     ]
     with LoopbackServer({"rules": _simple_rules(rules)}) as server:
-        result = run_cli("--no-info", "--no-players", "-f", "json", server.addressee)
+        result = invoke_cli(capsys, "--no-info", "--no-players", "-f", "json", server.addressee)
 
     assert result.returncode == 0
     assert json.loads(result.stdout)["rules"] == {
@@ -631,11 +683,11 @@ def test_json_rules_invalid_utf8_escapes_all_names_and_values() -> None:
     }
 
 
-def test_text_headings_for_selected_sections() -> None:
+def test_text_headings_for_selected_sections(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-012."""
     with LoopbackServer(_all_good_responses()) as server:
-        full = run_cli("-f", "text", server.addressee)
-        without_rules = run_cli("--no-rules", "-f", "text", server.addressee)
+        full = invoke_cli(capsys, "-f", "text", server.addressee)
+        without_rules = invoke_cli(capsys, "--no-rules", "-f", "text", server.addressee)
 
     assert full.returncode == 0
     assert without_rules.returncode == 0
@@ -647,7 +699,7 @@ def test_text_headings_for_selected_sections() -> None:
     assert "A2S_RULES:" not in without_rules.stdout
 
 
-def test_text_omits_failed_section() -> None:
+def test_text_omits_failed_section(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-006, CLI-012."""
     responses = {
         "info": simple_response(b"\x7f"),
@@ -655,7 +707,7 @@ def test_text_omits_failed_section() -> None:
         "rules": _simple_rules(),
     }
     with LoopbackServer(responses) as server:
-        result = run_cli("-f", "text", "--timeout", "0.5", server.addressee)
+        result = invoke_cli(capsys, "-f", "text", "--timeout", "0.5", server.addressee)
 
     assert result.returncode == 0
     assert "A2S_INFO:" not in result.stdout
@@ -664,7 +716,7 @@ def test_text_omits_failed_section() -> None:
     assert result.stderr != ""
 
 
-def test_text_escapes_newlines_and_controls() -> None:
+def test_text_escapes_newlines_and_controls(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-012."""
     responses = {
         "info": simple_response(source_info_payload(name="Info\nName")),
@@ -676,7 +728,7 @@ def test_text_escapes_newlines_and_controls() -> None:
         ),
     }
     with LoopbackServer(responses) as server:
-        result = run_cli("-f", "text", server.addressee)
+        result = invoke_cli(capsys, "-f", "text", server.addressee)
 
     assert result.returncode == 0
     assert "A2S_INFO:" in result.stdout
@@ -698,11 +750,11 @@ def test_text_escapes_newlines_and_controls() -> None:
     assert "value\\nend" in rule_lines[0]
 
 
-def test_text_rules_valid_utf8_not_escaped() -> None:
+def test_text_rules_valid_utf8_not_escaped(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-012."""
     rules = [(b"caf\xc3\xa9", b"na\xc3\xafve")]
     with LoopbackServer({"rules": _simple_rules(rules)}) as server:
-        result = run_cli("--no-info", "--no-players", "-f", "text", server.addressee)
+        result = invoke_cli(capsys, "--no-info", "--no-players", "-f", "text", server.addressee)
 
     assert result.returncode == 0
     assert "café" in result.stdout
@@ -710,7 +762,9 @@ def test_text_rules_valid_utf8_not_escaped() -> None:
     assert "\\xc3" not in result.stdout
 
 
-def test_text_rules_invalid_utf8_escapes_all_names_and_values() -> None:
+def test_text_rules_invalid_utf8_escapes_all_names_and_values(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Requirement: CLI-012."""
     rules = [
         (b"plain", b"ascii"),
@@ -718,7 +772,7 @@ def test_text_rules_invalid_utf8_escapes_all_names_and_values() -> None:
         (b"bad\xe8", b"x"),
     ]
     with LoopbackServer({"rules": _simple_rules(rules)}) as server:
-        result = run_cli("--no-info", "--no-players", "-f", "text", server.addressee)
+        result = invoke_cli(capsys, "--no-info", "--no-players", "-f", "text", server.addressee)
 
     assert result.returncode == 0
     assert "plain" in result.stdout
@@ -732,3 +786,54 @@ def test_text_rules_invalid_utf8_escapes_all_names_and_values() -> None:
     rule_lines = [line for line in result.stdout.splitlines() if "caf\\xc3\\xa9" in line]
     assert len(rule_lines) == 1
     assert "na\\xc3\\xafve" in rule_lines[0]
+
+
+def test_module_entrypoint_no_request_short_circuit() -> None:
+    """Requirement: CLI-002."""
+    result = run_cli_subprocess(
+        "--no-info",
+        "--no-players",
+        "--no-rules",
+        "-f",
+        "json",
+        "256.256.256.256:27015",
+    )
+
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == NULL_JSON
+    assert result.stderr == ""
+
+
+def test_module_entrypoint_usage_error() -> None:
+    """Requirement: CLI-001."""
+    result = run_cli_subprocess(
+        "--no-info",
+        "--no-players",
+        "--no-rules",
+        "-f",
+        "json",
+        "127.0.0.1",
+    )
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert result.stderr != ""
+
+
+def test_module_entrypoint_strict_failure_exit_code() -> None:
+    """Requirement: CLI-003, CLI-006."""
+    with LoopbackServer({"info": simple_response(b"\x7f")}) as server:
+        result = run_cli_subprocess(
+            "--strict",
+            "--no-players",
+            "--no-rules",
+            "--timeout",
+            "0.5",
+            "-f",
+            "json",
+            server.addressee,
+        )
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr != ""

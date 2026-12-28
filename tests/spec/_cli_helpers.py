@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import socket
 import struct
 import subprocess
@@ -13,7 +12,12 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Self
+from typing import Self
+
+import pytest
+
+from little_a2s import A2S, A2SGoldsource
+from little_a2s.cli import main
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -280,7 +284,27 @@ def _classify_request(datagram: bytes) -> str:
     return "unknown"
 
 
-def run_cli(
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CLIResult:
+    """Result captured from an in-process CLI invocation."""
+
+    returncode: int
+    stdout: str
+    stderr: str
+
+
+def invoke_cli(
+    capsys: pytest.CaptureFixture[str],
+    *args: str,
+    client_factory: Callable[..., A2S | A2SGoldsource] | None = None,
+) -> CLIResult:
+    """Run the CLI in-process with the given arguments."""
+    returncode = main(args, client_factory=client_factory)
+    captured = capsys.readouterr()
+    return CLIResult(returncode=returncode, stdout=captured.out, stderr=captured.err)
+
+
+def run_cli_subprocess(
     *args: str,
     timeout: float = 10.0,
     env: Mapping[str, str] | None = None,
@@ -296,32 +320,3 @@ def run_cli(
         cwd=REPO_ROOT,
         check=False,
     )
-
-
-def write_resolver_sitecustomize(
-    directory: Path,
-    *,
-    host: str,
-    results: list[tuple[int, int, int, str, tuple[Any, ...]]],
-    log_path: Path,
-) -> dict[str, str]:
-    """Create a sitecustomize.py overriding getaddrinfo for one host."""
-    script = (
-        "import socket\n"
-        "_original_getaddrinfo = socket.getaddrinfo\n"
-        f"_TARGET_HOST = {host!r}\n"
-        f"_LOG_PATH = {str(log_path)!r}\n"
-        f"_RESULTS = {results!r}\n"
-        "def getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):\n"
-        "    with open(_LOG_PATH, 'a', encoding='utf-8') as handle:\n"
-        "        handle.write(f'{host}:{port}\\n')\n"
-        "    if host == _TARGET_HOST:\n"
-        "        return list(_RESULTS)\n"
-        "    return _original_getaddrinfo(host, port, family, type, proto, flags)\n"
-        "socket.getaddrinfo = getaddrinfo\n"
-    )
-    (directory / "sitecustomize.py").write_text(script, encoding="utf-8")
-    env = dict(os.environ)
-    previous = env.get("PYTHONPATH")
-    env["PYTHONPATH"] = str(directory) if not previous else str(directory) + os.pathsep + previous
-    return env
