@@ -60,6 +60,15 @@ Documentation = "https://little-a2s.rtfd.io/"
 GitHub = "https://github.com/thegamecracks/little-a2s"
 Issues = "https://github.com/thegamecracks/little-a2s/issues"
 
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 100
+
+[tool.coverage.run]
+branch = true
+source = ["src/"]
+
 [tool.pytest]
 addopts = ["--import-mode=importlib"]
 
