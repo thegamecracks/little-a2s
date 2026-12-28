@@ -43,7 +43,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "coverage>=7.11",
+    "coverage>=7.18.0",
     "pytest>=9.2.0",
 ]
 docs = [
