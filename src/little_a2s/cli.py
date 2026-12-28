@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import timedelta
 from enum import StrEnum
-from typing import Any, assert_never
+from typing import Any, Protocol, assert_never
 
 from little_a2s import (
     A2S,
@@ -32,7 +32,27 @@ _Address = tuple[str, int]
 log = logging.getLogger(__name__)
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+class _ClientFactory(Protocol):
+    """Create a client for the CLI to query."""
+
+    def __call__(
+        self,
+        host: str,
+        port: int,
+        *,
+        timeout: float,
+        prefer_ipv4: bool,
+        goldsource: bool,
+    ) -> A2S | A2SGoldsource:
+        """Create a connected client for the given address options."""
+        ...
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    client_factory: _ClientFactory | None = None,
+) -> int:
     """Run the little-a2s command-line interface."""
     formats = [e.value for e in _OutputFormat]
     formats_str = ", ".join(formats)
@@ -125,6 +145,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             goldsource=goldsource,
             strict=strict,
             timeout=timeout,
+            client_factory=client_factory,
         )
     except (Error, TimeoutError) as e:
         log.error("Failed to query server: %s", e)  # noqa: TRY400
@@ -180,22 +201,45 @@ class _QueryResults:
     rules: ClientEventRules | None
 
 
-def _query_addr(
+def _create_client(
+    host: str,
+    port: int,
+    *,
+    timeout: float,
+    prefer_ipv4: bool,
+    goldsource: bool,
+) -> A2S | A2SGoldsource:
+    """Create a connected client using the appropriate client class."""
+    if goldsource:
+        return A2SGoldsource.from_addr(
+            host,
+            port,
+            timeout=timeout,
+            prefer_ipv4=prefer_ipv4,
+        )
+    return A2S.from_addr(host, port, timeout=timeout, prefer_ipv4=prefer_ipv4)
+
+
+def _query_addr(  # noqa: PLR0913
     addr: _Address,
     *,
     query_flags: _QueryFlags,
     goldsource: bool,
     strict: bool,
     timeout: float,
+    client_factory: _ClientFactory | None = None,
 ) -> _QueryResults:
     """Query a server at the given address and return the results."""
     host, port = addr
     host = str(host)
-
-    if goldsource:
-        a2s = A2SGoldsource.from_addr(host, port, timeout=timeout)
-    else:
-        a2s = A2S.from_addr(host, port, timeout=timeout)
+    create_client = client_factory or _create_client
+    a2s = create_client(
+        host,
+        port,
+        timeout=timeout,
+        prefer_ipv4=True,
+        goldsource=goldsource,
+    )
 
     with a2s:
         return _query_client(a2s, query_flags=query_flags, strict=strict)
