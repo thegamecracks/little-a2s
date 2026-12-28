@@ -45,6 +45,7 @@ dependencies = []
 dev = [
     "coverage>=7.18.0",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "typing-extensions>=4.16.0",
 ]
@@ -72,6 +73,7 @@ source = ["src/"]
 
 [tool.pytest]
 addopts = ["--cov", "--import-mode=importlib"]
+asyncio_mode = "auto"
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
