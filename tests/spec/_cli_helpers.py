@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
@@ -228,6 +229,10 @@ class LoopbackServer:
     ) -> None:
         """Stop the serving thread and close the socket."""
         self._stop.set()
+        # Wake the blocked recvfrom so join does not wait for the socket timeout.
+        if self._sock is not None:
+            with suppress(OSError):
+                self._sock.sendto(b"", ("127.0.0.1", self.port))
         if self._thread is not None:
             self._thread.join(timeout=2)
         if self._sock is not None:
@@ -242,6 +247,9 @@ class LoopbackServer:
             except TimeoutError:
                 continue
             except OSError:
+                break
+            # Ignore the wake-up datagram (or anything racing with shutdown).
+            if self._stop.is_set():
                 break
             request = ReceivedRequest(section=_classify_request(data), datagram=data)
             with self._lock:
