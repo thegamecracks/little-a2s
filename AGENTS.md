@@ -34,7 +34,8 @@ Tests use only these public seams:
 | Sans-I/O protocol and `MultiPartResponse` (`receive_datagram`, `events_received`, packet builders, `invalidate_response`, `add`/`assemble`) | framing, multipart assembly, challenges, atomicity, event queueing, compression validation | client queueing, socket and loop lifecycle |
 | Sync clients (`A2S`, `A2SGoldsource`, constructors, context manager, request methods) through real loopback UDP | socket ownership, address identity, retry limits, dropped datagrams, timeouts, per-address state | async concurrency and loop affinity |
 | Async clients (`AsyncA2S`, `AsyncA2SGoldsource`, public callbacks, connector, constructors) through loopback and/or a public transport stub | lifecycle, loop affinity, transport loss, concurrent and queued requests, cancellation, malformed-datagram fanout | sync socket behavior |
-| CLI (`python -m little_a2s`) as a subprocess against loopback UDP | argument validation, exit codes, JSON schema, text escaping, strict and non-strict behavior, no-request short-circuit | direct internal call paths |
+| CLI callable (`little_a2s.cli.main`) in-process with `capsys`, `caplog`, loopback UDP, and the client factory seam | argument validation, return codes, JSON schema, text escaping, strict and non-strict behavior, logging verbosity, resolution options | `python -m` wiring, process-level exit codes |
+| CLI module entrypoint (`python -m little_a2s`) as a subprocess against loopback UDP | module wiring, process exit codes, stdout/stderr behavior | exhaustive CLI behavior |
 | Traceability meta-test over `spec/` and `tests/spec/` | missing or unknown requirement citations and forbidden UNSPEC assertions | runtime behavior |
 
 Test constraints:
