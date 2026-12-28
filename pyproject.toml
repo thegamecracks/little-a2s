@@ -67,3 +67,4 @@ combine-as-imports = true
 
 [tool.uv]
 default-groups = "all"
+exclude-newer = "7 days"
