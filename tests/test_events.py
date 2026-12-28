@@ -171,7 +171,7 @@ def test_a2s_player() -> None:
                 score=5,
                 duration=434.2844543457031,
             ),
-        ]
+        ],
     )
 
 
@@ -190,7 +190,7 @@ def test_a2s_player_malformed_utf8() -> None:
                 score=0,
                 duration=619.0714111328125,
             ),
-        ]
+        ],
     )
 
 
@@ -205,7 +205,7 @@ def test_a2s_rules_project_zomboid() -> None:
             b"public": b"1",
             b"pvp": b"1",
             b"version": b"41.78.16",
-        }
+        },
     )
 
 
@@ -239,7 +239,7 @@ def test_a2s_rules_arma3() -> None:
             b"\x18\x1a": b"in-1.0.6.2\x14usaf_utility-1.0.6.2\x0bV12BIKEPACK\x08vagineer\x08Variable\x02vd\x02vn\x06VSMAOQ\x16WarriorsHaven_AlexLyon\x1cWBK_AlternativeRunningv3Keys\x0b",
             b"\x19\x1a": b"WBK_AVS_Key\x0cWBK_BloodMod\x0fWBK_DeathAndHit\x10WBK_FootstepsKey\x0bWBK_TMW_Key\x02ws\x13ww2_spex_2025_07_22\x06xakuda\x03zab\x04Zabb\rZEI-Continued\rzen_",
             b"\x1a\x1a": b"1.15.1.36",
-        }
+        },
     )
 
 

@@ -290,9 +290,9 @@ class AsyncA2S(asyncio.DatagramProtocol):
     def _get_addr(self, addr: Address | None) -> Address:
         if self._remote_addr and addr:
             raise TypeError("Transport has remote address, addr= is disallowed")
-        elif not self._remote_addr and not addr:
+        if not self._remote_addr and not addr:
             raise TypeError("Transport has no remote address, addr= is required")
-        return addr or self._remote_addr  # type: ignore
+        return addr or self._remote_addr  # ty: ignore[invalid-explicit-return]
 
     def _get_protocol(self, addr: Address) -> A2SClientProtocol:
         """Get the A2S protocol for the given address, creating a new one
@@ -355,11 +355,12 @@ class AsyncA2S(asyncio.DatagramProtocol):
             fut.set_result(e)
 
         if challenge is None:
-            return
+            return None
 
         for (fut_addr, _), fut in self._requests.items():
             if addr == fut_addr and not fut.done():
                 fut.set_result(None)
+        return None
 
     def _set_addr_exception(self, addr: Address, e: BaseException) -> None:
         for (fut_addr, _), fut in self._requests.items():

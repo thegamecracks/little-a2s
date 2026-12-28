@@ -8,11 +8,11 @@ Examples:
 """
 
 import argparse
-import datetime
 import json
 import logging
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
+from datetime import timedelta
 from enum import StrEnum
 from typing import Any, assert_never
 
@@ -118,9 +118,10 @@ def main() -> None:
             timeout=timeout,
         )
     except (Error, TimeoutError) as e:
-        return log.error("Failed to query server: %s", e)
+        return log.error("Failed to query server: %s", e)  # noqa: TRY400
 
     print_query_results(results, format=format)
+    return None
 
 
 @dataclass
@@ -256,7 +257,7 @@ def _print_query_results_text(results: QueryResults) -> None:
     if results.players is not None:
         print("A2S_PLAYER:")
         for i, player in enumerate(results.players, start=1):
-            duration = datetime.timedelta(seconds=int(player.duration))
+            duration = timedelta(seconds=int(player.duration))
             print(f"  {i: 3d}. {player.name!r:32s} (score: {player.score}, duration: {duration})")
         print()
 

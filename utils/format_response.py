@@ -1,4 +1,4 @@
-"""A convenience script to convert example responses from Valve's documentation.
+r"""A convenience script to convert example responses from Valve's documentation.
 
 https://developer.valvesoftware.com/wiki/Server_queries
 

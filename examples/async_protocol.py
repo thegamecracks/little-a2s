@@ -34,7 +34,7 @@ host = "127.0.0.1"
 port = 27015
 
 
-async def main():
+async def main() -> None:
     loop = asyncio.get_running_loop()
 
     _transport, protocol = await loop.create_datagram_endpoint(
@@ -55,7 +55,7 @@ async def main():
 class MyA2SProtocol(asyncio.DatagramProtocol):
     _send_fut: asyncio.Future[list[ClientEvent]] | None
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._proto = A2SClientProtocol()
 
         # For this example, we won't try to support concurrent usage,
@@ -68,16 +68,16 @@ class MyA2SProtocol(asyncio.DatagramProtocol):
 
     # Datagram protocol methods
 
-    def connection_made(self, transport: asyncio.DatagramTransport):
+    def connection_made(self, transport: asyncio.DatagramTransport) -> None:
         self.transport = transport
 
-    def connection_lost(self, exc: Exception | None):
+    def connection_lost(self, exc: Exception | None) -> None:
         if exc is None:
             self._close_fut.set_result(None)
         else:
             self._close_fut.set_exception(exc)
 
-    def datagram_received(self, data: bytes, addr):
+    def datagram_received(self, data: bytes, addr) -> None:
         # Whenever we receive a datagram, feed it to the Sans-IO protocol.
         # This may fail if the datagram is corrupted, so consider logging it
         # or sending the exception to the caller.

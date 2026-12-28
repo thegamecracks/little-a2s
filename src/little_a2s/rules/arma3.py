@@ -127,8 +127,7 @@ class Arma3Rules:
         # FIXME: does this need to be optimized?
         data = data.replace(b"\x01\x03", b"\xff")
         data = data.replace(b"\x01\x02", b"\x00")
-        data = data.replace(b"\x01\x01", b"\x01")
-        return data
+        return data.replace(b"\x01\x01", b"\x01")
 
 
 class Arma3DLC(IntFlag):

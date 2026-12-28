@@ -58,11 +58,12 @@ html_theme_options = {
 }
 
 
-def skip_init(app: Sphinx, what: str, name: str, obj, skip: bool, options):
+def skip_init(app: Sphinx, what: str, name: str, obj, skip: bool, options) -> bool | None:
     # https://www.sphinx-doc.org/en/master/usage/extensions/autodoc.html#event-autodoc-skip-member
     if what == "method" and name == "__init__":
         return True
+    return None
 
 
-def setup(app: Sphinx):
+def setup(app: Sphinx) -> None:
     app.connect("autodoc-skip-member", skip_init)

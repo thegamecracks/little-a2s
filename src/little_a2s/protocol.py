@@ -58,13 +58,13 @@ class MultiPartResponse:
         """
         if header.id != self.id:
             raise PayloadError(f"Expected ID {self.id!r}, got {header.id!r}")
-        elif header.total != self.total:
+        if header.total != self.total:
             raise PayloadError(f"Expected total {self.total!r}, got {header.total!r}")
-        elif not 0 <= header.current < self.total:
+        if not 0 <= header.current < self.total:
             raise PayloadError(
-                f"Expected current in range [0, {self.total!r}), got {header.current!r}"
+                f"Expected current in range [0, {self.total!r}), got {header.current!r}",
             )
-        elif header.current in self.payloads:
+        if header.current in self.payloads:
             raise PayloadError(f"Duplicate current index {header.current!r}")
 
         self.payloads[header.current] = payload
@@ -76,7 +76,7 @@ class MultiPartResponse:
 
         """
         if len(self.payloads) < self.total:
-            return
+            return None
 
         payload = b"".join(self.payloads[i] for i in range(self.total))
         if not self.compressed:
@@ -97,7 +97,7 @@ class MultiPartResponse:
 
         if len(payload) != size:
             raise PayloadError(f"Expected payload size {size}, got {len(payload)}")
-        elif zlib.crc32(payload) != checksum:
+        if zlib.crc32(payload) != checksum:
             raise PayloadError(f"Expected checksum {checksum:X}, got {payload:X}")
 
         return payload
@@ -186,11 +186,10 @@ class A2SClientProtocol:
         if type == HeaderType.SIMPLE:
             log.debug("Parsing simple header")
             return self._parse_simple_header(reader)
-        elif type == HeaderType.MULTI:
+        if type == HeaderType.MULTI:
             log.debug("Parsing multi-packet header")
             return self._parse_multi_header(reader)
-        else:
-            assert_never(type)
+        assert_never(type)
 
     def _parse_simple_header(self, reader: Reader) -> Header:
         return SimpleHeader()
@@ -222,14 +221,13 @@ class A2SClientProtocol:
     def _parse_payload(self, reader: Reader, header: Header) -> bytes | None:
         if isinstance(header, SimpleHeader):
             return reader.read()
-        elif isinstance(header, MultiHeader):
+        if isinstance(header, MultiHeader):
             log.debug("Parsing multi-packet payload")
             return self._parse_multi_payload(reader, header)
-        elif isinstance(header, MultiGoldsourceHeader):
+        if isinstance(header, MultiGoldsourceHeader):
             log.debug("Parsing Goldsource multi-packet payload")
             return self._parse_multi_payload(reader, header)
-        else:
-            raise PayloadError(f"Unknown header type {header!r}")
+        raise PayloadError(f"Unknown header type {header!r}")
 
     def _parse_multi_payload(
         self,
@@ -278,6 +276,7 @@ class A2SClientProtocol:
             self.invalidate_response(header.id)
             log.debug("Successfully assembled payload")
             return payload
+        return None
 
     def _handle_payload(self, data: bytes) -> None:
         reader = Reader(data)

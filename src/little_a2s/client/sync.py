@@ -259,9 +259,9 @@ class A2S:
     def _get_addr(self, addr: Address | None) -> Address:
         if self._remote_addr and addr:
             raise TypeError("Socket has remote address, addr= is disallowed")
-        elif not self._remote_addr and not addr:
+        if not self._remote_addr and not addr:
             raise TypeError("Socket has no remote address, addr= is required")
-        return addr or self._remote_addr  # type: ignore
+        return addr or self._remote_addr  # ty: ignore[invalid-explicit-return]
 
     def _get_protocol(self, addr: Address) -> A2SClientProtocol:
         """Get the A2S protocol for the given address, creating a new one
@@ -311,9 +311,9 @@ class A2S:
             self._sock.sendto(bytes(payload()), addr)
             events = list(filter_type(types, self._recv(addr)))
             if not events:
-                # FIXME: not really a timeout, should be a custom exception
+                # TODO: not really a timeout, should be a custom exception
                 raise TimeoutError(f"Server failed to respond with {t.__name__}")
-            elif (found := first(t, events)) is not None:
+            if (found := first(t, events)) is not None:
                 return found
 
         raise ChallengeError("Server responded with too many challenges")
