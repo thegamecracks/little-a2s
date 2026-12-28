@@ -128,12 +128,16 @@ def main() -> None:
 
 @dataclass
 class QueryFlags:
+    """Flags indicating which A2S queries to perform."""
+
     info: bool
     players: bool
     rules: bool
 
 
 class OutputFormat(StrEnum):
+    """Supported output formats for query results."""
+
     JSON = "json"
     NONE = "none"
     TEXT = "text"
@@ -159,6 +163,8 @@ def setup_logging(*, verbose: int) -> None:
 
 @dataclass(kw_only=True)
 class QueryResults:
+    """Results collected from the requested A2S queries."""
+
     info: ClientEventInfo | ClientEventGoldsourceInfo | None
     players: ClientEventPlayers | None
     rules: ClientEventRules | None

@@ -8,6 +8,8 @@ from little_a2s.enums import _EnumReprMixin
 
 
 class HeaderType(_EnumReprMixin, IntEnum):
+    """Indicates whether an A2S response is split across packets."""
+
     SIMPLE = -1
     """Means the response isn't split."""
     MULTI = -2

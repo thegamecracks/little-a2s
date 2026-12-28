@@ -7,6 +7,8 @@ from typing import Protocol, runtime_checkable
 
 @runtime_checkable
 class Readable(Protocol):
+    """A readable binary stream accepted by :class:`Reader`."""
+
     def read(self, n: int = -1, /) -> bytes:
         """Read up to n bytes, or the entire stream if n is negative."""
         raise NotImplementedError
