@@ -19,7 +19,7 @@ NORMATIVE_SPECS = [
     "cli.md",
 ]
 
-REQUIREMENT_DEFINITION_RE = re.compile(r"\*\*([A-Z]+-\d{3}):\*\*")
+REQUIREMENT_DEFINITION_RE = re.compile(r"\*\*([A-Z]+-\d{3})\b")
 REQUIREMENT_ID_RE = re.compile(r"\b[A-Z]+-\d{3}\b")
 REQUIREMENT_TAG_RE = re.compile(r"Requirement:\s*(.+)")
 
