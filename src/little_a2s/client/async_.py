@@ -9,7 +9,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from functools import partial
 from types import TracebackType
-from typing import Self, cast
+from typing import TYPE_CHECKING, Self, cast
 
 from little_a2s.client.types import Address, ClientEventT
 from little_a2s.errors import ChallengeError
@@ -25,6 +25,15 @@ from little_a2s.packets import ClientPacket
 from little_a2s.protocol import A2SClientProtocol, A2SGoldsourceClientProtocol
 
 log = logging.getLogger(__name__)
+
+if not TYPE_CHECKING:
+
+    def override(func: Callable[..., object]) -> Callable[..., object]:
+        return func
+
+
+if TYPE_CHECKING:
+    from typing_extensions import override
 
 
 class AsyncA2S(asyncio.DatagramProtocol):
@@ -329,15 +338,18 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     # DatagramProtocol methods
 
+    @override
     def connection_made(self, transport: asyncio.DatagramTransport) -> None:
         self._transport = transport
 
+    @override
     def connection_lost(self, exc: Exception | None) -> None:
         if exc is None:
             self._close_fut.set_result(None)
         else:
             self._close_fut.set_exception(exc)
 
+    @override
     def datagram_received(self, data: bytes, addr: Address) -> None:
         proto = self._protocols.get(addr)
         if proto is None:
@@ -417,6 +429,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 class AsyncA2SGoldsource(AsyncA2S):
     """A asynchronous client for A2S Goldsource queries."""
 
+    @override
     async def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
         addr = self._get_addr(addr)
         proto = self._get_protocol(addr)

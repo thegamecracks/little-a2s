@@ -4,7 +4,7 @@ import logging
 import socket
 from collections.abc import Callable
 from types import TracebackType
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from little_a2s.client.constants import DEFAULT_TIMEOUT
 from little_a2s.client.types import Address, ClientEventT, filter_type, first
@@ -21,6 +21,15 @@ from little_a2s.packets import ClientPacket
 from little_a2s.protocol import A2SClientProtocol, A2SGoldsourceClientProtocol
 
 log = logging.getLogger(__name__)
+
+if not TYPE_CHECKING:
+
+    def override(func: Callable[..., object]) -> Callable[..., object]:
+        return func
+
+
+if TYPE_CHECKING:
+    from typing_extensions import override
 
 
 class A2S:
@@ -368,6 +377,7 @@ class A2S:
 class A2SGoldsource(A2S):
     """A synchronous client for A2S Goldsource queries."""
 
+    @override
     def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
         addr = self._get_addr(addr)
         proto = self._get_protocol(addr)

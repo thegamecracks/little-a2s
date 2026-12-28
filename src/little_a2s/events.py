@@ -1,9 +1,10 @@
 """Events and data models representing decoded A2S responses."""
 
-from collections.abc import ItemsView, Iterator, KeysView, Mapping, Sequence, ValuesView
+from collections.abc import Callable, ItemsView, Iterator, KeysView, Mapping, Sequence, ValuesView
 from dataclasses import dataclass
 from enum import IntEnum
 from typing import (
+    TYPE_CHECKING,
     Self,
     SupportsIndex,
     overload,
@@ -11,6 +12,15 @@ from typing import (
 
 from little_a2s.enums import _EnumReprMixin
 from little_a2s.reader import Reader
+
+if not TYPE_CHECKING:
+
+    def override(func: Callable[..., object]) -> Callable[..., object]:
+        return func
+
+
+if TYPE_CHECKING:
+    from typing_extensions import override
 
 
 # ClientEventInfo types
@@ -415,12 +425,15 @@ class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
     def __len__(self) -> int:
         return len(self.rules)
 
+    @override
     def keys(self) -> KeysView[bytes]:
         return self.rules.keys()
 
+    @override
     def items(self) -> ItemsView[bytes, bytes]:
         return self.rules.items()
 
+    @override
     def values(self) -> ValuesView[bytes]:
         return self.rules.values()
 
