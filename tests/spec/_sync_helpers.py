@@ -7,6 +7,7 @@ import struct
 import threading
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from types import TracebackType
 from typing import Self
 
@@ -168,6 +169,9 @@ class UDPServer:
         tb: TracebackType | None,
     ) -> None:
         self._stop.set()
+        # Wake the blocked recvfrom so join does not wait for the socket timeout.
+        with suppress(OSError):
+            self.sock.sendto(b"", self.raw_address)
         self._thread.join(timeout=1.0)
         self.sock.close()
 
@@ -180,6 +184,9 @@ class UDPServer:
             except OSError:
                 break
 
+            # Ignore the wake-up datagram (or anything racing with shutdown).
+            if self._stop.is_set():
+                break
             self.requests.append(data)
             self.peers.append(peer)
             if self._handler is not None:
