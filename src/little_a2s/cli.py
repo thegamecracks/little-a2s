@@ -10,7 +10,7 @@ Examples:
 import argparse
 import json
 import logging
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import timedelta
@@ -32,7 +32,7 @@ _Address = tuple[str, int]
 log = logging.getLogger(__name__)
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> int:
     """Run the little-a2s command-line interface."""
     formats = [e.value for e in _OutputFormat]
     formats_str = ", ".join(formats)
@@ -99,7 +99,13 @@ def main() -> None:
         type=_parse_address,
     )
 
-    args = parser.parse_args()
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as e:
+        if isinstance(e.code, int):
+            return e.code
+        return 0 if e.code is None else 1
+
     addr: _Address = args.addr
     info: bool = args.info
     players: bool = args.players
@@ -121,10 +127,11 @@ def main() -> None:
             timeout=timeout,
         )
     except (Error, TimeoutError) as e:
-        return log.error("Failed to query server: %s", e)  # noqa: TRY400
+        log.error("Failed to query server: %s", e)  # noqa: TRY400
+        return 0
 
     _print_query_results(results, fmt=fmt)
-    return None
+    return 0
 
 
 @dataclass
