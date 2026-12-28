@@ -136,23 +136,22 @@ def main(
     timeout: float = args.timeout
     verbose: int = args.verbose
 
-    _setup_logging(verbose=verbose)
+    with _setup_logging(verbose=verbose):
+        try:
+            results = _query_addr(
+                addr,
+                query_flags=_QueryFlags(info=info, players=players, rules=rules),
+                goldsource=goldsource,
+                strict=strict,
+                timeout=timeout,
+                client_factory=client_factory,
+            )
+        except (Error, TimeoutError) as e:
+            log.error("Failed to query server: %s", e)  # noqa: TRY400
+            return 0
 
-    try:
-        results = _query_addr(
-            addr,
-            query_flags=_QueryFlags(info=info, players=players, rules=rules),
-            goldsource=goldsource,
-            strict=strict,
-            timeout=timeout,
-            client_factory=client_factory,
-        )
-    except (Error, TimeoutError) as e:
-        log.error("Failed to query server: %s", e)  # noqa: TRY400
+        _print_query_results(results, fmt=fmt)
         return 0
-
-    _print_query_results(results, fmt=fmt)
-    return 0
 
 
 @dataclass
@@ -180,8 +179,9 @@ def _parse_address(addr: str) -> _Address:
     return host, port
 
 
-def _setup_logging(*, verbose: int) -> None:
-    """Configure root logging for the given verbosity level."""
+@contextmanager
+def _setup_logging(*, verbose: int) -> Generator[None]:
+    """Configure root logging for the duration of a CLI invocation."""
     if verbose > 0:
         fmt = "%(levelname)-7s: %(name)-30s: %(message)s"
         root_level = logging.DEBUG
@@ -189,7 +189,18 @@ def _setup_logging(*, verbose: int) -> None:
         fmt = "%(levelname)s: %(message)s"
         root_level = logging.INFO
 
-    logging.basicConfig(format=fmt, level=root_level)
+    root = logging.getLogger()
+    previous_level = root.level
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter(fmt))
+    root.addHandler(handler)
+    root.setLevel(root_level)
+    try:
+        yield
+    finally:
+        root.removeHandler(handler)
+        handler.close()
+        root.setLevel(previous_level)
 
 
 @dataclass(kw_only=True)
