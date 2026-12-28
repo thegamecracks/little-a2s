@@ -43,9 +43,9 @@ Other bytes pass through unchanged. A `0x01` followed by any other byte or at
 end of data is malformed and raises `ValueError`. Overlapping replacements must
 not be used; each input byte is consumed at most once.
 
-## Parsed payload
+## Parsed Arma payload
 
-**ARMA-006:** The translated payload begins with `version` (`uint8`) and
+**ARMA-006:** The Arma payload begins with `version` (`uint8`) and
 `overflow` (`uint8`). Unsupported versions raise `ValueError`. Only versions
 `2` and `3` are defined.
 

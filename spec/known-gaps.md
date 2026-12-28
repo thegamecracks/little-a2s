@@ -32,8 +32,8 @@ a cap on defects; it is evidence for known mismatches only.
 | ARMA-009, ARMA-010 | Mod Steam-ID length is not bounded to `1..8`; mod names and signatures use strict `.decode()` rather than replacement decoding; trailing bytes after signatures are not rejected. | `src/little_a2s/rules/arma3.py` (`Arma3Mod.from_reader`, `Arma3Rules.from_rules`) |
 | ARMA-012 | `Arma3Difficulty.from_int()` uses `assert 0 <= n < 0xFFFF` for range validation, raising `AssertionError` outside the range and also rejecting the valid endpoint `0xFFFF`. | `src/little_a2s/rules/arma3.py` (`Arma3Difficulty.from_int`) |
 | CLI-001 | Host emptiness and port range are not validated; only `int(port)` is attempted. | `src/little_a2s/__main__.py` (`parse_address`) |
-| CLI-002 | All query flags disabled still creates a client through `from_addr()`, resolving/connecting before the no-query path. | `src/little_a2s/__main__.py` (`query_addr`) |
+| CLI-002 | All request flags disabled still creates a client through `from_addr()`, resolving/connecting before the no-request path. | `src/little_a2s/__main__.py` (`query_addr`) |
 | CLI-003 | Timeout is parsed as a float with no finiteness or positivity validation. | `src/little_a2s/__main__.py` (`main`) |
-| CLI-006 | `main()` catches only `Error`/`TimeoutError`, not `OSError`; it logs and returns normally, so strict-mode query failures exit `0` instead of `1`. | `src/little_a2s/__main__.py` (`main`, `_query_addr`) |
+| CLI-006 | `main()` catches only `Error`/`TimeoutError`, not `OSError`; it logs and returns normally, so strict-mode request failures exit `0` instead of `1`. | `src/little_a2s/__main__.py` (`main`, `_query_addr`) |
 | CLI-011 | The invalid-UTF-8 rules fallback uses `chr(byte).isprintable()`, which emits printable non-ASCII characters instead of `\xNN` for bytes `>= 0x80`. | `src/little_a2s/__main__.py` (`stringify_bytes`) |
 | CLI-012 | Text output prints decoded rule strings directly, so embedded newlines can make one rule span multiple lines and invalid-byte fallback is not the specified escape form. | `src/little_a2s/__main__.py` (`_print_query_results_text`) |

@@ -79,7 +79,7 @@ without a target event, raise `ChallengeError`.
 
 **CLIENT-011:** The synchronous client processes one datagram at a time; under
 WIRE-006/PROTO-006 each successful datagram yields at most one event, so a
-target response and a challenge cannot be delivered in one datagram. A target
+target event and a challenge cannot be delivered in one datagram. A target
 event returns immediately; a challenge event updates protocol state and
 retries according to CLIENT-010; an unrelated event is ignored and waiting
 continues.
