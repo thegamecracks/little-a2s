@@ -39,6 +39,10 @@ and the sources behind it. Thegamecracks reads it on GitHub.
   **In little-a2s today**, **Tensions**, and **Open** (unanswered questions);
   Tensions and Open are mirrored in [open questions](open-questions.md).
 - Plain, concrete prose. Write for thegamecracks, who knows the project.
+- The wiki is temporary and will be dropped once all malformed-response clusters
+  are resolved. Keep root-cause explanations in code and test docstrings
+  self-contained, including the observed wire pattern and protocol rationale, so
+  future maintainers do not need these pages.
 - Use standard GitHub-flavored Markdown. Link with relative Markdown links,
   `[page](page.md)`, so links work on GitHub and in any editor. When you move or
   rename a page, fix every inbound link in the same change.
