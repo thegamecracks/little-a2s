@@ -69,3 +69,47 @@ weakened with `xfail` or `skip`.
 After changing diagnoses, update
 [malformed-cases.jsonl](data/malformed-cases.jsonl) and run
 `validate-cases --require-taxonomy`.
+
+## Current cluster inventory
+
+The corpus resolves to 17 clusters across 9 games: 311 `little-a2s-gap` cases,
+70 `game-specific` cases, 74 `malformed` cases, and 0 `unknown` cases. Each game
+page carries the bytes, evidence, and fixer guidance behind its rows.
+
+| Cluster | Bucket | Subclass | Cases | Confidence |
+| --- | --- | --- | ---: | --- |
+| `ark/players/001` | `malformed` | `truncated-player-list` | 1 | high |
+| `cs/info/001` | `little-a2s-gap` | `goldsource-uppercase-info-enums` | 9 | high |
+| `cs/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 77 | high |
+| `css/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 1 | high |
+| `css/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 12 | high |
+| `gmod/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 31 | high |
+| `gmod/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 85 | high |
+| `insurgency/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 1 | high |
+| `moe/players/001` | `malformed` | `single-byte-0x07-response` | 36 | medium |
+| `moe/rules/001` | `malformed` | `single-byte-0x07-response` | 33 | medium |
+| `reforger/players/001` | `game-specific` | `player-record-extra-field` | 1 | medium |
+| `reforger/players/002` | `game-specific` | `big-endian-split-header` | 9 | high |
+| `reforger/rules/001` | `game-specific` | `big-endian-split-header` | 9 | high |
+| `rust/players/001` | `game-specific` | `over-255-player-list` | 51 | high |
+| `rust/players/002` | `malformed` | `padded-challenge` | 4 | medium |
+| `tf2/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 2 | high |
+| `tf2/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 93 | high |
+
+## Fixer starting points
+
+- `multipart-nested-simple-header` covers 302 cases in six game IDs. Strip one
+  optional leading `0xFFFFFFFF` from assembled multipart payloads before
+  payload-selector dispatch, and add protocol-seam tests for both Source and
+  Goldsource framing plus prefixed and unprefixed payloads.
+- `goldsource-uppercase-info-enums` covers 9 GoldSource INFO responses. Accept
+  case-insensitive type and environment bytes without weakening other enum
+  validation.
+- `over-255-player-list` covers 51 Rust player responses. Parse standard player
+  records until EOF when the count byte is `0xFF`, while still rejecting
+  truncated records.
+- `game-specific` Reforger framing and player-record layouts need constrained
+  handling or explicit unsupported-format documentation. Keep unwrapped payload
+  validation strict, especially for `reforger/rules/001`.
+- `malformed` clusters should stay strictly rejected. Add parser-seam fixtures
+  asserting the documented rejection behavior and predictable exceptions.

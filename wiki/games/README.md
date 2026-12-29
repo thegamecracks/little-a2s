@@ -2,3 +2,22 @@
 
 One page per BattleMetrics game with malformed A2S responses. Each page covers
 that game's clusters, taxonomy assignments, evidence, and fixer guidance.
+
+- [ARK: Survival Evolved](ark.md): one truncated player-list case, classified
+  `malformed`.
+- [Counter-Strike](cs.md): uppercase GoldSource INFO enums and nested multipart
+  simple headers, both `little-a2s-gap`.
+- [Counter-Strike: Source](css.md): nested multipart simple headers in players
+  and rules, `little-a2s-gap`.
+- [Garry's Mod](gmod.md): nested multipart simple headers in players and rules,
+  `little-a2s-gap`.
+- [Insurgency](insurgency.md): nested multipart simple header in players,
+  `little-a2s-gap`.
+- [Myth of Empires](moe.md): bare `0x07` responses to players and rules,
+  `malformed`.
+- [Arma Reforger](reforger.md): big-endian split framing and 20-byte player
+  records, `game-specific`.
+- [Rust](rust.md): over-255 player lists, `game-specific`, and padded
+  challenges, `malformed`.
+- [Team Fortress 2](tf2.md): nested multipart simple headers in players and
+  rules, `little-a2s-gap`.
