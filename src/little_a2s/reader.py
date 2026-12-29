@@ -19,8 +19,10 @@ class Reader:
 
     def __init__(self, data: bytes | Readable) -> None:
         """Initialize the reader from bytes or a readable binary stream."""
-        if not isinstance(data, Readable):
+        if isinstance(data, (bytes, bytearray, memoryview)):
             data = BytesIO(data)
+        elif not isinstance(data, Readable):
+            raise TypeError(f"Expected bytes-like or Readable, got {type(data).__name__}")
 
         self._file = data
 
@@ -30,10 +32,20 @@ class Reader:
         :raises EOFError: Not enough bytes could be read.
 
         """
-        data = self._file.read(n)
-        if n >= 0 and len(data) < n:
-            raise EOFError
-        return data
+        if n < 0:
+            return self._file.read(n)
+
+        data = bytearray()
+        remaining = n
+        while remaining > 0:
+            chunk = self._file.read(remaining)
+            if not chunk:
+                raise EOFError
+
+            data.extend(chunk)
+            remaining -= len(chunk)
+
+        return bytes(data)
 
     def read_byte(self) -> int:
         """Read a single unsigned byte.
@@ -134,7 +146,9 @@ class Reader:
         :raises EOFError: Not enough bytes could be read.
 
         """
-        if not 0x00 <= sep < 0xFF:
+        if not isinstance(sep, int):
+            raise TypeError(f"Expected integer sep, got {type(sep).__name__}")
+        if not 0x00 <= sep <= 0xFF:
             raise ValueError(f"Expected sep in range [0, 255], got {sep!r}")
 
         # TODO: is this hot loop slow?
