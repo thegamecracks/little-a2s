@@ -7,7 +7,7 @@ import socket
 import struct
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
-from typing import cast
+from typing import TypeGuard, cast
 
 Address = tuple[str, int] | tuple[str, int, int, int]
 
@@ -146,6 +146,17 @@ def request_selector(packet: bytes) -> int:
     return packet[4]
 
 
+def is_datagram_transport(transport: object) -> TypeGuard[asyncio.DatagramTransport]:
+    """Return whether the transport supports datagram sends.
+
+    Python 3.11's selector datagram transport does not subclass
+    :class:`asyncio.DatagramTransport`, so check its base and ``sendto`` instead.
+    """
+    return isinstance(transport, asyncio.BaseTransport) and callable(
+        getattr(transport, "sendto", None),
+    )
+
+
 class FakeDatagramTransport(asyncio.DatagramTransport):
     """Minimal datagram transport stub for deterministic callback tests."""
 
@@ -192,7 +203,7 @@ class UdpServer(asyncio.DatagramProtocol):
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         """Record the bound transport and socket address."""
-        assert isinstance(transport, asyncio.DatagramTransport)
+        assert is_datagram_transport(transport)
         self.transport = transport
         sockname = transport.get_extra_info("sockname")
         self.host = sockname[0]
@@ -236,7 +247,7 @@ async def udp_server(
         local_addr=(host, 0),
         family=family,
     )
-    assert isinstance(transport, asyncio.DatagramTransport)
+    assert is_datagram_transport(transport)
     try:
         yield server
     finally:

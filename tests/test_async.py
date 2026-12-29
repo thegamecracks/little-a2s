@@ -29,6 +29,7 @@ from tests._async_helpers import (
     challenge_payload,
     goldsource_info_payload,
     goldsource_multipart,
+    is_datagram_transport,
     players_payload,
     request_challenge,
     request_selector,
@@ -131,7 +132,7 @@ async def test_start_awaits_connector_once_and_uses_transport() -> None:
                 lambda: target,
                 remote_addr=server.address,
             )
-            assert isinstance(transport, asyncio.DatagramTransport)
+            assert is_datagram_transport(transport)
             return server.address
 
         client = AsyncA2S(connector)
@@ -161,7 +162,7 @@ async def test_start_connector_none_means_unconnected() -> None:
                 lambda: target,
                 local_addr=("127.0.0.1", 0),
             )
-            assert isinstance(transport, asyncio.DatagramTransport)
+            assert is_datagram_transport(transport)
             holder["transport"] = transport
 
         client = AsyncA2S(connector)
