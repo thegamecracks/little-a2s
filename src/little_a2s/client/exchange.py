@@ -1,7 +1,8 @@
 """Transport-independent client request policy."""
 
+import logging
 import socket
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from ipaddress import IPv6Address, ip_address
 
 from little_a2s.client.types import Address, AddressIdentity
@@ -15,8 +16,14 @@ from little_a2s.errors import (
     AddressPortTypeError,
     AddressResolutionError,
     AddressTupleTypeError,
+    MissingRemoteAddressError,
     NonIPv6TupleError,
+    RemoteAddressDisallowedError,
 )
+from little_a2s.events import ClientEvent
+from little_a2s.protocol import A2SClientProtocol
+
+log = logging.getLogger(__name__)
 
 
 def _unpack_address(addr: object) -> tuple[object, object, tuple[object, object] | None]:
@@ -99,3 +106,64 @@ def select_addrinfo(
 
     identity, destination = normalize_address(addr)
     return family, sock_type, proto, identity, destination
+
+
+class ClientCore:
+    """Own per-client address rules and per-address protocol state."""
+
+    def __init__(
+        self,
+        protocol_factory: Callable[[], A2SClientProtocol],
+        *,
+        subject: str,
+    ) -> None:
+        """Initialize the core with a protocol factory and error subject."""
+        self._protocol_factory = protocol_factory
+        self._subject = subject
+        self._protocols: dict[AddressIdentity, A2SClientProtocol] = {}
+
+    def reset(self) -> None:
+        """Discard all per-address protocol state."""
+        self._protocols = {}
+
+    def normalize_request_address(
+        self,
+        default_remote_addr: Address | None,
+        addr: Address | None,
+    ) -> tuple[AddressIdentity, Address]:
+        """Resolve the request address against the default remote address."""
+        if default_remote_addr is not None:
+            if addr is not None:
+                raise RemoteAddressDisallowedError(self._subject)
+
+            raw_addr = default_remote_addr
+        else:
+            if addr is None:
+                raise MissingRemoteAddressError(self._subject)
+
+            raw_addr = addr
+
+        return normalize_address(raw_addr)
+
+    def protocol_for(self, identity: AddressIdentity) -> A2SClientProtocol:
+        """Return the protocol for an address identity, creating it if needed."""
+        proto = self._protocols.get(identity)
+        if proto is None:
+            proto = self._protocol_factory()
+            self._protocols[identity] = proto
+
+        return proto
+
+    def receive_datagram(
+        self,
+        identity: AddressIdentity,
+        data: bytes,
+    ) -> list[ClientEvent]:
+        """Feed a datagram from a known address to its protocol and drain events."""
+        proto = self._protocols.get(identity)
+        if proto is None:
+            log.debug("Ignoring data from unknown address %s", identity)
+            return []
+
+        proto.receive_datagram(data)
+        return proto.events_received()

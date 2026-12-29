@@ -13,7 +13,7 @@ from functools import partial
 from types import TracebackType
 from typing import TYPE_CHECKING, Self, cast
 
-from little_a2s.client.exchange import normalize_address, select_addrinfo
+from little_a2s.client.exchange import ClientCore, normalize_address, select_addrinfo
 from little_a2s.client.types import (
     Address,
     AddressIdentity,
@@ -24,9 +24,7 @@ from little_a2s.errors import (
     ClientAlreadyStartedError,
     ConnectorDidNotConnectError,
     EventLoopMismatchError,
-    MissingRemoteAddressError,
     PayloadError,
-    RemoteAddressDisallowedError,
     TransportAlreadyConnectedError,
     TransportNotConnectedError,
 )
@@ -118,7 +116,6 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     _remote_addr: Address | None = None
     _transport: asyncio.DatagramTransport | None = None
-    _protocols: dict[AddressIdentity, A2SClientProtocol]
     _requests: dict[RequestKey, asyncio.Future[ClientEvent | None]]
     _queues: dict[RequestKey, deque[_RequestSlot]]
 
@@ -132,7 +129,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._state = _State.UNSTARTED
         self._remote_addr = None
         self._transport = None
-        self._protocols = {}
+        self._core = ClientCore(self._create_protocol, subject="Transport")
         self._requests = {}
         self._queues = {}
         self._teardown_fut: asyncio.Future[None] | None = None
@@ -140,7 +137,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._loss_exc: BaseException | None = None
 
     def _reset(self) -> None:
-        self._protocols = {}
+        self._core.reset()
         self._requests = {}
         self._queues = {}
         self._transport = None
@@ -217,7 +214,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         transport = self._transport
         self._remote_addr = None
         self._transport = None
-        self._protocols = {}
+        self._core.reset()
         self._requests = {}
         self._queues = {}
         self._teardown_fut = None
@@ -287,7 +284,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._state = _State.RETIRED
         self._transport = None
         self._remote_addr = None
-        self._protocols = {}
+        self._core.reset()
         self._teardown_fut = None
         loss = self._loss_exc
         self._loss_exc = None
@@ -418,7 +415,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         """
         identity, destination = self._prepare_request(addr)
-        proto = self._get_protocol(identity)
+        proto = self._core.protocol_for(identity)
         return await self._send(ClientEventInfo, identity, destination, proto.info)
 
     async def players(self, addr: Address | None = None) -> ClientEventPlayers:
@@ -435,7 +432,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         """
         identity, destination = self._prepare_request(addr)
-        proto = self._get_protocol(identity)
+        proto = self._core.protocol_for(identity)
         return await self._send(ClientEventPlayers, identity, destination, proto.players)
 
     async def rules(self, addr: Address | None = None) -> ClientEventRules:
@@ -452,7 +449,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         """
         identity, destination = self._prepare_request(addr)
-        proto = self._get_protocol(identity)
+        proto = self._core.protocol_for(identity)
         return await self._send(ClientEventRules, identity, destination, proto.rules)
 
     def _prepare_request(
@@ -463,34 +460,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         if self._state is not _State.STARTED or self._transport is None:
             raise TransportNotConnectedError
 
-        if self._remote_addr is not None:
-            if addr is not None:
-                raise RemoteAddressDisallowedError("Transport")
-
-            raw_addr = self._remote_addr
-        else:
-            if addr is None:
-                raise MissingRemoteAddressError("Transport")
-
-            raw_addr = addr
-
-        return normalize_address(raw_addr)
-
-    def _get_protocol(self, identity: AddressIdentity) -> A2SClientProtocol:
-        """Get the A2S protocol for the given address.
-
-        Creates a new protocol if one doesn't already exist.
-
-        :param identity: The normalized address identity.
-
-        """
-        proto = self._protocols.get(identity)
-        if proto is not None:
-            return proto
-
-        proto = self._create_protocol()
-        self._protocols[identity] = proto
-        return proto
+        return self._core.normalize_request_address(self._remote_addr, addr)
 
     def _create_protocol(self) -> A2SClientProtocol:
         """Create the A2S protocol to manage state.
@@ -542,19 +512,14 @@ class AsyncA2S(asyncio.DatagramProtocol):
         if identity is None:
             return
 
-        proto = self._protocols.get(identity)
-        if proto is None:
-            log.debug("Ignoring unexpected address %r", addr)
-            return
-
         try:
-            proto.receive_datagram(data)
+            events = self._core.receive_datagram(identity, data)
         except PayloadError as exc:
             self._set_addr_exception(identity, exc)
             return
 
         challenge = False
-        for event in proto.events_received():
+        for event in events:
             if isinstance(event, ClientEventChallenge):
                 challenge = True
             else:
@@ -719,7 +684,7 @@ class AsyncA2SGoldsource(AsyncA2S):
     @override
     async def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
         identity, destination = self._prepare_request(addr)
-        proto = self._get_protocol(identity)
+        proto = self._core.protocol_for(identity)
         return await self._send(ClientEventGoldsourceInfo, identity, destination, proto.info)
 
     def _create_protocol(self) -> A2SGoldsourceClientProtocol:

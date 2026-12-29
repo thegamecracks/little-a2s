@@ -8,7 +8,7 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
 from little_a2s.client.constants import DEFAULT_TIMEOUT
-from little_a2s.client.exchange import normalize_address, select_addrinfo
+from little_a2s.client.exchange import ClientCore, normalize_address, select_addrinfo
 from little_a2s.client.types import (
     Address,
     AddressIdentity,
@@ -19,8 +19,6 @@ from little_a2s.client.types import (
 from little_a2s.errors import (
     ChallengeError,
     InvalidSocketTypeError,
-    MissingRemoteAddressError,
-    RemoteAddressDisallowedError,
 )
 from little_a2s.events import (
     ClientEvent,
@@ -95,7 +93,6 @@ class A2S:
 
     buffer_size = 32768  # probably overkill?
     _remote_addr: Address | None = None
-    _protocols: dict[AddressIdentity, A2SClientProtocol]
 
     def __init__(self, sock: socket.socket) -> None:
         """Initialize the client with the given UDP socket."""
@@ -103,7 +100,7 @@ class A2S:
             raise InvalidSocketTypeError
 
         self._sock = sock
-        self._protocols = {}
+        self._core = ClientCore(self._create_protocol, subject="Socket")
         try:
             peer = sock.getpeername()
         except OSError as exc:
@@ -237,7 +234,7 @@ class A2S:
 
         """
         identity, destination = self._get_addr(addr)
-        proto = self._get_protocol(identity)
+        proto = self._core.protocol_for(identity)
         return self._send(ClientEventInfo, destination, identity, proto.info)
 
     def players(self, addr: Address | None = None) -> ClientEventPlayers:
@@ -261,7 +258,7 @@ class A2S:
 
         """
         identity, destination = self._get_addr(addr)
-        proto = self._get_protocol(identity)
+        proto = self._core.protocol_for(identity)
         return self._send(ClientEventPlayers, destination, identity, proto.players)
 
     def rules(self, addr: Address | None = None) -> ClientEventRules:
@@ -285,34 +282,11 @@ class A2S:
 
         """
         identity, destination = self._get_addr(addr)
-        proto = self._get_protocol(identity)
+        proto = self._core.protocol_for(identity)
         return self._send(ClientEventRules, destination, identity, proto.rules)
 
     def _get_addr(self, addr: Address | None) -> tuple[AddressIdentity, Address]:
-        if self._remote_addr is not None:
-            if addr is not None:
-                raise RemoteAddressDisallowedError("Socket")
-            return normalize_address(self._remote_addr)
-        if addr is None:
-            raise MissingRemoteAddressError("Socket")
-        return normalize_address(addr)
-
-    def _get_protocol(self, identity: AddressIdentity) -> A2SClientProtocol:
-        """Get the A2S protocol for the given address identity.
-
-        Creates a new protocol if one doesn't already exist.
-
-        :param identity: The canonical address identity to bind to.
-
-        """
-        # NOTE: not thread-safe!
-        proto = self._protocols.get(identity)
-        if proto is not None:
-            return proto
-
-        proto = self._create_protocol()
-        self._protocols[identity] = proto
-        return proto
+        return self._core.normalize_request_address(self._remote_addr, addr)
 
     def _create_protocol(self) -> A2SClientProtocol:
         """Create the A2S protocol to manage state.
@@ -370,24 +344,9 @@ class A2S:
             data, recv_addr = self._sock.recvfrom(self.buffer_size)
             source_identity, _ = normalize_address(recv_addr)
             if source_identity == identity:
-                return self._receive_datagram(data, identity)
+                return self._core.receive_datagram(identity, data)
 
             log.debug("Ignoring data from unexpected address %s", recv_addr)
-
-    def _receive_datagram(self, data: bytes, identity: AddressIdentity) -> list[ClientEvent]:
-        """Pass the datagram to the protocol and return any generated events.
-
-        :raises PayloadError: The server sent a malformed packet.
-
-        """
-        proto = self._protocols.get(identity)
-        if proto is None:  # pragma: no cover - protocol exists before receive
-            log.debug("Ignoring data from unknown address %s", identity)
-            return []
-
-        proto.receive_datagram(data)
-
-        return proto.events_received()
 
 
 class A2SGoldsource(A2S):
@@ -396,7 +355,7 @@ class A2SGoldsource(A2S):
     @override
     def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
         identity, destination = self._get_addr(addr)
-        proto = self._get_protocol(identity)
+        proto = self._core.protocol_for(identity)
         return self._send(ClientEventGoldsourceInfo, destination, identity, proto.info)
 
     def _create_protocol(self) -> A2SGoldsourceClientProtocol:
