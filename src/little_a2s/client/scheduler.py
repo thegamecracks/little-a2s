@@ -40,9 +40,11 @@ class RequestScheduler:
 
     Requests are keyed by canonical address identity and target event type.
     At most one request is active per key; additional requests wait in FIFO
-    order. The scheduler routes received events to the matching active
-    request, wakes active same-address requests on challenges, and fans
-    failures out to active or all pending requests.
+    order.
+
+    The scheduler routes received events to the matching active request, wakes
+    active same-address requests on challenges, and fans failures out to active
+    or all pending requests.
 
     """
 
@@ -65,7 +67,7 @@ class RequestScheduler:
         :exc:`ChallengeError`. Cancellation releases the slot and wakes the
         next queued request.
 
-        :raises ChallengeError: All three sends received only challenges.
+        :raises ChallengeError: All three sends were challenged.
         :raises PayloadError: A malformed datagram failed this request.
         :raises ConnectionError: The transport closed cleanly while pending.
 

@@ -38,7 +38,7 @@ class Compression:
 class Header:
     """An A2S response header.
 
-    Keyword-only, slotted, and frozen marker base class.
+    Keyword-only, slotted, and frozen. This is a marker base class.
 
     .. versionchanged:: 1.0.0
 

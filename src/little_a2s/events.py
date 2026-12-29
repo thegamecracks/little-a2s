@@ -88,10 +88,12 @@ class ExtraInfo:
     def from_reader(cls, reader: Reader, flag: int) -> Self:
         """Parse this class from a reader.
 
-        Reads the fields selected by the EDF flag in order: ``port``,
-        ``steam_id``, ``spectator_port`` and ``spectator_name``, ``keywords``,
-        then ``game_id``. Bits outside ``0xF1`` are malformed. This nested
-        helper consumes only its own fields and does not reject trailing data.
+        Reads the fields selected by the EDF flag in this order:
+        ``port``, ``steam_id``, ``spectator_port`` and ``spectator_name``,
+        ``keywords``, then ``game_id``. Bits outside ``0xF1`` are malformed.
+
+        As a nested helper, this consumes only its own fields and does not
+        reject trailing data.
 
         .. versionchanged:: 1.0.0
 
@@ -306,9 +308,10 @@ class ClientEventInfo(ClientEvent):
         """Parse this class from a reader.
 
         Consumes a complete Source INFO payload after the selector byte. If no
-        bytes remain after ``version``, ``extra`` is ``None``; otherwise one EDF
-        flag byte and its selected fields are read. The reader must be at EOF
-        afterward; trailing bytes are rejected.
+        bytes remain after ``version``, ``extra`` is ``None``. Otherwise, it
+        reads one EDF flag byte and its selected fields.
+
+        The reader must be at EOF afterward; trailing bytes are rejected.
 
         :raises EOFError: The payload is truncated.
         :raises ValueError: An enum value, EDF flag, or trailing byte is invalid.
@@ -406,8 +409,9 @@ class ClientEventGoldsourceInfo(ClientEvent):
         """Parse this class from a reader.
 
         Consumes a complete Goldsource INFO payload after the selector byte,
-        including an optional mod record. The reader must be at EOF afterward;
-        trailing bytes are rejected.
+        including an optional mod record.
+
+        The reader must be at EOF afterward; trailing bytes are rejected.
 
         :raises EOFError: The payload is truncated.
         :raises ValueError: An enum value, mod presence byte, or trailing byte
@@ -481,9 +485,10 @@ class ClientEventPlayers(ClientEvent, Sequence[Player]):
         """Parse this class from a reader.
 
         Consumes a complete players payload after the selector byte. Zero
-        records is valid, and repeated player indices are preserved
-        independently. The reader must be at EOF afterward; trailing bytes are
-        rejected.
+        records are valid, and repeated player indices are preserved
+        independently.
+
+        The reader must be at EOF afterward; trailing bytes are rejected.
 
         :raises EOFError: The payload is truncated.
         :raises ValueError: A trailing byte is present.
@@ -561,9 +566,10 @@ class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
         """Parse this class from a reader.
 
         Consumes a complete rules payload after the selector byte. Each name and
-        value is returned as raw bytes; empty strings are valid, and a repeated
-        name keeps the last value. The reader must be at EOF afterward; trailing
-        bytes are rejected.
+        value is returned as raw bytes. Empty strings are valid, and a repeated
+        name keeps the last value.
+
+        The reader must be at EOF afterward; trailing bytes are rejected.
 
         :raises EOFError: The payload is truncated.
         :raises ValueError: A trailing byte is present.
@@ -623,8 +629,9 @@ class ClientEventChallenge(ClientEvent):
     def from_reader(cls, reader: Reader) -> Self:
         """Parse this class from a reader.
 
-        Consumes a complete challenge payload after the selector byte. The
-        reader must be at EOF afterward; trailing bytes are rejected.
+        Consumes a complete challenge payload after the selector byte.
+
+        The reader must be at EOF afterward; trailing bytes are rejected.
 
         :raises EOFError: The payload is truncated.
         :raises ValueError: A trailing byte is present.

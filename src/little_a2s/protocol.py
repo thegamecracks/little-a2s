@@ -73,11 +73,13 @@ class MultiPartResponse:
     """A multi-part response waiting to be assembled.
 
     Keyword-only and slotted, with mutable public state. This stateful utility
-    is excluded from the frozen value-object contract. ``id`` and ``compressed``
-    retain the full raw response ID including the Source compression bit and
-    the compression metadata from the response. ``payloads`` is a public dict
-    that callers may mutate; :meth:`add` and :meth:`assemble` validate its
-    contents and leave it unchanged when they fail.
+    is excluded from the frozen value-object contract.
+
+    ``id`` retains the full raw response ID, including the Source compression
+    bit, and ``compressed`` retains the compression metadata from the response.
+    ``payloads`` is a public dict that callers may mutate. :meth:`add` and
+    :meth:`assemble` validate its contents and leave it unchanged when they
+    fail.
 
     .. versionchanged:: 1.0.0
 
@@ -102,13 +104,18 @@ class MultiPartResponse:
     def add(self, header: MultiAnyHeader, payload: bytes) -> None:
         """Add a payload with the given header to the response.
 
-        Validates that ``total > 0``, ``header.id == self.id``,
-        ``header.total == self.total``, and ``0 <= header.current < self.total``.
-        Also requires that ``header.current`` is not already in ``payloads``
-        and, when ``header`` is a :class:`MultiHeader`, that
-        ``header.compressed == self.compressed``. On success, stores the
-        payload under ``header.current``. If any check fails, raises a
-        :class:`PayloadError` subclass and leaves ``payloads`` unchanged.
+        Before storing the payload under ``header.current``, this checks the
+        response metadata and packet index:
+
+        - ``total > 0``
+        - ``header.id == self.id``
+        - ``header.total == self.total``
+        - ``0 <= header.current < self.total``
+        - ``header.current`` is not already in ``payloads``
+        - for a :class:`MultiHeader`, ``header.compressed == self.compressed``
+
+        If any check fails, it raises a :class:`PayloadError` subclass and
+        leaves ``payloads`` unchanged.
 
         .. versionchanged:: 1.0.0
 
@@ -145,12 +152,14 @@ class MultiPartResponse:
         Raises :class:`NonPositiveResponseTotalError` when ``total <= 0`` and
         :class:`PayloadIndicesOutOfRangeError` if any stored key is not an
         integer in ``0..total - 1``. Returns ``None`` while the stored keys are
-        a proper subset of ``0..total - 1``. When all indices are present,
-        concatenates payloads in ascending index order. Compressed responses are
-        decompressed with bz2 and validated against ``compressed.size`` and the
-        unsigned CRC32 ``compressed.checksum``. Repeated calls on a complete
-        response are idempotent and return the same bytes without mutating
-        parts; failed calls leave parts unchanged.
+        a proper subset of ``0..total - 1``.
+
+        When all indices are present, concatenates payloads in ascending index
+        order. Compressed responses are decompressed with bz2 and validated
+        against ``compressed.size`` and the unsigned CRC32
+        ``compressed.checksum``. Repeated calls on a complete response are
+        idempotent and return the same bytes without mutating parts; failed
+        calls leave parts unchanged.
 
         .. versionchanged:: 1.0.0
 
@@ -259,11 +268,13 @@ class A2SClientProtocol:
 
         Processes one received datagram atomically and emits at most one event.
         On success, it may update ``challenge``, buffered multipart responses,
-        and the event queue. A complete multipart response emits its event only
-        after all parts are assembled and the payload is parsed successfully;
-        the buffered response is removed before its event is queued. Partial
-        parts do not produce events. Incoming payloads are not filtered by which
-        request method created the last packet.
+        and the event queue.
+
+        A complete multipart response emits its event only after all parts are
+        assembled and the payload is parsed successfully. The buffered response
+        is removed before its event is queued. Partial parts do not produce
+        events. Incoming payloads are not filtered by which request method
+        created the last packet.
 
         On failure, ``challenge``, every buffered multipart response, and the
         event queue are identical to their state before the call. Malformed

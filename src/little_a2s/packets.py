@@ -21,7 +21,7 @@ class ClientPacket(Packet):
     """An A2S packet sent by the client.
 
     This class and its subclasses can be coerced into byte streams by passing
-    to :class:`bytes() <bytes>`, for example ``bytes(packet)``. The byte
+    them to :class:`bytes() <bytes>`, for example ``bytes(packet)``. The byte
     representation is
     ``header + payload + challenge.to_bytes(4, "little", signed=True)``. A
     challenge outside the signed 32-bit range raises :class:`OverflowError`.

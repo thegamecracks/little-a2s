@@ -50,29 +50,33 @@ class A2S:
     see :class:`A2SGoldsource`.
 
     The client uses UDP datagram sockets and is not thread-safe. It takes
-    ownership of ``sock`` and closes it when its context manager exits;
-    there is no separate public ``close()`` method.
+    ownership of ``sock`` and closes it when the context manager exits. There
+    is no separate public ``close()`` method.
 
-    The constructor requires a socket whose type is
-    :data:`socket.SOCK_DGRAM`, raising ``InvalidSocketTypeError`` (a
-    :exc:`TypeError` subclass) otherwise. Whether the socket is connected is
-    inferred with :meth:`socket.socket.getpeername`; success records the
-    normalized peer as the default address, while an :exc:`OSError` with
-    :data:`errno.ENOTCONN` means the socket is unconnected and any other error
-    propagates. Connected sockets forbid an explicit ``addr`` argument, and
-    unconnected sockets require one on every request.
+    The constructor requires a socket of type :data:`socket.SOCK_DGRAM`; any
+    other type raises ``InvalidSocketTypeError`` (a :exc:`TypeError` subclass).
+    It infers whether the socket is connected with
+    :meth:`socket.socket.getpeername`. Success records the normalized peer as
+    the default address. An :exc:`OSError` with :data:`errno.ENOTCONN` means
+    the socket is unconnected, and any other error propagates. Connected
+    sockets forbid an explicit ``addr`` argument; unconnected sockets require
+    one on every request.
 
     Unconnected request addresses must be numeric IP addresses rather than
-    hostnames (use :meth:`from_addr` to resolve hostnames). IPv4
-    ``(host, port)`` addresses and IPv6 ``(host, port)`` or OS-style
-    ``(host, port, flowinfo, scopeid)`` addresses are accepted. Protocol state
-    and response matching use the canonical numeric host and port as the
-    address identity, ignoring IPv6 flow-info and scope-id. Invalid address
-    forms raise a :exc:`TypeError` or :exc:`ValueError` subclass before
-    sending: ``AddressTupleTypeError``, ``AddressLengthError``,
-    ``AddressHostTypeError``, ``AddressPortTypeError``, and
-    ``NonIPv6TupleError`` are type errors; ``AddressHostFormatError``,
-    ``AddressPortRangeError``, and ``AddressFieldRangeError`` are value errors.
+    hostnames (use :meth:`from_addr` to resolve hostnames). The client accepts
+    IPv4 ``(host, port)`` addresses and IPv6 ``(host, port)`` or OS-style
+    ``(host, port, flowinfo, scopeid)`` addresses. Protocol state and response
+    matching use the canonical numeric host and port as the address identity,
+    ignoring IPv6 flow-info and scope-id.
+
+    Invalid address forms raise a :exc:`TypeError` or :exc:`ValueError`
+    subclass before sending:
+
+    - ``AddressTupleTypeError``, ``AddressLengthError``,
+      ``AddressHostTypeError``, ``AddressPortTypeError``, and
+      ``NonIPv6TupleError`` are type errors.
+    - ``AddressHostFormatError``, ``AddressPortRangeError``, and
+      ``AddressFieldRangeError`` are value errors.
 
     Request methods block according to the socket timeout and process one
     datagram at a time. Datagrams from a source other than the request address
@@ -80,18 +84,18 @@ class A2S:
     Well-formed events from the request address that are neither the target
     event nor a challenge are ignored while waiting continues. Each address
     keeps its own protocol instance, latest challenge, and multipart state. On
-    a challenge the client updates that stored challenge and resends; a
-    request may send at most three times total (the initial send plus two
-    retries), raising :exc:`ChallengeError` if all three sends are challenged.
-    A socket timeout raises :exc:`TimeoutError`, socket send/receive failures
-    propagate as :exc:`OSError`, and malformed datagrams from the request
-    address raise :exc:`PayloadError` without corrupting protocol state.
+    a challenge the client updates that stored challenge and resends. A request
+    may send at most three times total (the initial send plus two retries),
+    raising :exc:`ChallengeError` if all three sends are challenged. A socket
+    timeout raises :exc:`TimeoutError`, socket send/receive failures propagate
+    as :exc:`OSError`, and malformed datagrams from the request address raise
+    :exc:`PayloadError` without corrupting protocol state.
 
     Entering the context manager acquires the socket and returns the client.
     Exiting closes the socket without suppressing exceptions from the context
-    body. Sequential requests may be issued within one context; after exit the
-    underlying socket operations fail and the client is not reusable with a
-    new socket.
+    body. Sequential requests may be issued within one context. After exit,
+    the underlying socket operations fail and the client is not reusable with
+    a new socket.
 
     :param sock:
         The UDP socket to send and receive queries from.
@@ -203,12 +207,13 @@ class A2S:
                 print(a2s.rules())
 
         The hostname is resolved for UDP and a socket is connected to the
-        selected address. With ``prefer_ipv4=True`` the first IPv4 result is
-        chosen when present, otherwise the first result; with ``False`` the
+        selected address. With ``prefer_ipv4=True``, the first IPv4 result is
+        chosen when present, otherwise the first result. With ``False``, the
         first result is used. If resolution returns no addresses,
         ``AddressResolutionError`` (an :exc:`OSError` subclass) is raised.
+
         ``timeout`` defaults to ``3.0`` and is passed directly to
-        :meth:`socket.socket.settimeout` without extra validation, so ``None``
+        :meth:`socket.socket.settimeout` without extra validation. ``None``
         blocks, ``0`` is non-blocking, and invalid values raise according to
         Python socket semantics.
 
@@ -341,7 +346,7 @@ class A2S:
 
             .. versionadded:: 0.4.0
 
-        :raises ChallengeError: All three sends received only challenges.
+        :raises ChallengeError: All three sends were challenged.
         :raises PayloadError: A datagram from the request address was malformed.
         :raises TimeoutError: The socket timed out.
         :raises OSError: Sending or receiving on the socket failed.
@@ -382,7 +387,7 @@ class A2S:
 
             .. versionadded:: 0.4.0
 
-        :raises ChallengeError: All three sends received only challenges.
+        :raises ChallengeError: All three sends were challenged.
         :raises PayloadError: A datagram from the request address was malformed.
         :raises TimeoutError: The socket timed out.
         :raises OSError: Sending or receiving on the socket failed.
@@ -420,7 +425,7 @@ class A2S:
 
             .. versionadded:: 0.4.0
 
-        :raises ChallengeError: All three sends received only challenges.
+        :raises ChallengeError: All three sends were challenged.
         :raises PayloadError: A datagram from the request address was malformed.
         :raises TimeoutError: The socket timed out.
         :raises OSError: Sending or receiving on the socket failed.
@@ -458,7 +463,7 @@ class A2S:
         challenge stored by the protocol. Unrelated events from the destination
         are ignored while waiting.
 
-        :raises ChallengeError: All three sends received only challenges.
+        :raises ChallengeError: All three sends were challenged.
         :raises PayloadError: The server sent a malformed packet.
         :raises TimeoutError: The socket timed out.
         :raises OSError: Sending or receiving on the socket failed.

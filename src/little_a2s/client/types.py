@@ -33,7 +33,7 @@ def filter_type(
 def first(t: type[T] | tuple[type[T], ...], it: Iterable[object], /) -> T | None:
     """Return the first element of the given type in an iterable.
 
-    Returns ``None`` if no element matches, stopping at the first match.
+    Returns ``None`` if no element matches. Stops at the first match.
 
     :param t: A type or tuple of types to match with :func:`isinstance`.
     :param it: The iterable to search lazily.

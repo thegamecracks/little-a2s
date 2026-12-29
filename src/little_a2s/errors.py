@@ -62,7 +62,7 @@ The public exception hierarchy is:
   * :class:`TransportNotConnectedError` (also a :class:`RuntimeError`)
   * :class:`TransportAlreadyConnectedError` (also a :class:`RuntimeError`)
 
-Concrete exceptions format their message as ``str(exc)`` and as the sole item
+Concrete exceptions set their message as both ``str(exc)`` and the sole item
 in ``exc.args``. Contextual values are exposed as public attributes, and
 :meth:`Error.__reduce__` preserves both the message and public attributes when
 an exception is pickled.
@@ -74,9 +74,9 @@ class Error(Exception):
     """The base class for A2S exceptions.
 
     All library-defined exceptions inherit from this class. Concrete
-    exceptions format their message as ``str(exc)`` and as the sole item in
-    :attr:`BaseException.args`, and expose contextual values as public
-    attributes.
+    exceptions expose their message as ``str(exc)``, with the same value as the
+    sole item in :attr:`BaseException.args`, and expose contextual values as
+    public attributes.
 
     .. versionadded:: 0.6.0
 
@@ -88,13 +88,13 @@ class Error(Exception):
     """
 
     def __reduce__(self) -> str | tuple[object, ...]:
-        """Rebuild exceptions with public fields from those field values.
+        """Rebuild an exception from its public field values when unpickling.
 
-        Exceptions that declare public fields in their class annotations are
-        reconstructed by passing those field values back to the exception type,
-        preserving both the message and contextual attributes when unpickled.
-        Exceptions without public fields use the default exception pickling
-        behavior.
+        Exception classes that declare public fields in their class annotations
+        are reconstructed by passing those field values back to the exception
+        class. This preserves both the message and contextual attributes when
+        the exception is unpickled. Exception classes without public fields use
+        the default exception pickling behavior.
 
         .. versionadded:: 1.0.0
 

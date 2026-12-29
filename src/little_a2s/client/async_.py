@@ -94,45 +94,53 @@ class AsyncA2S(asyncio.DatagramProtocol):
     callbacks invoked from a different running loop are ignored.
 
     A client has one connection lifecycle: unstarted, starting, started,
-    closing, and retired. Starting an already-started or otherwise invalid
-    client raises :exc:`ClientAlreadyStartedError`. If the connector raises or
-    returns without establishing a transport, :meth:`start` rolls back to the
-    unstarted state, closes any transport created during the attempt, clears
-    stored state and loop binding, and re-raises the connector error or
-    :exc:`ConnectorDidNotConnectError` as appropriate; a later start is
-    allowed. Explicit :meth:`close` or exiting the context manager retires the
-    client, clears per-connection state, and makes it non-reusable; later
-    starts raise :exc:`ClientAlreadyStartedError`, requests raise
-    :exc:`TransportNotConnectedError`, and :meth:`close` returns ``None``.
+    closing, and retired.
+
+    - Starting an already-started or otherwise invalid client raises
+      :exc:`ClientAlreadyStartedError`.
+    - If the connector raises or returns without establishing a transport,
+      :meth:`start` rolls back to the unstarted state, closes any transport
+      created during the attempt, clears stored state and loop binding, and
+      re-raises the connector error or :exc:`ConnectorDidNotConnectError` as
+      appropriate. A later start is allowed.
+    - Explicit :meth:`close` or exiting the context manager retires the client,
+      clears per-connection state, and makes it non-reusable. Later starts raise
+      :exc:`ClientAlreadyStartedError`, requests raise
+      :exc:`TransportNotConnectedError`, and :meth:`close` returns ``None``.
 
     :meth:`close` is idempotent and waits for teardown without an internal
     timeout. Concurrent closes share the same teardown; only the first call
-    observes and re-raises a transport-loss exception. A clean close or
-    ``connection_lost(None)`` fails all active and queued requests with
-    :exc:`ConnectionError`, while a loss exception fails them with that
-    original exception and is re-raised by the first close. If
-    ``transport.close()`` raises synchronously, the client retires, fails all
-    pending requests with that exception, and the first close propagates it.
-    Datagrams arriving after close begins are ignored.
+    observes and re-raises a transport-loss exception.
+
+    - A clean close or ``connection_lost(None)`` fails all active and queued
+      requests with :exc:`ConnectionError`. A loss exception fails them with
+      that original exception and is re-raised by the first close.
+    - If ``transport.close()`` raises synchronously, the client retires, fails
+      all pending requests with that exception, and the first close propagates
+      it.
+    - Datagrams arriving after close begins are ignored.
 
     An address becomes known once a request uses it. Datagrams from unknown
-    addresses are ignored; datagrams from known addresses are parsed even when
+    addresses are ignored. Datagrams from known addresses are parsed even when
     idle, and any successfully parsed challenge updates that address's stored
     latest challenge for future requests. Every address has its own protocol
     instance, challenge state, and multipart state.
 
     Requests have no internal timeout. Multiple requests may be in flight
-    concurrently across different addresses or target event types. At most
-    one active request may exist for each ``(address, target event type)`` key,
-    including all retries; additional requests for that key are queued in FIFO
-    order until the active request succeeds, fails, or is canceled. Canceling
-    a request releases its slot and wakes the next queued request without
-    affecting other requests or protocol state. A challenge for an address
-    makes every active request for that address retry with the updated
-    challenge, with at most three sends total per request before raising
-    :exc:`ChallengeError`. If a target event and a challenge are both present
-    in one event queue, the target request succeeds and the challenge still
-    updates protocol state.
+    concurrently across different addresses or target event types.
+
+    - At most one active request may exist for each
+      ``(address, target event type)`` key, including all retries. Additional
+      requests for that key are queued in FIFO order until the active request
+      succeeds, fails, or is canceled.
+    - Canceling a request releases its slot and wakes the next queued request
+      without affecting other requests or protocol state.
+    - A challenge for an address makes every active request for that address
+      retry with the updated challenge, with at most three sends total per
+      request before raising :exc:`ChallengeError`.
+    - If a target event and a challenge are both present in one event queue,
+      the target request succeeds and the challenge still updates protocol
+      state.
 
     A malformed datagram from a known address raises :exc:`PayloadError` in
     every active request for that address using the same exception instance,
@@ -254,17 +262,17 @@ class AsyncA2S(asyncio.DatagramProtocol):
         current running event loop and commits the started state.
 
         If the connector raises, that exception propagates and the client rolls
-        back to the unstarted state: any transport established during the
+        back to the unstarted state. Any transport established during the
         attempt is closed, stored transport and remote state are cleared, loop
         binding is removed, and a later :meth:`start` is allowed on any running
         loop. If the connector returns without establishing a transport,
         partial state is cleared and :exc:`ConnectorDidNotConnectError` is
         raised.
 
-        Starting on a different loop than the bound one raises
+        Starting on a different loop from the bound one raises
         :exc:`EventLoopMismatchError`. Starting an already-started, starting,
         closing, or retired client raises :exc:`ClientAlreadyStartedError`. A
-        successful start is committed for one connection only; explicit
+        successful start is committed for one connection only. Explicit
         :meth:`close` retires the client so a later start raises.
 
         :raises OSError: The connector could not resolve the address.
@@ -330,21 +338,25 @@ class AsyncA2S(asyncio.DatagramProtocol):
         """Close the current datagram transport and wait for teardown.
 
         This method is idempotent: calling it before :meth:`start` or on an
-        already-closed/retired client returns ``None``. Closing during the
+        already closed or retired client returns ``None``. Closing during the
         starting phase waits for :meth:`start` to settle, then closes the
         client if it started or returns ``None`` if starting failed.
         Concurrent calls await the same teardown. There is no internal timeout.
 
-        Closing a connected client closes its transport. On a clean close or
-        ``connection_lost(None)``, all active and queued requests fail with
-        :exc:`ConnectionError`. If transport loss reported an exception, all
-        active and queued requests fail with that original exception and the
-        first :meth:`close` re-raises it after teardown; later and concurrent
-        calls return ``None``. If ``transport.close()`` raises synchronously,
-        the client retires, clears the transport, fails all pending requests
-        with that exception, and the first close propagates it. Datagrams
-        arriving after close begins are ignored; pending requests fail only
-        when :meth:`connection_lost` reports the outcome.
+        Closing a connected client closes its transport.
+
+        - On a clean close or ``connection_lost(None)``, all active and queued
+          requests fail with :exc:`ConnectionError`.
+        - If transport loss reported an exception, all active and queued
+          requests fail with that original exception, and the first
+          :meth:`close` re-raises it after teardown. Later and concurrent calls
+          return ``None``.
+        - If ``transport.close()`` raises synchronously, the client retires,
+          clears the transport, fails all pending requests with that exception,
+          and the first close propagates it.
+
+        Datagrams arriving after close begins are ignored. Pending requests fail
+        only when :meth:`connection_lost` reports the outcome.
 
         :raises EventLoopMismatchError:
             Called on a different running event loop.
@@ -456,13 +468,13 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 print(await a2s.players())
                 print(await a2s.rules())
 
-        The hostname is resolved for UDP and a connected datagram endpoint is
+        The hostname is resolved for UDP, and a connected datagram endpoint is
         created with the resolved address as the default remote address. With
-        ``prefer_ipv4=True`` the first IPv4 result is chosen when present,
-        otherwise the first result; with ``False`` the first result is used.
-        If resolution returns no addresses, ``AddressResolutionError`` (an
-        :exc:`OSError` subclass) is raised. There is no internal request
-        timeout.
+        ``prefer_ipv4=True``, the first IPv4 result is chosen when present;
+        otherwise, the first result is used. With ``prefer_ipv4=False``, the
+        first result is used. If resolution returns no addresses,
+        ``AddressResolutionError`` (an :exc:`OSError` subclass) is raised.
+        There is no internal request timeout.
 
         :param host: The IPv4 address, IPv6 address, or domain name to query.
         :param port: The port to query.
@@ -585,13 +597,15 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         There is no internal timeout; the request waits until a response,
         challenge retries, cancellation, or transport closure. The client must
-        be started on the current running loop. Same-key requests queue FIFO
-        behind an active request. A challenge updates protocol state and
-        retries all active requests for the address, with at most three sends
-        total per request before :exc:`ChallengeError`. Malformed datagrams
-        from the request address raise the same :exc:`PayloadError` instance
-        in all active requests for that address; queued requests and other
-        addresses remain unaffected.
+        be started on the current running loop.
+
+        - Same-key requests queue in FIFO order behind an active request.
+        - A challenge updates protocol state and retries all active requests
+          for the address, with at most three sends total per request before
+          :exc:`ChallengeError`.
+        - Malformed datagrams from the request address raise the same
+          :exc:`PayloadError` instance in all active requests for that address.
+          Queued requests and other addresses remain unaffected.
 
         .. versionchanged:: 1.0.0
 
@@ -744,13 +758,15 @@ class AsyncA2S(asyncio.DatagramProtocol):
     def connection_lost(self, exc: Exception | None) -> None:
         """Complete teardown when the datagram transport is lost.
 
-        Clears the transport reference and ignores callbacks from a different
-        running event loop or while unstarted/retired. If ``exc`` is not
-        ``None``, all active and queued requests fail with that exception and
-        the first :meth:`close` re-raises it after teardown. If ``exc`` is
-        ``None``, all active and queued requests fail with
-        :exc:`ConnectionError` and a clean :meth:`close` returns ``None``.
-        Subsequent :meth:`close` calls return ``None``.
+        Clears the transport reference. Callbacks from a different running
+        event loop or while unstarted or retired are ignored.
+
+        - If ``exc`` is not ``None``, all active and queued requests fail with
+          that exception, and the first :meth:`close` re-raises it after
+          teardown.
+        - If ``exc`` is ``None``, all active and queued requests fail with
+          :exc:`ConnectionError`, and a clean :meth:`close` returns ``None``.
+        - Subsequent :meth:`close` calls return ``None``.
 
         .. versionchanged:: 1.0.0
 
@@ -783,13 +799,14 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         Callbacks from a different running event loop, before the client is
         fully started, or after close begins are ignored. Addresses are
-        normalized to canonical numeric host plus port; invalid receive
-        addresses and unknown addresses are ignored completely. Datagrams from
-        known addresses are parsed even when idle, updating challenge state on
-        success. A :exc:`PayloadError` from parsing fails every active request
-        for that address with the same exception instance while leaving queued
-        requests, other addresses, and protocol state untouched; other
-        exceptions propagate to the callback caller.
+        normalized to canonical numeric host plus port. Invalid receive
+        addresses and unknown addresses are ignored completely.
+
+        Datagrams from known addresses are parsed even when idle, updating
+        challenge state on success. A :exc:`PayloadError` from parsing fails
+        every active request for that address with the same exception instance.
+        Queued requests, other addresses, and protocol state are left
+        untouched. Other exceptions propagate to the callback caller.
 
         .. versionchanged:: 1.0.0
 

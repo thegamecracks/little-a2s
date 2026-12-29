@@ -1,12 +1,13 @@
 r"""Output formatting for CLI query results.
 
-JSON output always contains the keys ``info``, ``players``, and ``rules``,
-using ``null`` for disabled or failed sections. Rules decode as strict UTF-8
-only when all names and values are valid; otherwise every byte is escaped as
-printable ASCII or lowercase ``\xNN``. Text output uses ``A2S_INFO:``,
-``A2S_PLAYER:``, and ``A2S_RULES:`` headings, escapes newlines and control
-characters, and may truncate long rule values after escaping. ``none`` output
-is empty.
+JSON output always contains the keys ``info``, ``players``, and ``rules``, using
+``null`` for disabled or failed sections. Rules decode as strict UTF-8 only when
+all names and values are valid; otherwise every byte is escaped as printable
+ASCII or lowercase ``\xNN``.
+
+Text output uses ``A2S_INFO:``, ``A2S_PLAYER:``, and ``A2S_RULES:`` headings.
+It escapes newlines and control characters and may truncate long rule values
+after escaping. ``none`` output is empty.
 
 .. versionadded:: 1.0.0
 
@@ -59,9 +60,9 @@ class ResultView:
 def build_result_view(results: QueryOutcome) -> ResultView:
     r"""Normalize query results for output adapters.
 
-    Rule keys and values are decoded as strict UTF-8 when possible. If any
-    key or value is invalid UTF-8, every byte in the rules section is escaped
-    as printable ASCII or lowercase ``\xNN`` and ``rules_escaped`` is set.
+    Rule keys and values are decoded as strict UTF-8 when possible. If any key
+    or value is invalid UTF-8, every byte in the rules section is escaped as
+    printable ASCII or lowercase ``\xNN``, and ``rules_escaped`` is set.
     """
     rules: tuple[tuple[str, str], ...] | None = None
     rules_escaped = False
@@ -87,8 +88,8 @@ def build_result_view(results: QueryOutcome) -> ResultView:
 def render(view: ResultView, *, fmt: OutputFormat) -> str:
     """Render a normalized result view in the requested output format.
 
-    ``json`` renders an object with exactly the keys ``info``, ``players``,
-    and ``rules``; disabled or failed sections are ``null``. ``text`` renders
+    ``json`` renders an object with exactly the keys ``info``, ``players``, and
+    ``rules``; disabled or failed sections are ``null``. ``text`` renders
     headings only for available sections, escapes newlines and control
     characters in displayed text, and may truncate long rule values after
     escaping. ``none`` renders an empty string.

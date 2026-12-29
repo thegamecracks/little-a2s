@@ -17,9 +17,10 @@ from little_a2s.errors import (
 class Readable(Protocol):
     """A readable binary stream accepted by :class:`Reader`.
 
-    A conforming stream implements ``read(n: int = -1, /) -> bytes``, returning
-    up to ``n`` requested bytes (or all remaining bytes when ``n`` is negative)
-    and returning ``b""`` only at EOF. It may return short chunks before EOF.
+    A conforming stream implements ``read(n: int = -1, /) -> bytes``. The method
+    returns up to ``n`` requested bytes (or all remaining bytes when ``n`` is
+    negative) and returns ``b""`` only at EOF. It may return short chunks
+    before EOF.
     """
 
     def read(self, n: int = -1, /) -> bytes:

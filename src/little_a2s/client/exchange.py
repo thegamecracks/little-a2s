@@ -57,11 +57,12 @@ def normalize_address(addr: object) -> tuple[AddressIdentity, Address]:
 
     Accepts IPv4 ``(host, port)`` and IPv6 ``(host, port)`` or OS-style
     ``(host, port, flowinfo, scopeid)`` tuples. Hosts must be numeric IP
-    addresses, not hostnames, and ports must be integers in ``0..65535``. The
-    canonical identity is ``(str(ip), port)`` with IPv6 flow-info and scope-id
-    excluded, so the same link-local host and port on different interfaces
-    shares protocol state and response matching. The returned destination
-    preserves IPv6 flow-info and scope-id for sending.
+    addresses, not hostnames, and ports must be integers in ``0..65535``.
+
+    The canonical identity is ``(str(ip), port)`` with IPv6 flow-info and
+    scope-id excluded, so the same link-local host and port on different
+    interfaces shares protocol state and response matching. The returned
+    destination preserves IPv6 flow-info and scope-id for sending.
 
     :raises TypeError: The address has an invalid shape or field type
         (``AddressTupleTypeError``, ``AddressLengthError``,
@@ -228,8 +229,8 @@ class ClientCore:
 class RequestExchange(Generic[ClientEventT]):
     """Transport-independent state of one request exchange.
 
-    Tracks the send count for a single request, enforces the three-send retry
-    cap, and classifies parsed events into the target event and whether a
+    Tracks the send count for a single request and enforces the three-send
+    retry cap. Classifies parsed events into the target event and whether a
     challenge was received.
 
     """
@@ -243,7 +244,7 @@ class RequestExchange(Generic[ClientEventT]):
         self._sends = 0
 
     def begin_send(self) -> None:
-        """Count one outbound send, raising after the retry budget.
+        """Count one outbound send and raise once the retry budget is spent.
 
         :raises ChallengeError: Three sends have already been used.
 

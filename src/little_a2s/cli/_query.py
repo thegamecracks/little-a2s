@@ -1,10 +1,12 @@
 """Query orchestration for the CLI.
 
 Enabled sections are requested sequentially in INFO, PLAYER, RULES order. If
-all sections are disabled, no client is created. Hosts are resolved through
-``from_addr()`` with ``prefer_ipv4=True`` and the requested timeout;
-Goldsource selects :class:`A2SGoldsource` and Source selects :class:`A2S`.
-Failures are collected so the CLI can decide whether to continue or abort.
+all sections are disabled, no client is created.
+
+Hosts are resolved through ``from_addr()`` with ``prefer_ipv4=True`` and the
+requested timeout. Goldsource selects :class:`A2SGoldsource`; Source selects
+:class:`A2S`. Failures are collected so the CLI can decide whether to continue
+or abort.
 
 .. versionadded:: 1.0.0
 
@@ -88,13 +90,14 @@ def query(  # noqa: PLR0913
 ) -> QueryOutcome:
     """Run the selected A2S requests and return their outcomes.
 
-    Enabled sections run in INFO, PLAYER, RULES order. If no section is
-    enabled, an empty outcome is returned without creating a client.
-    ``goldsource`` selects :class:`A2SGoldsource`; otherwise :class:`A2S` is
-    used. Client creation resolves the host through ``from_addr()`` with
-    ``prefer_ipv4=True`` and the given ``timeout``. Failures from resolution,
-    socket setup, or requests are collected; ``abort_on_failure`` stops after
-    the first selected failure.
+    Enabled sections run in INFO, PLAYER, RULES order. If no section is enabled,
+    an empty outcome is returned without creating a client. ``goldsource``
+    selects :class:`A2SGoldsource`; otherwise :class:`A2S` is used. Client
+    creation resolves the host through ``from_addr()`` with
+    ``prefer_ipv4=True`` and the given ``timeout``.
+
+    Failures from resolution, socket setup, or requests are collected;
+    ``abort_on_failure`` stops after the first selected failure.
     """
     if not (flags.info or flags.players or flags.rules):
         return QueryOutcome()
