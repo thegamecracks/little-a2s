@@ -7,13 +7,13 @@ Wire format
 -----------
 
 Multi-byte integers are little-endian unless stated otherwise. Signed integers
-use two's-complement encoding, and floats are IEEE 754 binary32. A cstring is
-terminated by ``0x00``; text fields decode as UTF-8 with replacement while rule
-keys and values remain raw ``bytes``.
+use two's-complement encoding, and floats are IEEE 754 binary32. A cstring ends
+with ``0x00``. Text fields decode as UTF-8 with replacement, while rule keys
+and values remain raw ``bytes``.
 
 Every server datagram starts with a signed 32-bit header type: ``-1`` for a
-simple response and ``-2`` for a multipart response. Any other value is
-malformed. A simple response carries the payload directly after the header.
+simple response or ``-2`` for a multipart response. Any other value is
+malformed. A simple response carries its payload directly after the header.
 
 A Source multipart response continues with:
 
@@ -29,7 +29,7 @@ crc*    uint32  CRC32 of uncompressed payload when compressed
 ======= ======= =======================================================
 
 Compression is present exactly when bit ``0x80000000`` of ``id`` is set. The
-full raw ``id`` identifies matching parts. Every part must carry the same
+full raw ``id`` identifies matching parts, and every part must carry the same
 ``id``, ``total``, ``size``, and compression metadata as the first part.
 
 A Goldsource multipart response continues with a ``uint32`` response ``id``
@@ -49,19 +49,27 @@ Byte  Payload
 0x45  ``A2S_RULES``
 ===== =============================
 
-Challenge payloads carry one signed 32-bit integer. Source INFO payloads carry
-``protocol: uint8``, four cstrings (``name``, ``map``, ``folder``, ``game``),
-``id: uint16``, three ``uint8`` values (``players``, ``max_players``, ``bots``),
-single-byte ``type``, ``environment``, ``visibility``, and ``vac``, a
-``version`` cstring, and an optional EDF flag byte followed by fields in the
-order ``port`` (``0x80``), ``steam_id`` (``0x10``), ``spectator_port`` and
-``spectator_name`` (``0x40``), ``keywords`` (``0x20``), and ``game_id``
-(``0x01``). Bits outside ``0xF1`` are malformed, and a flag byte of ``0x00``
-produces an :class:`ExtraInfo` with all optional fields unset.
+Challenge payloads carry one signed 32-bit integer.
+
+Source INFO payloads carry, in order:
+
+- ``protocol: uint8``
+- four cstrings: ``name``, ``map``, ``folder``, and ``game``
+- ``id: uint16``
+- three ``uint8`` values: ``players``, ``max_players``, and ``bots``
+- single-byte ``type``, ``environment``, ``visibility``, and ``vac``
+- a ``version`` cstring
+- an optional EDF flag byte, followed by fields in this order: ``port``
+  (``0x80``), ``steam_id`` (``0x10``), ``spectator_port`` and
+  ``spectator_name`` (``0x40``), ``keywords`` (``0x20``), and ``game_id``
+  (``0x01``)
+
+Bits outside ``0xF1`` are malformed. A flag byte of ``0x00`` produces an
+:class:`ExtraInfo` with all optional fields unset.
 
 Goldsource INFO payloads carry five cstrings (``address``, ``name``, ``map``,
-``folder``, ``game``), three ``uint8`` values (``players``, ``max_players``,
-``protocol``), single-byte lowercase ``type`` and ``environment``,
+``folder``, and ``game``), three ``uint8`` values (``players``, ``max_players``,
+and ``protocol``), single-byte lowercase ``type`` and ``environment``,
 ``visibility``, a mod presence byte (``0`` or ``1``), ``vac``, and ``bots``.
 When present, the mod record contains ``link`` and ``download_link`` cstrings,
 one null byte, ``version: uint32``, ``size: uint32``, ``type: uint8``, and
@@ -74,9 +82,8 @@ that many raw-byte cstring name/value pairs; repeated names use the last value.
 
 Payload parsers must consume exactly the defined bytes and reject truncation,
 invalid values, and unexpected trailing data. Direct parser methods raise
-``EOFError`` for truncation and ``ValueError`` for malformed data, while
-protocol and client interfaces translate those failures to
-:class:`PayloadError`.
+``EOFError`` for truncation and ``ValueError`` for malformed data. Protocol and
+client interfaces translate those failures to :class:`PayloadError`.
 
 Protocols
 ---------

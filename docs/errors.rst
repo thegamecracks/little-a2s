@@ -1,11 +1,11 @@
 Exceptions
 ==========
 
-This covers the exception classes provided by little-a2s.
+This page covers the exception classes provided by little-a2s.
 
 Every library-defined exception derives from :class:`Error`. Payload parsing
 errors also derive from :class:`ValueError`, while argument, address, and
-lifecycle errors refine the corresponding Python built-in exception type so
+lifecycle errors refine the matching Python built-in exception type, so
 existing ``except`` clauses keep working.
 
 Base classes
@@ -18,8 +18,8 @@ Base classes
 Protocol and payload errors
 ---------------------------
 
-These errors inherit from :class:`PayloadError` and are raised while parsing
-or assembling datagrams.
+These errors derive from :class:`PayloadError` and are raised while parsing or
+assembling datagrams.
 
 .. autoclass:: little_a2s.NonPositiveResponseTotalError
 .. autoclass:: little_a2s.ResponseIDMismatchError
@@ -39,8 +39,8 @@ or assembling datagrams.
 Parser and reader errors
 ------------------------
 
-These errors refine :class:`ValueError` or :class:`TypeError` while also
-deriving from :class:`Error`.
+These errors derive from :class:`Error` and refine :class:`ValueError` or
+:class:`TypeError`.
 
 .. autoclass:: little_a2s.UnknownExtraDataFlagError
 .. autoclass:: little_a2s.UnknownModPresenceError
@@ -53,8 +53,8 @@ deriving from :class:`Error`.
 Arma 3 rules errors
 -------------------
 
-These errors refine :class:`ValueError` and are raised when decoding binary
-Arma 3 / DayZ rules.
+These errors derive from :class:`Error` and :class:`ValueError`, and are raised
+when decoding binary Arma 3 / DayZ rules.
 
 .. autoclass:: little_a2s.UnsupportedArma3VersionError
 .. autoclass:: little_a2s.ChunkTotalMismatchError
@@ -69,8 +69,9 @@ Arma 3 / DayZ rules.
 Address errors
 --------------
 
-These errors refine :class:`TypeError`, :class:`ValueError`, or
-:class:`OSError` when validating or resolving UDP addresses.
+These errors derive from :class:`Error` and refine :class:`TypeError`,
+:class:`ValueError`, or :class:`OSError` when validating or resolving UDP
+addresses.
 
 .. autoclass:: little_a2s.AddressTupleTypeError
 .. autoclass:: little_a2s.AddressLengthError
@@ -87,8 +88,9 @@ These errors refine :class:`TypeError`, :class:`ValueError`, or
 Client and transport errors
 ---------------------------
 
-These errors refine :class:`TypeError`, :class:`RuntimeError`, or
-:class:`OSError` for client and transport lifecycle misuse.
+These errors derive from :class:`Error` and refine :class:`TypeError`,
+:class:`RuntimeError`, or :class:`OSError` for client and transport lifecycle
+misuse.
 
 .. autoclass:: little_a2s.RemoteAddressDisallowedError
 .. autoclass:: little_a2s.MissingRemoteAddressError

@@ -32,16 +32,17 @@ Read the [documentation] or see the [examples] directory to get started!
 
 ## Command-line interface
 
-Query a server directly from the shell:
+You can query a server without writing any Python:
 
 ```sh
 python -m little_a2s 127.0.0.1:27015
 python -m little_a2s --players --no-rules --format json example.com:27015
 ```
 
-Use `--goldsource` for Goldsource servers, `--strict` to fail on query errors,
-and `-t`/`--timeout` to change the 1.0 second timeout. See the
-[CLI documentation] for output formats, JSON fields, and exit codes.
+The CLI queries INFO, PLAYER, and RULES by default and prints text output. Use
+`--goldsource` for Goldsource servers, `--strict` to fail on query errors, and
+`-t`/`--timeout` to change the 1.0 second timeout. See the [CLI documentation]
+for output formats, JSON fields, and exit codes.
 
 [CLI documentation]: https://little-a2s.rtfd.io/en/latest/cli.html
 

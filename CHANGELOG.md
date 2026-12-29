@@ -13,28 +13,34 @@ project adheres to [Semantic Versioning](https://semver.org/).
 >
 > This release was automated by an agent.
 
-little-a2s 1.0.0b1 is the first beta of the 1.0 series. It adds a command-line interface, a structured exception hierarchy, dialect-aware multipart framing, and optional DayZ server descriptions, while bringing the sync, async, sans-I/O, parser, and CLI behavior in line with the documented contracts. This release includes breaking changes; see the migration notes below.
+little-a2s 1.0.0b1 is the first beta of the 1.0 series. It adds a command-line interface, a structured exception hierarchy, dialect-aware multipart framing, and optional DayZ server descriptions. It also brings the sync, async, sans-I/O, parser, and CLI behavior in line with the documented contracts. This release includes breaking changes; see the migration notes below.
 
-**Migration from 0.7.x:** Replace keyword calls `invalidate_response(id=...)` with `response_id=...`. Stop mutating frozen value objects such as events, headers, packets, and `Player`; construct new instances instead, while collection-bearing events and rules remain mutable. Catch `Error`, `PayloadError`, `ValueError`, `TypeError`, `RuntimeError`, or `OSError` rather than exact exception classes; specific subclasses provide contextual attributes where available. Pass numeric UDP addresses to sync request methods, or use `from_addr()` for hostname resolution; connected sockets are detected through `getpeername()`. Create a new async client after closing or leaving its context manager, and keep all operations for an instance on the same event loop.
+**Migration from 0.7.x:**
+
+- Replace keyword calls `invalidate_response(id=...)` with `response_id=...`. Positional calls are unchanged.
+- Stop mutating frozen value objects such as events, headers, packets, and `Player`; construct new instances instead. Collection-bearing events and rules remain mutable.
+- Catch `Error`, `PayloadError`, `ValueError`, `TypeError`, `RuntimeError`, or `OSError` rather than exact exception classes. Specific subclasses provide contextual attributes where available.
+- Pass numeric UDP addresses to sync request methods, or use `from_addr()` for hostname resolution. Connected sockets are detected through `getpeername()`.
+- Create a new async client after closing one or leaving its context manager, and keep all operations for an instance on the same event loop.
 
 ### Added
 
-- Add the `python -m little_a2s HOST:PORT` command-line interface and the callable `little_a2s.cli.main(argv=None, *, client_factory=None)` entry point, with section toggles, `text`/`json`/`none` output formats, `--goldsource`, `--strict`, `--timeout` (default 1.0 second), and `-v`/`--verbose`.
-- Add `Dialect` (`SOURCE`, `GOLDSOURCE`) and the keyword-only `A2SClientProtocol(dialect=...)` option for selecting Source or Goldsource multipart framing; `A2SGoldsourceClientProtocol` pins the Goldsource dialect.
-- Add 48 concrete public exception subclasses for multipart/payload, reader, Arma 3, address, socket, and client lifecycle failures, exported from `little_a2s` with public context attributes and pickle support. The hierarchy refines the existing `Error`, `PayloadError`, and standard exception types, so existing broad `except` clauses keep working. See the full hierarchy in the API documentation.
+- Add the `python -m little_a2s HOST:PORT` command-line interface and the callable `little_a2s.cli.main(argv=None, *, client_factory=None)` entry point. It supports section toggles, `text`/`json`/`none` output formats, `--goldsource`, `--strict`, `--timeout` (default 1.0 second), and `-v`/`--verbose`.
+- Add `Dialect` (`SOURCE`, `GOLDSOURCE`) and the keyword-only `A2SClientProtocol(dialect=...)` option for selecting Source or Goldsource multipart framing. `A2SGoldsourceClientProtocol` pins the Goldsource dialect.
+- Add 48 concrete public exception subclasses for multipart/payload, reader, Arma 3, address, socket, and client lifecycle failures. They are exported from `little_a2s` with public context attributes and pickle support. The hierarchy refines the existing `Error`, `PayloadError`, and standard exception types, so broad `except` clauses keep working. See the API documentation for the full hierarchy.
 - Add `Arma3Rules.description` for the optional DayZ version 2 server description.
 - Add return-type overloads for `A2SGoldsource.info()` and `AsyncA2SGoldsource.info()`.
-- Annotate collection fields on `ClientEventPlayers`, `ClientEventRules`, and `Arma3Rules` with `Sequence` or `Mapping` while retaining caller-provided backing collections.
+- Annotate collection fields on `ClientEventPlayers`, `ClientEventRules`, and `Arma3Rules` with `Sequence` or `Mapping`, while retaining caller-provided backing collections.
 
 ### Changed
 
-- **Breaking:** Exported value-object dataclasses are now keyword-only and slotted; immutable value objects are frozen and hashable, `Event` and `ClientEvent` are plain slotted marker bases, and `MultiPartResponse` remains mutable with slots. Update code that mutates value objects or relies on `__dict__`.
+- **Breaking:** Exported value-object dataclasses are now keyword-only and slotted. Immutable value objects are frozen and hashable, `Event` and `ClientEvent` are plain slotted marker bases, and `MultiPartResponse` remains mutable with slots. Update code that mutates value objects or relies on `__dict__`.
 - **Breaking:** `A2SClientProtocol.invalidate_response(id=...)` keyword calls are renamed to `response_id=...`; positional calls are unchanged.
-- **Breaking:** Parsers and protocol interfaces now reject trailing data, unknown enum values, unknown extra-data flags, invalid mod presence bytes, invalid multipart metadata, and malformed compressed payloads. Protocol and client failures raise specific `PayloadError` subclasses, and `receive_datagram()` is atomic so failed datagrams leave challenge, buffers, and queued events unchanged.
+- **Breaking:** Parsers and protocol interfaces now reject trailing data, unknown enum values, unknown extra-data flags, invalid mod presence bytes, invalid multipart metadata, and malformed compressed payloads. Protocol and client failures raise specific `PayloadError` subclasses, and `receive_datagram()` is atomic, so failed datagrams leave challenge, buffers, and queued events unchanged.
 - **Breaking:** Synchronous clients now validate and canonicalize numeric request addresses, infer connected sockets with `getpeername()`, ignore IPv6 flow-info and scope-id differences for address identity, and drop non-request-source datagrams before protocol lookup.
-- **Breaking:** Async clients enforce single-loop lifecycle and loop affinity, roll back failed startup, close idempotently, do not permit reuse after close, queue same-address requests FIFO, and fan out malformed-datagram `PayloadError` failures to active requests for that address.
+- **Breaking:** Async clients enforce single-loop lifecycle and loop affinity, roll back failed startup, close idempotently, and do not permit reuse after close. Same-address requests queue FIFO, and malformed-datagram `PayloadError` failures fan out to active requests for that address.
 - **Breaking:** `Reader` loops over short reads for exact byte counts, validates separator arguments strictly (`0..255`), rejects non-readable inputs with `TypeError`, and raises specific parser errors. Direct parser methods still raise `EOFError` for truncation and `ValueError` for malformed data.
-- **Breaking:** Arma 3 rule parsing validates complete one-based chunk sets independently of mapping order, rejects unsupported versions, duplicate or missing chunks, malformed escape sequences, and invalid Steam ID lengths, and raises `DifficultyRangeError` from `Arma3Difficulty.from_int()` instead of an assertion failure. `Arma3Difficulty.from_int(0xFFFF)` is accepted, and mod names and signatures decode with UTF-8 replacement.
+- **Breaking:** Arma 3 rule parsing validates complete one-based chunk sets independently of mapping order. It rejects unsupported versions, duplicate or missing chunks, malformed escape sequences, and invalid Steam ID lengths, and raises `DifficultyRangeError` from `Arma3Difficulty.from_int()` instead of an assertion failure. `Arma3Difficulty.from_int(0xFFFF)` is accepted, and mod names and signatures decode with UTF-8 replacement.
 - Document the CLI, full exception hierarchy, wire format, value-object semantics, lifecycle/concurrency contracts, and version history across the API reference and README.
 
 ### Fixed
