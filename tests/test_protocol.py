@@ -1031,6 +1031,24 @@ def test_players_payload_emits_players_event() -> None:
     ]
 
 
+def test_players_payload_rejects_reforger_extra_record_field() -> None:
+    """Reject Arma Reforger's 20-byte player records pending support (#1).
+
+    Reforger appends an undocumented 4-byte suffix after duration; see
+    https://github.com/thegamecracks/little-a2s/issues/1.
+    """
+    protocol = A2SClientProtocol()
+    payload = b"\x44\x01\x00player\x00" + b"\x00" * 11 + b"\x01"
+
+    with pytest.raises(MalformedPayloadError) as exc_info:
+        protocol.receive_datagram(simple_datagram(payload))
+
+    cause = exc_info.value.__cause__
+    assert isinstance(cause, UnexpectedTrailingDataError)
+    assert cause.data == b"\x00\x00\x00\x01"
+    assert protocol.events_received() == []
+
+
 def test_players_payload_rejects_missing_declared_record() -> None:
     """Verify a count exceeding complete records emits no player event."""
     protocol = A2SClientProtocol()

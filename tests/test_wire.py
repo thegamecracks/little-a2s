@@ -739,6 +739,21 @@ def test_players_decodes_name_with_utf8_replacement() -> None:
     assert event.players[0].name == "bad\ufffdname"
 
 
+def test_players_rejects_reforger_extra_record_field() -> None:
+    """Reject Arma Reforger's 20-byte player records pending support (#1).
+
+    Reforger appends an undocumented 4-byte suffix after duration, leaving
+    trailing bytes after standard parsing; see
+    https://github.com/thegamecracks/little-a2s/issues/1.
+    """
+    payload = b"\x01\x00player\x00" + b"\x00" * 11 + b"\x01"
+
+    with pytest.raises(UnexpectedTrailingDataError) as exc_info:
+        ClientEventPlayers.from_reader(Reader(payload))
+
+    assert exc_info.value.data == b"\x00\x00\x00\x01"
+
+
 def test_players_rejects_count_exceeding_available_records() -> None:
     """A player count larger than the complete records is truncated.
 
