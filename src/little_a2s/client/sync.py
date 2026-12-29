@@ -337,28 +337,28 @@ class A2S:
 
         :raises ChallengeError: The server sent too many challenges.
         :raises PayloadError: The server sent a malformed packet.
-        :raises TimeoutError:
-            The socket timed out, or the server did not respond with the event.
+        :raises TimeoutError: The socket timed out.
 
         """
         types = (t, ClientEventChallenge)
 
         for _ in range(3):
             self._sock.sendto(bytes(payload()), destination)
-            events = list(filter_type(types, self._recv(identity)))
-            if not events:
-                # TODO: not really a timeout, should be a custom exception
-                raise TimeoutError(f"Server failed to respond with {t.__name__}")
-            if (found := first(t, events)) is not None:
-                return found
+
+            while True:
+                events = list(filter_type(types, self._recv(identity)))
+                if (found := first(t, events)) is not None:
+                    return found
+                if first(ClientEventChallenge, events) is not None:
+                    break
 
         raise ChallengeError("Server responded with too many challenges")
 
     def _recv(self, identity: AddressIdentity) -> list[ClientEvent]:
-        """Read one datagram from the socket and pass it to the protocol.
+        """Read one matching datagram and pass it to the protocol.
 
-        This may call :meth:`~socket.socket.recvfrom()` multiple times
-        until a datagram from the given address is received.
+        Datagrams whose source address does not match the requested address
+        identity are dropped before protocol lookup.
 
         :param identity: The canonical address identity to wait for.
         :raises PayloadError: The server sent a malformed packet.
@@ -366,27 +366,23 @@ class A2S:
 
         """
         # NOTE: not thread-safe!
-        data, recv_addr = self._sock.recvfrom(self.buffer_size)
-        source_identity, _ = normalize_address(recv_addr)
-        events = self._receive_datagram(data, source_identity)
-
-        while not events or identity != source_identity:
+        while True:
             data, recv_addr = self._sock.recvfrom(self.buffer_size)
             source_identity, _ = normalize_address(recv_addr)
-            events = self._receive_datagram(data, source_identity)
+            if source_identity == identity:
+                return self._receive_datagram(data, identity)
 
-        return events
+            log.debug("Ignoring data from unexpected address %s", recv_addr)
 
     def _receive_datagram(self, data: bytes, identity: AddressIdentity) -> list[ClientEvent]:
         """Pass the datagram to the protocol and return any generated events.
 
         :raises PayloadError: The server sent a malformed packet.
-        :raises TimeoutError: The socket timed out.
 
         """
         proto = self._protocols.get(identity)
         if proto is None:
-            log.debug("Ignoring data from unexpected address %s", identity)
+            log.debug("Ignoring data from unknown address %s", identity)
             return []
 
         proto.receive_datagram(data)
