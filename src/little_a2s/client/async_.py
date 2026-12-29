@@ -5,9 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import socket
-from collections import deque
-from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from collections.abc import Awaitable, Callable
 from enum import Enum, auto
 from functools import partial
 from types import TracebackType
@@ -15,10 +13,10 @@ from typing import TYPE_CHECKING, ClassVar, Self, cast, overload
 
 from little_a2s.client.exchange import (
     ClientCore,
-    RequestExchange,
     normalize_address,
     select_addrinfo,
 )
+from little_a2s.client.scheduler import RequestScheduler
 from little_a2s.client.types import (
     Address,
     AddressIdentity,
@@ -34,7 +32,6 @@ from little_a2s.errors import (
 )
 from little_a2s.events import (
     ClientEvent,
-    ClientEventChallenge,
     ClientEventGoldsourceInfo,
     ClientEventInfo,
     ClientEventPlayers,
@@ -56,32 +53,12 @@ if TYPE_CHECKING:
     from typing_extensions import override
 
 
-RequestKey = tuple[AddressIdentity, type[ClientEvent]]
-
-
 class _State(Enum):
     UNSTARTED = auto()
     STARTING = auto()
     STARTED = auto()
     CLOSING = auto()
     RETIRED = auto()
-
-
-class _RequestSlot:
-    granted: asyncio.Future[None]
-    result: asyncio.Future[ClientEvent | None] | None
-    fail_exc: BaseException | None
-    buffered_event: ClientEvent | None
-    active: bool
-
-    __slots__ = ("active", "buffered_event", "fail_exc", "granted", "result")
-
-    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
-        self.granted = loop.create_future()
-        self.result = None
-        self.fail_exc = None
-        self.buffered_event = None
-        self.active = False
 
 
 class AsyncA2S(asyncio.DatagramProtocol):
@@ -122,8 +99,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
     _transport: asyncio.DatagramTransport | None = None
     _dialect: ClassVar[Dialect] = Dialect.SOURCE
     _info_event_type: ClassVar[type[ClientEvent]] = ClientEventInfo
-    _requests: dict[RequestKey, asyncio.Future[ClientEvent | None]]
-    _queues: dict[RequestKey, deque[_RequestSlot]]
+    _scheduler: RequestScheduler | None
 
     def __init__(
         self,
@@ -136,16 +112,14 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._remote_addr = None
         self._transport = None
         self._core = ClientCore(self._create_protocol, subject="Transport")
-        self._requests = {}
-        self._queues = {}
+        self._scheduler = None
         self._teardown_fut: asyncio.Future[None] | None = None
         self._start_done: asyncio.Future[None] | None = None
         self._loss_exc: BaseException | None = None
 
     def _reset(self) -> None:
         self._core.reset()
-        self._requests = {}
-        self._queues = {}
+        self._scheduler = None
         self._transport = None
         self._remote_addr = None
         self._teardown_fut = None
@@ -198,6 +172,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         self._loop = loop
         self._state = _State.STARTING
+        self._scheduler = RequestScheduler(loop)
         self._teardown_fut = loop.create_future()
         start_done = self._start_done = loop.create_future()
         try:
@@ -221,8 +196,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._remote_addr = None
         self._transport = None
         self._core.reset()
-        self._requests = {}
-        self._queues = {}
+        self._scheduler = None
         self._teardown_fut = None
         self._loss_exc = None
         self._loop = None
@@ -283,7 +257,8 @@ class AsyncA2S(asyncio.DatagramProtocol):
         except Exception as exc:  # noqa: BLE001
             self._transport = None
             self._loss_exc = exc
-            self._fail_all_requests(exc)
+            assert self._scheduler is not None
+            self._scheduler.fail_all(exc)
             self._resolve_teardown()
 
     def _finish_close(self) -> None:
@@ -291,6 +266,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._transport = None
         self._remote_addr = None
         self._core.reset()
+        self._scheduler = None
         self._teardown_fut = None
         loss = self._loss_exc
         self._loss_exc = None
@@ -510,7 +486,8 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._transport = None
         self._loss_exc = exc
         error = exc if exc is not None else ConnectionError("Connection closed")
-        self._fail_all_requests(error)
+        assert self._scheduler is not None
+        self._scheduler.fail_all(error)
         self._resolve_teardown()
 
     def _resolve_teardown(self) -> None:
@@ -529,21 +506,15 @@ class AsyncA2S(asyncio.DatagramProtocol):
         if identity is None:
             return
 
+        assert self._scheduler is not None
+
         try:
             events = self._core.receive_datagram(identity, data)
         except PayloadError as exc:
-            self._set_addr_exception(identity, exc)
+            self._scheduler.fail_address(identity, exc)
             return
 
-        challenge = False
-        for event in events:
-            if isinstance(event, ClientEventChallenge):
-                challenge = True
-            else:
-                self._route_event(identity, event)
-
-        if challenge:
-            self._notify_challenge(identity)
+        self._scheduler.deliver(identity, events)
 
     def _normalize_rx_address(self, addr: Address) -> AddressIdentity | None:
         try:
@@ -554,75 +525,6 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         return identity
 
-    def _route_event(self, identity: AddressIdentity, event: ClientEvent) -> None:
-        key = (identity, type(event))
-        fut = self._requests.get(key)
-        if fut is None:
-            log.debug("Ignoring unexpected %s", type(event).__name__)
-            return
-
-        if fut.done():
-            self._buffer_event(key, fut, event)
-            return
-
-        fut.set_result(event)
-
-    def _buffer_event(
-        self,
-        key: RequestKey,
-        fut: asyncio.Future[ClientEvent | None],
-        event: ClientEvent,
-    ) -> None:
-        if fut.cancelled() or fut.result() is not None:
-            return
-
-        queue = self._queues.get(key)
-        if not queue:  # pragma: no cover - pending future implies queue
-            return
-
-        slot = queue[0]
-        if slot.active and slot.result is fut:  # pragma: no branch - active slot matches
-            slot.buffered_event = event
-
-    def _notify_challenge(self, identity: AddressIdentity) -> None:
-        for (fut_addr, _), fut in list(self._requests.items()):
-            if identity == fut_addr and not fut.done():
-                fut.set_result(None)
-
-    def _set_addr_exception(
-        self,
-        identity: AddressIdentity,
-        exc: BaseException,
-    ) -> None:
-        for (addr, _), queue in list(self._queues.items()):
-            if addr != identity:
-                continue
-
-            for slot in list(queue):
-                if slot.active:
-                    self._fail_active_slot(slot, exc)
-
-    def _fail_all_requests(self, exc: BaseException) -> None:
-        for queue in list(self._queues.values()):
-            for slot in list(queue):
-                if slot.active:
-                    self._fail_active_slot(slot, exc)
-                else:
-                    if slot.fail_exc is None:  # pragma: no branch - first error retained
-                        slot.fail_exc = exc
-                    if not slot.granted.done():  # pragma: no branch - grant pending until wake
-                        slot.granted.set_result(None)
-
-    def _fail_active_slot(self, slot: _RequestSlot, exc: BaseException) -> None:
-        result = slot.result
-        if result is None:  # pragma: no cover - active slot has a future
-            return
-
-        if not result.done():
-            result.set_exception(exc)
-        elif not result.cancelled() and result.result() is None:  # pragma: no branch - done-null
-            slot.fail_exc = exc
-
     async def _send(
         self,
         t: type[ClientEventT],
@@ -630,71 +532,17 @@ class AsyncA2S(asyncio.DatagramProtocol):
         destination: Address,
         payload: Callable[[], ClientPacket],
     ) -> ClientEventT:
-        key = (identity, t)
-        exchange = RequestExchange(t)
+        scheduler = self._scheduler
+        assert scheduler is not None
 
-        async with self._claim_request(key) as slot:
-            while True:
-                exchange.begin_send()
-                loop = self._loop or asyncio.get_running_loop()
-                fut: asyncio.Future[ClientEvent | None] = loop.create_future()
-                slot.result = fut
-                self._requests[key] = fut
-                try:
-                    transport = self._transport
-                    if transport is None:  # pragma: no cover - loss sets fail_exc first
-                        raise TransportNotConnectedError
+        def send() -> None:
+            transport = self._transport
+            if transport is None:  # pragma: no cover - loss sets fail_exc first
+                raise TransportNotConnectedError
 
-                    transport.sendto(bytes(payload()), destination)
-                    event = await fut
-                finally:
-                    if self._requests.get(key) is fut:  # pragma: no branch - one future per key
-                        del self._requests[key]
+            transport.sendto(bytes(payload()), destination)
 
-                    slot.result = None
-
-                if slot.fail_exc is not None:
-                    raise slot.fail_exc
-
-                if event is None and slot.buffered_event is not None:
-                    event = slot.buffered_event
-                    slot.buffered_event = None
-
-                if event is not None:
-                    target, _ = exchange.classify((event,))
-                    assert target is not None
-                    return target
-
-    @asynccontextmanager
-    async def _claim_request(
-        self,
-        key: RequestKey,
-    ) -> AsyncGenerator[_RequestSlot]:
-        loop = self._loop or asyncio.get_running_loop()
-        slot = _RequestSlot(loop)
-        queue = self._queues.setdefault(key, deque())
-        queue.append(slot)
-        if len(queue) == 1:
-            slot.granted.set_result(None)
-
-        try:
-            await slot.granted
-            if slot.fail_exc is not None:
-                raise slot.fail_exc
-
-            slot.active = True
-            yield slot
-        finally:
-            slot.active = False
-            slot.buffered_event = None
-            if slot in queue:  # pragma: no branch - removed only here
-                queue.remove(slot)
-
-            if queue:
-                if not queue[0].granted.done():  # pragma: no branch - granted once
-                    queue[0].granted.set_result(None)
-            else:
-                self._queues.pop(key, None)
+        return await scheduler.exchange(identity, t, send)
 
 
 class AsyncA2SGoldsource(AsyncA2S):
