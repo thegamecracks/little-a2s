@@ -7,11 +7,16 @@ from typing import (
     TYPE_CHECKING,
     Self,
     SupportsIndex,
+    TypeVar,
     overload,
 )
 
 from little_a2s.enums import _EnumReprMixin
-from little_a2s.errors import UnknownExtraDataFlagError, UnknownModPresenceError
+from little_a2s.errors import (
+    UnknownEnumValueError,
+    UnknownExtraDataFlagError,
+    UnknownModPresenceError,
+)
 from little_a2s.reader import Reader, _ensure_eof
 
 if not TYPE_CHECKING:
@@ -23,6 +28,16 @@ if not TYPE_CHECKING:
 
 if TYPE_CHECKING:
     from typing_extensions import override
+
+_EnumT = TypeVar("_EnumT", bound=IntEnum)
+
+
+def _read_enum(reader: Reader, enum_cls: type[_EnumT]) -> _EnumT:
+    value = reader.read_byte()
+    try:
+        return enum_cls(value)
+    except ValueError:
+        raise UnknownEnumValueError.from_enum(enum_cls, value) from None
 
 
 # ClientEventInfo types
@@ -189,8 +204,8 @@ class GoldsourceMod:
         reader.read_null()
         version = reader.read_ulong()
         size = reader.read_ulong()
-        mod_type = GoldsourceModType(reader.read_byte())
-        dll = GoldsourceModDLL(reader.read_byte())
+        mod_type = _read_enum(reader, GoldsourceModType)
+        dll = _read_enum(reader, GoldsourceModDLL)
 
         return cls(
             link=link,
@@ -326,10 +341,10 @@ class ClientEventInfo(ClientEvent):
         players = reader.read_byte()
         max_players = reader.read_byte()
         bots = reader.read_byte()
-        server_type = ServerType(reader.read_byte())
-        environment = Environment(reader.read_byte())
-        visibility = Visibility(reader.read_byte())
-        vac = VAC(reader.read_byte())
+        server_type = _read_enum(reader, ServerType)
+        environment = _read_enum(reader, Environment)
+        visibility = _read_enum(reader, Visibility)
+        vac = _read_enum(reader, VAC)
         # Extra data will be here for The Ship
         version = reader.read_null_utf8()
 
@@ -426,9 +441,9 @@ class ClientEventGoldsourceInfo(ClientEvent):
         players = reader.read_byte()
         max_players = reader.read_byte()
         protocol = reader.read_byte()
-        server_type = ServerType(reader.read_byte())
-        environment = Environment(reader.read_byte())
-        visibility = Visibility(reader.read_byte())
+        server_type = _read_enum(reader, ServerType)
+        environment = _read_enum(reader, Environment)
+        visibility = _read_enum(reader, Visibility)
         mod_presence = reader.read_byte()
         if mod_presence == 0:
             mod = None
@@ -437,7 +452,7 @@ class ClientEventGoldsourceInfo(ClientEvent):
         else:
             raise UnknownModPresenceError(mod_presence)
 
-        vac = VAC(reader.read_byte())
+        vac = _read_enum(reader, VAC)
         bots = reader.read_byte()
         _ensure_eof(reader)
 

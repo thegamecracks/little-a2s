@@ -46,6 +46,7 @@ from little_a2s import (
     ServerType,
     SimpleHeader,
     UnexpectedTrailingDataError,
+    UnknownEnumValueError,
     Visibility,
 )
 from tests._wire_helpers import (
@@ -457,20 +458,46 @@ def test_source_info_rejects_unknown_edf_bits(flag: int) -> None:
 
 
 @pytest.mark.parametrize(
-    "payload",
+    ("payload", "enum", "value", "expected"),
     [
-        source_info_payload(server_type=b"x"),
-        source_info_payload(environment=b"x"),
-        source_info_payload(visibility=2),
-        source_info_payload(vac=2),
+        (
+            source_info_payload(server_type=b"x"),
+            "ServerType",
+            120,
+            "DEDICATED (100), LISTEN (108), or RELAY (112)",
+        ),
+        (
+            source_info_payload(environment=b"x"),
+            "Environment",
+            120,
+            "LINUX (108), WINDOWS (119), MACOS_M (109), or MACOS_O (111)",
+        ),
+        (
+            source_info_payload(visibility=2),
+            "Visibility",
+            2,
+            "PUBLIC (0) or PRIVATE (1)",
+        ),
+        (
+            source_info_payload(vac=2),
+            "VAC",
+            2,
+            "INSECURE (0) or SECURE (1)",
+        ),
     ],
 )
-def test_source_info_rejects_unknown_enum_values(payload: bytes) -> None:
+def test_source_info_rejects_unknown_enum_values(
+    payload: bytes,
+    enum: str,
+    value: int,
+    expected: str,
+) -> None:
     """Unknown Source INFO enum values are malformed."""
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventInfo.from_reader(Reader(payload)),
-    )
+    with pytest.raises(UnknownEnumValueError) as exc_info:
+        ClientEventInfo.from_reader(Reader(payload))
+    assert exc_info.value.enum == enum
+    assert exc_info.value.value == value
+    assert exc_info.value.expected == expected
 
 
 def test_source_info_decodes_utf8_with_replacement() -> None:
@@ -576,21 +603,19 @@ def test_goldsource_info_rejects_uppercase_environment(
 
 
 @pytest.mark.parametrize(
-    "payload",
+    ("payload", "enum"),
     [
-        goldsource_info_payload(server_type=b"x"),
-        goldsource_info_payload(environment=b"x"),
-        goldsource_info_payload(visibility=2),
-        goldsource_info_payload(mod_presence=2),
-        goldsource_info_payload(vac=2),
+        (goldsource_info_payload(server_type=b"x"), "ServerType"),
+        (goldsource_info_payload(environment=b"x"), "Environment"),
+        (goldsource_info_payload(visibility=2), "Visibility"),
+        (goldsource_info_payload(vac=2), "VAC"),
     ],
 )
-def test_goldsource_info_rejects_unknown_enum_values(payload: bytes) -> None:
+def test_goldsource_info_rejects_unknown_enum_values(payload: bytes, enum: str) -> None:
     """Unknown Goldsource INFO enum values are malformed."""
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventGoldsourceInfo.from_reader(Reader(payload)),
-    )
+    with pytest.raises(UnknownEnumValueError) as exc_info:
+        ClientEventGoldsourceInfo.from_reader(Reader(payload))
+    assert exc_info.value.enum == enum
 
 
 @pytest.mark.parametrize("mod_type", [2, 255])
@@ -598,10 +623,10 @@ def test_goldsource_mod_rejects_unknown_type(mod_type: int) -> None:
     """Goldsource mod type must be 0 or 1."""
     mod = goldsource_mod_payload(mod_type=mod_type)
     payload = goldsource_info_payload(mod_presence=1, mod=mod)
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventGoldsourceInfo.from_reader(Reader(payload)),
-    )
+    with pytest.raises(UnknownEnumValueError) as exc_info:
+        ClientEventGoldsourceInfo.from_reader(Reader(payload))
+    assert exc_info.value.enum == "GoldsourceModType"
+    assert exc_info.value.value == mod_type
 
 
 @pytest.mark.parametrize("dll", [2, 255])
@@ -609,10 +634,10 @@ def test_goldsource_mod_rejects_unknown_dll(dll: int) -> None:
     """Goldsource mod DLL byte must be 0 or 1."""
     mod = goldsource_mod_payload(dll=dll)
     payload = goldsource_info_payload(mod_presence=1, mod=mod)
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventGoldsourceInfo.from_reader(Reader(payload)),
-    )
+    with pytest.raises(UnknownEnumValueError) as exc_info:
+        ClientEventGoldsourceInfo.from_reader(Reader(payload))
+    assert exc_info.value.enum == "GoldsourceModDLL"
+    assert exc_info.value.value == dll
 
 
 def test_goldsource_mod_rejects_nonzero_null_separator() -> None:
@@ -1217,10 +1242,10 @@ def test_top_level_payload_parsers_raise_eof_on_truncation(parser: object) -> No
 def test_top_level_payload_parser_raises_value_error_for_malformed_data() -> None:
     """Top-level payload parsers raise ValueError for malformed field data."""
     payload = source_info_payload(server_type=b"x")
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventInfo.from_reader(Reader(payload)),
-    )
+    with pytest.raises(UnknownEnumValueError) as exc_info:
+        ClientEventInfo.from_reader(Reader(payload))
+    assert exc_info.value.enum == "ServerType"
+    assert exc_info.value.value == ord("x")
 
 
 def test_extra_info_nested_helper_leaves_enclosing_bytes() -> None:
