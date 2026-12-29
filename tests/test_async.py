@@ -207,6 +207,44 @@ async def test_start_rolls_back_transport_after_connector_exception() -> None:
     await client.close()
 
 
+async def test_start_timeout_rolls_back_transport_and_allows_restart() -> None:
+    """A timed-out start closes its transport and leaves the client unstarted."""
+    first = FakeDatagramTransport()
+    second = FakeDatagramTransport()
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    attempts = 0
+    client: AsyncA2S
+
+    async def connector(target: AsyncA2S) -> Address | None:
+        nonlocal attempts
+        attempts += 1
+        target.connection_made(first if attempts == 1 else second)
+
+        if attempts == 1:
+            entered.set()
+            await release.wait()
+
+        return None
+
+    client = AsyncA2S(connector)
+    second.on_close = lambda: client.connection_lost(None)
+
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.05):
+            await client.start()
+
+    assert entered.is_set()
+    assert attempts == 1
+    assert first.closed
+    assert await client.close() is None
+
+    await client.start()
+    assert attempts == 2
+    assert client.transport is second
+    await client.close()
+
+
 async def test_start_propagates_connector_error_when_rollback_close_fails() -> None:
     """A rollback close failure is swallowed and the connector error propagates."""
     first = _FailingCloseTransport(OSError("close failed"))
