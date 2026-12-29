@@ -141,6 +141,7 @@ class A2SClientProtocol:
 
     _events: list[ClientEvent]
     _responses: dict[int, MultiPartResponse]
+    _source_sizes: dict[int, int]
 
     def __init__(self, *, challenge: int = -1) -> None:
         """Initialize the protocol with the given challenge sequence."""
@@ -148,6 +149,7 @@ class A2SClientProtocol:
 
         self._events = []
         self._responses = {}
+        self._source_sizes = {}
 
     def __repr__(self) -> str:
         type_ = type(self).__name__
@@ -166,9 +168,37 @@ class A2SClientProtocol:
 
         try:
             header = self._parse_header(reader)
-            payload = self._parse_payload(reader, header)
-            if payload is not None:
-                self._handle_payload(payload)
+            payload = reader.read()
+            completed_id: int | None = None
+
+            if isinstance(header, (MultiHeader, MultiGoldsourceHeader)):
+                response, source_size = self._stage_response(header)
+                log.debug("Adding payload part %d of %d", header.current + 1, header.total)
+                response.add(header, payload)
+                assembled = response.assemble()
+
+                if assembled is None:
+                    self._responses[header.id] = response
+                    if source_size is not None:
+                        self._source_sizes[header.id] = source_size
+                    return
+
+                log.debug("Successfully assembled payload")
+                payload = assembled
+                completed_id = header.id
+
+            event = self._parse_event(payload)
+
+            if isinstance(event, ClientEventChallenge):
+                self.challenge = event.challenge
+
+            if completed_id is not None:
+                self.invalidate_response(completed_id)
+
+            log.debug("Appending event: %s", type(event).__name__)
+            self._events.append(event)
+        except PayloadError:
+            raise
         except EOFError as e:
             raise PayloadError("Received incomplete data") from e
         except ValueError as e:
@@ -198,8 +228,11 @@ class A2SClientProtocol:
 
         """
         response = self._responses.pop(response_id, None)
+        self._source_sizes.pop(response_id, None)
+
         if response:
             log.debug("Invalidated response %d", response.id)
+
         return response
 
     def _parse_header(self, reader: Reader) -> Header:
@@ -222,7 +255,7 @@ class A2SClientProtocol:
         current = reader.read_byte()
         size = reader.read_ushort()  # Some games omit this field!
 
-        if response_id >> 15:
+        if response_id & 0x80000000:
             # Our crc32() function returns an unsigned int, so we need ulong here.
             log.debug("Payload is marked as compressed")
             decompressed_size = reader.read_ulong()
@@ -239,33 +272,29 @@ class A2SClientProtocol:
             compressed=compressed,
         )
 
-    def _parse_payload(self, reader: Reader, header: Header) -> bytes | None:
-        if isinstance(header, SimpleHeader):
-            return reader.read()
-        if isinstance(header, MultiHeader):
-            log.debug("Parsing multi-packet payload")
-            return self._parse_multi_payload(reader, header)
-        if isinstance(header, MultiGoldsourceHeader):
-            log.debug("Parsing Goldsource multi-packet payload")
-            return self._parse_multi_payload(reader, header)
-        raise PayloadError(f"Unknown header type {header!r}")
-
-    def _parse_multi_payload(
-        self,
-        reader: Reader,
-        header: MultiAnyHeader,
-    ) -> bytes | None:
-        response = self._get_response(header)
-        return self._update_response(reader, header, response)
-
-    def _get_response(
+    def _stage_response(
         self,
         header: MultiAnyHeader,
-    ) -> MultiPartResponse:
+    ) -> tuple[MultiPartResponse, int | None]:
         response = self._responses.get(header.id)
         if response is not None:
             log.debug("Found previous response %d", response.id)
-            return response
+
+            if isinstance(header, MultiHeader):
+                expected_size = self._source_sizes.get(header.id)
+                if expected_size != header.size:
+                    raise PayloadError(
+                        f"Expected packet size {expected_size!r}, got {header.size!r}",
+                    )
+
+            staged = MultiPartResponse(
+                id=response.id,
+                total=response.total,
+                compressed=response.compressed,
+                payloads=response.payloads.copy(),
+            )
+
+            return staged, None
 
         log.debug("Creating new response %d", header.id)
         compressed = header.compressed if isinstance(header, MultiHeader) else None
@@ -274,56 +303,32 @@ class A2SClientProtocol:
             total=header.total,
             compressed=compressed,
         )
-        self._responses[header.id] = response
-        return response
+        source_size = header.size if isinstance(header, MultiHeader) else None
 
-    def _update_response(
-        self,
-        reader: Reader,
-        header: MultiAnyHeader,
-        response: MultiPartResponse,
-    ) -> bytes | None:
-        payload = reader.read()
+        return response, source_size
 
-        log.debug("Adding payload part %d of %d", header.current + 1, header.total)
-        try:
-            response.add(header, payload)
-        except ValueError:
-            self.invalidate_response(header.id)
-            raise
-
-        payload = response.assemble()
-        if payload is not None:
-            self.invalidate_response(header.id)
-            log.debug("Successfully assembled payload")
-            return payload
-        return None
-
-    def _handle_payload(self, data: bytes) -> None:
+    def _parse_event(self, data: bytes) -> ClientEvent:
         reader = Reader(data)
 
         header = reader.read_byte()
+
         if header == 0x41:  # S2C_CHALLENGE
             log.debug("Parsing S2C_CHALLENGE payload")
-            event = ClientEventChallenge.from_reader(reader)
-            self.challenge = event.challenge
-        elif header == 0x49:  # A2S_INFO
+            return ClientEventChallenge.from_reader(reader)
+        if header == 0x49:  # A2S_INFO
             log.debug("Parsing A2S_INFO payload")
-            event = ClientEventInfo.from_reader(reader)
-        elif header == 0x6D:  # Goldsource A2S_INFO
+            return ClientEventInfo.from_reader(reader)
+        if header == 0x6D:  # Goldsource A2S_INFO
             log.debug("Parsing Goldsource A2S_INFO payload")
-            event = ClientEventGoldsourceInfo.from_reader(reader)
-        elif header == 0x44:  # A2S_PLAYER
+            return ClientEventGoldsourceInfo.from_reader(reader)
+        if header == 0x44:  # A2S_PLAYER
             log.debug("Parsing A2S_PLAYER payload")
-            event = ClientEventPlayers.from_reader(reader)
-        elif header == 0x45:  # A2S_RULES
+            return ClientEventPlayers.from_reader(reader)
+        if header == 0x45:  # A2S_RULES
             log.debug("Parsing A2S_RULES payload")
-            event = ClientEventRules.from_reader(reader)
-        else:
-            raise PayloadError(f"Unknown payload header type {header:X}")
+            return ClientEventRules.from_reader(reader)
 
-        log.debug("Appending event: %s", type(event).__name__)
-        self._events.append(event)
+        raise PayloadError(f"Unknown payload header type {header:X}")
 
 
 class A2SGoldsourceClientProtocol(A2SClientProtocol):
