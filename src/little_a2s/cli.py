@@ -10,6 +10,7 @@ Examples:
 import argparse
 import json
 import logging
+import math
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -104,7 +105,7 @@ def main(
         "--timeout",
         default=1.0,
         help="The query timeout in seconds (default: %(default)s)",
-        type=float,
+        type=_parse_timeout,
     )
     parser.add_argument(
         "-v",
@@ -173,10 +174,26 @@ class _OutputFormat(StrEnum):
 
 def _parse_address(addr: str) -> _Address:
     """Split a host:port string into a host and integer port."""
-    host, _, port = addr.rpartition(":")
-    # host = ip_address(host)  # IPv4 / IPv6 / DNS name validation?
-    port = int(port)
+    host, _, port_text = addr.rpartition(":")
+    if not host:
+        raise ValueError("host must not be empty")
+    if not port_text.isascii() or not port_text.isdigit():
+        raise ValueError("port must be a decimal integer")
+
+    port = int(port_text)
+    if not 1 <= port <= 65535:
+        raise ValueError("port must be between 1 and 65535")
+
     return host, port
+
+
+def _parse_timeout(value: str) -> float:
+    """Parse a positive, finite timeout value in seconds."""
+    timeout = float(value)
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be finite and greater than zero")
+
+    return timeout
 
 
 @contextmanager
