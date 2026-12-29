@@ -1,5 +1,6 @@
 """Synchronous A2S client implementations."""
 
+import errno
 import logging
 import socket
 from collections.abc import Callable
@@ -7,7 +8,7 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
 from little_a2s.client.constants import DEFAULT_TIMEOUT
-from little_a2s.client.types import Address, ClientEventT, filter_type, first
+from little_a2s.client.types import Address, ClientEventT, filter_type, first, normalize_address
 from little_a2s.errors import ChallengeError
 from little_a2s.events import (
     ClientEvent,
@@ -90,8 +91,15 @@ class A2S:
             raise TypeError("Socket type must be SOCK_DGRAM")
 
         self._sock = sock
-        self._remote_addr = None  # TODO: can this be introspected from sock?
         self._protocols = {}
+        try:
+            peer = sock.getpeername()
+        except OSError as exc:
+            if exc.errno != errno.ENOTCONN:
+                raise
+            self._remote_addr = None
+        else:
+            _, self._remote_addr = normalize_address(peer)
 
     # Connection methods
 
