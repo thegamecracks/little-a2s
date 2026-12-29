@@ -954,6 +954,32 @@ def test_completed_response_is_removed_and_id_can_be_reused() -> None:
     assert protocol.invalidate_response(10) is None
 
 
+def test_challenge_payload_rejects_gmc_proxy_padding() -> None:
+    """Reject the GMC Hosting proxy's padded challenge without changing state.
+
+    Four Rust servers behind GMC Hosting DDoS-protected anycast IPs reply to
+    A2S_PLAYER with 0x41, challenge cfbfdabc, and 15 trailing NUL bytes. The
+    padded frame is malformed; a clean 9-byte challenge from the same server's
+    rules path still updates state normally.
+    """
+    protocol = A2SClientProtocol(challenge=5)
+    padded = challenge_payload(-1126514737) + b"\x00" * 15
+
+    with pytest.raises(MalformedPayloadError) as exc_info:
+        protocol.receive_datagram(simple_datagram(padded))
+
+    cause = exc_info.value.__cause__
+    assert isinstance(cause, UnexpectedTrailingDataError)
+    assert cause.data == b"\x00" * 15
+    assert protocol.challenge == 5
+    assert protocol.events_received() == []
+
+    protocol.receive_datagram(simple_datagram(challenge_payload(-1126514737)))
+    events = protocol.events_received()
+    assert events == [ClientEventChallenge(challenge=-1126514737)]
+    assert protocol.challenge == -1126514737
+
+
 def test_challenge_payload_updates_state_and_emits_event() -> None:
     """Verify challenge payloads update signed challenge and append events."""
     protocol = A2SClientProtocol()

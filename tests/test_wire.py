@@ -341,6 +341,22 @@ def test_challenge_payload_rejects_trailing_bytes_directly() -> None:
     assert str(exc_info.value) == "Unexpected trailing data: 2 unread bytes"
 
 
+def test_challenge_rejects_gmc_proxy_padding() -> None:
+    """Reject the GMC Hosting proxy's padded A2S_PLAYER challenge frame.
+
+    The four Rust cluster servers sit behind GMC Hosting DDoS-protected anycast
+    IPs and reply to A2S_PLAYER with selector 0x41, challenge cfbfdabc, and 15
+    trailing NUL bytes. Standard clients read only the 4-byte challenge; live
+    checks showed the same servers' rules path returns a normal 9-byte frame.
+    """
+    payload = challenge_payload(-1126514737) + b"\x00" * 15
+
+    with pytest.raises(UnexpectedTrailingDataError) as exc_info:
+        ClientEventChallenge.from_reader(Reader(payload))
+
+    assert exc_info.value.data == b"\x00" * 15
+
+
 def test_challenge_payload_rejects_truncation_directly() -> None:
     """A truncated challenge payload raises EOFError at the direct seam."""
     _expect_raises(
