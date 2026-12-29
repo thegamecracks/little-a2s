@@ -45,8 +45,8 @@ The following top-level names exported by `little_a2s` are the public API:
   `MultiHeader`, `SimpleHeader`
 - Packets: `Packet`, `ClientPacket`, `ClientPacketInfo`, `ClientPacketPlayers`,
   `ClientPacketRules`
-- Protocol utilities: `A2SClientProtocol`, `A2SGoldsourceClientProtocol`,
-  `MultiPartResponse`
+- Protocol utilities: `Dialect`, `A2SClientProtocol`,
+  `A2SGoldsourceClientProtocol`, `MultiPartResponse`
 - Reader utilities: `Readable`, `Reader`
 - Arma 3 types: `Arma3DLC`, `Arma3Difficulty`, `Arma3Mod`, `Arma3Rules`
 - `__version__`, which MUST be a valid version string for the installed

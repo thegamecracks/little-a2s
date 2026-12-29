@@ -6,6 +6,7 @@ This covers the Sans-I/O interface provided by little-a2s.
 Protocols
 ---------
 
+.. autoclass:: little_a2s.Dialect
 .. autoclass:: little_a2s.A2SClientProtocol
 .. autoclass:: little_a2s.A2SGoldsourceClientProtocol
 

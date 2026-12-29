@@ -98,6 +98,7 @@ from .packets import (
 from .protocol import (
     A2SClientProtocol as A2SClientProtocol,
     A2SGoldsourceClientProtocol as A2SGoldsourceClientProtocol,
+    Dialect as Dialect,
     MultiPartResponse as MultiPartResponse,
 )
 from .reader import Readable as Readable, Reader as Reader

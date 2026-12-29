@@ -63,6 +63,9 @@ Fragment, chunk, packet
 is a **simple response** or a **multipart response** and carry any multipart
 metadata. _Avoid_: Packet header, prefix
 
+**Dialect**: One of the two framing dialects, **Source framing** or
+**Goldsource framing**. _Avoid_: Variant, mode
+
 **Source framing** and **Goldsource framing**: The two multipart framing
 dialects, distinguished only by how they encode multipart headers. _Avoid_:
 Engine, protocol variant

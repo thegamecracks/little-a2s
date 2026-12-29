@@ -20,6 +20,7 @@ from little_a2s import (
     ClientPacketPlayers,
     ClientPacketRules,
     Compression,
+    Dialect,
     Environment,
     MultiGoldsourceHeader,
     MultiHeader,
@@ -54,6 +55,27 @@ def test_protocol_starts_with_default_state() -> None:
 
     assert A2SClientProtocol(challenge=42).challenge == 42
     assert A2SGoldsourceClientProtocol(challenge=-7).challenge == -7
+
+
+def test_dialect_selects_multipart_framing() -> None:
+    """Verify dialect configures framing and subclasses pin their dialect.
+
+    Requirement: PROTO-007
+    """
+    source = A2SClientProtocol()
+    assert source.dialect is Dialect.SOURCE
+
+    goldsource = A2SClientProtocol(dialect=Dialect.GOLDSOURCE)
+    assert goldsource.dialect is Dialect.GOLDSOURCE
+    assert A2SGoldsourceClientProtocol().dialect is Dialect.GOLDSOURCE
+
+    goldsource.receive_datagram(
+        goldsource_multi_datagram(response_id=7, total=2, current=0, payload=b"\x41\x2a"),
+    )
+    goldsource.receive_datagram(
+        goldsource_multi_datagram(response_id=7, total=2, current=1, payload=b"\x00\x00\x00"),
+    )
+    assert goldsource.events_received() == [ClientEventChallenge(challenge=42)]
 
 
 def test_challenge_attribute_controls_new_packets() -> None:

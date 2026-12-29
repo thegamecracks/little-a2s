@@ -2,8 +2,10 @@
 
 import logging
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import assert_never
 
+from little_a2s.enums import _EnumReprMixin
 from little_a2s.errors import (
     CompressionMismatchError,
     DecompressionError,
@@ -47,6 +49,19 @@ from little_a2s.reader import Reader
 MultiAnyHeader = MultiHeader | MultiGoldsourceHeader
 
 log = logging.getLogger(__name__)
+
+
+class Dialect(_EnumReprMixin, StrEnum):
+    """The multipart framing dialect used by a protocol.
+
+    .. versionadded:: 0.8.0
+
+    """
+
+    SOURCE = "source"
+    """Source framing."""
+    GOLDSOURCE = "goldsource"
+    """Goldsource framing."""
 
 
 @dataclass(kw_only=True, slots=True)
@@ -142,6 +157,12 @@ class A2SClientProtocol:
     :param challenge:
         The challenge sequence to use for requests.
         This can change dynamically when receiving S2C_CHALLENGE responses.
+    :param dialect:
+        The multipart framing dialect to decode.
+
+    .. versionchanged:: 0.8.0
+
+        Added the ``dialect`` parameter.
 
     .. versionchanged:: 0.7.0
 
@@ -153,9 +174,15 @@ class A2SClientProtocol:
     _responses: dict[int, MultiPartResponse]
     _source_sizes: dict[int, int]
 
-    def __init__(self, *, challenge: int = -1) -> None:
-        """Initialize the protocol with the given challenge sequence."""
+    def __init__(
+        self,
+        *,
+        challenge: int = -1,
+        dialect: Dialect = Dialect.SOURCE,
+    ) -> None:
+        """Initialize the protocol with the given challenge sequence and dialect."""
         self.challenge = challenge
+        self.dialect = dialect
 
         self._events = []
         self._responses = {}
@@ -259,6 +286,13 @@ class A2SClientProtocol:
         return SimpleHeader()
 
     def _parse_multi_header(self, reader: Reader) -> Header:
+        if self.dialect is Dialect.GOLDSOURCE:
+            response_id = reader.read_ulong()
+            number = reader.read_byte()
+            current = number >> 4
+            total = number & 0x0F
+            return MultiGoldsourceHeader(id=response_id, current=current, total=total)
+
         # Source format
         response_id = reader.read_ulong()
         total = reader.read_byte()
@@ -342,15 +376,16 @@ class A2SClientProtocol:
 class A2SGoldsourceClientProtocol(A2SClientProtocol):
     """The Goldsource variant of the A2S client protocol used by older games.
 
+    .. versionchanged:: 0.8.0
+
+        Pins the ``GOLDSOURCE`` dialect instead of overriding multipart decoding.
+
     .. versionchanged:: 0.2.0
 
         Renamed to A2SGoldsourceClientProtocol from A2SClientGoldsourceProtocol.
 
     """
 
-    def _parse_multi_header(self, reader: Reader) -> Header:
-        response_id = reader.read_ulong()
-        number = reader.read_byte()
-        current = number >> 4
-        total = number & 0x0F
-        return MultiGoldsourceHeader(id=response_id, current=current, total=total)
+    def __init__(self, *, challenge: int = -1) -> None:
+        """Initialize the Goldsource protocol with the given challenge sequence."""
+        super().__init__(challenge=challenge, dialect=Dialect.GOLDSOURCE)

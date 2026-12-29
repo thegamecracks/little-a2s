@@ -34,10 +34,12 @@ complete multipart response produces its single event only after all parts have
 been assembled and the assembled payload has been parsed successfully. Partial
 parts do not produce events.
 
-**PROTO-007:** `A2SClientProtocol` and `A2SGoldsourceClientProtocol` both
+**PROTO-007:** `A2SClientProtocol` accepts a keyword-only `dialect` argument
+defaulting to `Dialect.SOURCE`, and exposes it as the public `dialect`
+attribute. `A2SGoldsourceClientProtocol` pins `Dialect.GOLDSOURCE`. Both
 recognize every payload type in WIRE-006. The only protocol difference is
-multipart header decoding: `A2SClientProtocol` uses Source multipart framing and
-`A2SGoldsourceClientProtocol` uses Goldsource multipart framing.
+multipart header decoding: `Dialect.SOURCE` uses Source multipart framing and
+`Dialect.GOLDSOURCE` uses Goldsource multipart framing.
 
 ## Multipart state
 
