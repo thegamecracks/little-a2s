@@ -91,7 +91,7 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
 | `reforger/players/001` | `game-specific` | `player-record-extra-field` | 1 | medium | Resolved (strict rejection) |
 | `reforger/players/002` | `game-specific` | `big-endian-split-header` | 9 | high | Resolved (strict rejection) |
 | `reforger/rules/001` | `game-specific` | `big-endian-split-header` | 9 | high | Resolved (misattributed continuation) |
-| `rust/players/001` | `game-specific` | `over-255-player-list` | 51 | high | Unresolved |
+| `rust/players/001` | `game-specific` | `over-255-player-list` | 51 | high | Fixed in `6b58978` |
 | `rust/players/002` | `malformed` | `padded-challenge` | 4 | medium | Unresolved |
 | `tf2/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 2 | high | Fixed in `994e7a8` |
 | `tf2/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 93 | high | Fixed in `994e7a8` |
@@ -127,9 +127,16 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
   payload. `reforger/rules/001` is resolved as a misattributed queued
   continuation of that players response; a clean rules query returns standard
   `ffffffff 45 00 00`.
-- **Unresolved next:** `rust/players/001` and `rust/players/002`. Their game
-  pages still carry the fixer guidance and open questions; no implementation or
-  strict-rejection test changes have been made for them yet.
+- **Fixed in `6b58978`:** `rust/players/001` treats count byte `0xFF` as Rust's
+  overflow sentinel and parses standard player records until clean EOF while
+  requiring at least 255 complete records and rejecting partial final records.
+  Parser- and protocol-seam tests cover >255 records, fewer than 255, and a
+  truncated final record. A 2026-12-29 live re-query returned 1257 complete
+  records using the sentinel; five artifact outliers end mid-record and still
+  reject.
+- **Unresolved next:** `rust/players/002`. Its game page still carries the fixer
+  guidance and open question; no strict-rejection test has been added for it
+  yet.
 
 ## Fixer starting points
 
@@ -143,9 +150,6 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
   obsolete GoldSource response table documents uppercase type and environment
   bytes. Accept case-insensitive type and environment bytes without weakening
   other enum validation.
-- `over-255-player-list` covers 51 Rust player responses. Parse standard player
-  records until EOF when the count byte is `0xFF`, while still rejecting
-  truncated records.
 - `game-specific` Reforger parsing remains pending support in little-a2s
   issue #1: the 20-byte player-record layout and big-endian split envelope are
   documented and strictly rejected with tests. The expected solution is in

@@ -4,10 +4,12 @@
 
 Rust has two player-query malformed clusters (55 cases total). The large cluster
 is a Rust-specific `A2S_PLAYER` overflow: the server always sends a `0xFF`
-player count but appends 262-2231 standard player records (all with index 0), so
-little-a2s parses 255 records and rejects the rest as trailing data. The small
-cluster is a single padded challenge frame (`0x41`, 4-byte challenge, then 15
-NUL bytes) returned by four servers that appear to share a query proxy.
+player count but appends 262-2231 standard player records (all with index 0).
+little-a2s previously parsed 255 records and rejected the rest as trailing data;
+it now treats `0xFF` as an overflow sentinel and parses records until a clean
+EOF while requiring at least 255 complete records (fixed in `6b58978`). The
+small cluster is a single padded challenge frame (`0x41`, 4-byte challenge, then
+15 NUL bytes) returned by four servers that appear to share a query proxy.
 
 | Bucket | Clusters | Cases |
 | --- | --- | --- |
@@ -20,19 +22,20 @@ NUL bytes) returned by four servers that appear to share a query proxy.
 
 ### rust/players/001 (51 cases)
 
-**Status:** Unresolved.
+**Status:** Fixed in `6b58978`.
 
 - Representative: server `1002256`, `Rustafied.com - EU Friday`.
   `uv run python -m utils.battlemetrics_a2s export-fixture rust/players/001` or
   `uv run python -m utils.battlemetrics_a2s show 1002256 --game rust --request players`.
-- Observed failure: `MalformedPayloadError`:
+- Observed failure before the fix: `MalformedPayloadError`:
   `unexpected trailing data: <n> unread bytes` (`n` from 117 to 41515). The
   response is a simple `0x44` `A2S_PLAYER` payload whose count byte is always
   `0xFF` (255). After it, the payload contains 262-2231 standard records of
   `index(u8) + name(cstring) + score(i32) + duration(float32)`. Every parsed
   record has index `0` and score `0`; names are often Rust's streamer-mode
   censor names. The representative has 1358 records in 20519 payload bytes;
-  little-a2s reads 255 records, then rejects the remaining 16622 bytes.
+  little-a2s previously read 255 records, then rejected the remaining 16622
+  bytes.
 - Taxonomy: `game-specific` / subclass: `over-255-player-list` / confidence:
   `high`
 - Evidence: Across all 51 cases the count byte is `0xFF` and the record count is
@@ -58,21 +61,28 @@ NUL bytes) returned by four servers that appear to share a query proxy.
     random censor names; a comment identifies the server setting
     `server.censorplayerlist false`, confirming the names are server-side
     obfuscation rather than a wire-layout defect.
-- Fixer guidance: This is a Rust compatibility variant, not strict-rejection
-  material. When parsing `A2S_PLAYER` with count byte `0xFF`, continue parsing
-  standard player records until EOF instead of stopping at 255, preserving
-  repeated indices and all records. Keep full validation of each record and
-  reject truncation or unparseable leftover bytes; responses with count `< 0xFF`
-  can keep exact-count + strict-EOF behavior. Add parser/protocol-seam tests
-  with the representative fixture asserting all 1358 players are decoded, and
-  keep the truncated outlier cases rejected.
+- Fixer guidance implemented in `6b58978`: `ClientEventPlayers.from_reader`
+  treats count byte `0xFF` as an overflow sentinel, parses standard player
+  records until a clean EOF, preserves repeated indices and all records, and
+  requires at least 255 complete records. A partial final record still raises
+  `EOFError`; responses with count `< 0xFF` keep exact-count plus strict-EOF
+  parsing. No arbitrary record cap was added: parsing is bounded by the received
+  payload, and the docstring explains the Rust rationale (python-a2s issue #24).
+  Parser- and protocol-seam tests use compact 256-record synthetic payloads,
+  cover fewer-than-255 and truncated-final-record rejection, and assert no event
+  is queued on failure.
+- Live re-query: on 2026-12-29, `195.60.166.150:28018`
+  (`Rustafied.com - EU Friday`, server `1002256`) returned an 18891-byte
+  `A2S_PLAYER` response with count `0xFF` and 1257 complete records with no
+  trailing bytes, confirming the overflow format persists.
 - Member cases: 51 cases across Rust servers (including Rustafied, Rustoria,
-  WARBANDITS, Atlas, SURVIVORS, Magic Rust, and others). 48 cases end on a
-  complete player record. Three outliers end mid-record at exactly 6995 payload
-  bytes: servers `18651201` (`Magic Rust #15`), `20943634` (`Magic Rust #6`),
-  and `39283374` (`MIRAGE RUST | MONDAY 2x`). Their trailing count mismatch is
-  the same defect, but even a parse-until-EOF fixer should still reject their
-  truncated final record.
+  WARBANDITS, Atlas, SURVIVORS, Magic Rust, and others). 46 cases end on a
+  complete player record. Five outliers are exactly 7000-byte datagrams whose
+  record bytes end mid-record: servers `33856379`
+  (`Rustoria.co - EU East Long`), `18651201` (`Magic Rust #15`), `39283374`
+  (`MIRAGE RUST | MONDAY 2x`), `20942373` (`Magic Rust #20`), and `20943634`
+  (`Magic Rust #6`), with 2, 2, 7, 10, and 1 trailing record bytes respectively.
+  They still reject because EOF is accepted only at a record boundary.
 
 ### rust/players/002 (4 cases)
 
@@ -123,13 +133,13 @@ NUL bytes) returned by four servers that appear to share a query proxy.
 ## Dispositions
 
 ```json
-{"clusters": {"rust/players/001": {"taxonomy": "game-specific", "subclass": "over-255-player-list", "confidence": "high", "notes": "Rust A2S_PLAYER sends count byte 0xFF but appends 262-2231 standard player records with index 0; little-a2s parses 255 then rejects trailing data. Support Rust variant by parsing records until EOF when count==0xFF, preserving repeated indices and rejecting truncation/unparseable leftovers. 3 cases also have a truncated final record at 6995 payload bytes and must still fail."}, "rust/players/002": {"taxonomy": "malformed", "subclass": "padded-challenge", "confidence": "medium", "notes": "Four servers (sharing fixed challenge cfbfdabc, likely a query proxy) return 0x41 + 4-byte challenge + 15 NUL padding bytes. Standard clients read only the 4-byte challenge. Strict rejection is correct; add fixture/regression test for the 24-byte padded challenge. Only add narrow tolerance if proxy compatibility is explicitly desired."}}}
+{"clusters": {"rust/players/001": {"taxonomy": "game-specific", "subclass": "over-255-player-list", "confidence": "high", "notes": "Rust A2S_PLAYER sends count byte 0xFF as an overflow sentinel and appends 262-2231 standard player records with index 0. Resolved in 6b58978: ClientEventPlayers.from_reader parses records until clean EOF for count 0xFF, requires at least 255 complete records, preserves repeated indices, and rejects partial final records; count < 0xFF keeps exact-count strict-EOF parsing. A 2026-12-29 live query of 1002256 returned 1257 complete records. 5 cases (33856379, 18651201, 39283374, 20942373, 20943634) end mid-record at 7000-byte datagrams and still reject."}, "rust/players/002": {"taxonomy": "malformed", "subclass": "padded-challenge", "confidence": "medium", "notes": "Four servers (sharing fixed challenge cfbfdabc, likely a query proxy) return 0x41 + 4-byte challenge + 15 NUL padding bytes. Standard clients read only the 4-byte challenge. Strict rejection is correct; add fixture/regression test for the 24-byte padded challenge. Only add narrow tolerance if proxy compatibility is explicitly desired."}}}
 ```
 
 ## Open questions
 
 - The exact identity of the shared query proxy or implementation behind the four
   24-byte padded challenge frames is unconfirmed; no live re-queries were sent.
-- The three 6995-byte truncated player payloads may reflect a shared
+- The five 7000-byte truncated player datagrams may reflect a shared
   server/proxy capture size limit, but their primary classification follows the
   same count-overflow cluster.
