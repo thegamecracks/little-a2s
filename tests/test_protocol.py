@@ -32,6 +32,7 @@ from little_a2s import (
     Player,
     ServerType,
     UnexpectedTrailingDataError,
+    UnknownPayloadHeaderError,
     Visibility,
 )
 from tests._protocol_helpers import (
@@ -308,6 +309,206 @@ def test_protocols_decode_their_own_multipart_framing() -> None:
     assert len(gs_events) == 1
     assert isinstance(gs_events[0], ClientEventChallenge)
     assert gs_events[0].challenge == 34
+
+
+def test_multipart_strips_nested_simple_header_for_source_players() -> None:
+    """Source multipart players payloads accept a nested 0xFFFFFFFF header.
+
+    Some Source servers assemble ``A2S_PLAYER`` responses with a redundant
+    simple-response header inside the split payload, as seen in the
+    malformed-response corpus for CSS and TF2 and documented by Valve's Server
+    queries page. Stripping exactly one leading header yields the normal 0x44
+    selector payload.
+    """
+    nested = b"\xff\xff\xff\xff" + players_payload()
+    protocol = A2SClientProtocol()
+    protocol.receive_datagram(
+        source_multi_datagram(
+            response_id=30,
+            total=2,
+            current=0,
+            payload=nested[:8],
+        ),
+    )
+    assert protocol.events_received() == []
+
+    protocol.receive_datagram(
+        source_multi_datagram(
+            response_id=30,
+            total=2,
+            current=1,
+            payload=nested[8:],
+        ),
+    )
+    assert protocol.events_received() == [
+        ClientEventPlayers(
+            players=[
+                Player(index=0, name="Alice", score=10, duration=12.5),
+                Player(index=1, name="Bob", score=-3, duration=0.5),
+            ],
+        ),
+    ]
+
+
+def test_multipart_strips_nested_simple_header_after_challenge_prelude() -> None:
+    """Source multipart rules unwrap a nested header after a challenge prelude.
+
+    Some Source servers return a simple 0x41 challenge prelude followed by a
+    split ``A2S_RULES`` payload whose assembled bytes begin with a redundant
+    0xFFFFFFFF header, as reproduced for CSS and TF2. The prelude updates the
+    challenge normally, and the assembled rules payload is unwrapped before
+    selector dispatch.
+    """
+    protocol = A2SClientProtocol()
+    protocol.receive_datagram(simple_datagram(challenge_payload(77)))
+    assert protocol.events_received() == [ClientEventChallenge(challenge=77)]
+
+    nested = b"\xff\xff\xff\xff" + rules_payload()
+    parts = [nested[:4], nested[4:10], nested[10:]]
+    for current, payload in enumerate(parts):
+        protocol.receive_datagram(
+            source_multi_datagram(
+                response_id=31,
+                total=len(parts),
+                current=current,
+                payload=payload,
+            ),
+        )
+    assert protocol.events_received() == [
+        ClientEventRules(rules={b"hostname": b"Example", b"empty": b""}),
+    ]
+
+
+def test_multipart_strips_nested_simple_header_for_goldsource_rules() -> None:
+    """Goldsource multipart rules payloads accept a nested 0xFFFFFFFF header.
+
+    Counter-Strike Goldsource servers in the malformed-response corpus nest a
+    simple-response header before the 0x45 rules selector inside a split
+    payload. The same multipart normalization strips it for the Goldsource
+    framing dialect without affecting later parts.
+    """
+    nested = b"\xff\xff\xff\xff" + rules_payload()
+    protocol = A2SGoldsourceClientProtocol()
+    parts = [nested[:6], nested[6:]]
+    for current, payload in enumerate(parts):
+        protocol.receive_datagram(
+            goldsource_multi_datagram(
+                response_id=32,
+                total=len(parts),
+                current=current,
+                payload=payload,
+            ),
+        )
+    assert protocol.events_received() == [
+        ClientEventRules(rules={b"hostname": b"Example", b"empty": b""}),
+    ]
+
+
+def test_multipart_strips_nested_simple_header_after_decompression() -> None:
+    """Compressed Source multipart payloads also unwrap a nested header.
+
+    The nested header is inside the compressed response body, so normalization
+    must happen after assembly and bz2 decompression rather than on the raw
+    compressed bytes.
+    """
+    nested = b"\xff\xff\xff\xff" + rules_payload()
+    compressed = bz2.compress(nested)
+    checksum = zlib.crc32(nested) & 0xFFFFFFFF
+    split = len(compressed) // 2
+    protocol = A2SClientProtocol()
+    for current, payload in enumerate((compressed[:split], compressed[split:])):
+        protocol.receive_datagram(
+            source_compressed_multi_datagram(
+                response_id=0x80000021,
+                total=2,
+                current=current,
+                payload=payload,
+                compression=(len(nested), checksum),
+            ),
+        )
+    assert protocol.events_received() == [
+        ClientEventRules(rules={b"hostname": b"Example", b"empty": b""}),
+    ]
+
+
+def test_simple_response_does_not_strip_nested_simple_header() -> None:
+    """Simple responses keep strict selector dispatch after their outer header.
+
+    Only assembled multipart payloads are normalized. A simple response whose
+    payload itself begins with 0xFFFFFFFF still dispatches on the first 0xFF
+    byte and raises UnknownPayloadHeaderError.
+    """
+    protocol = A2SClientProtocol()
+    datagram = simple_datagram(b"\xff\xff\xff\xff" + players_payload())
+    with pytest.raises(UnknownPayloadHeaderError) as exc_info:
+        protocol.receive_datagram(datagram)
+    assert exc_info.value.header == 0xFF
+
+
+def test_multipart_strips_only_one_nested_simple_header() -> None:
+    """Repeated nested headers are not stripped as a compatibility shortcut.
+
+    The corpus and Valve's documentation describe a single erroneously nested
+    simple-response header. A payload with two leading headers must still
+    reject the second 0xFF as an unknown selector.
+    """
+    nested = b"\xff\xff\xff\xff" * 2 + players_payload()
+    protocol = A2SClientProtocol()
+    protocol.receive_datagram(
+        source_multi_datagram(
+            response_id=33,
+            total=2,
+            current=0,
+            payload=nested[:8],
+        ),
+    )
+    with pytest.raises(UnknownPayloadHeaderError) as exc_info:
+        protocol.receive_datagram(
+            source_multi_datagram(
+                response_id=33,
+                total=2,
+                current=1,
+                payload=nested[8:],
+            ),
+        )
+    assert exc_info.value.header == 0xFF
+    buffered = protocol.invalidate_response(33)
+    assert isinstance(buffered, MultiPartResponse)
+    assert buffered.payloads == {0: nested[:8]}
+    assert protocol.events_received() == []
+
+
+def test_multipart_nested_header_keeps_failed_payload_atomic() -> None:
+    """A malformed payload after unwrapping still leaves buffered parts intact.
+
+    Stripping a valid nested header must not commit multipart state when the
+    unwrapped selector or body is invalid; the failed datagram leaves the
+    previously buffered part available for inspection or retry.
+    """
+    nested = b"\xff\xff\xff\xff\x99"
+    protocol = A2SClientProtocol()
+    protocol.receive_datagram(
+        source_multi_datagram(
+            response_id=34,
+            total=2,
+            current=0,
+            payload=nested[:2],
+        ),
+    )
+    with pytest.raises(UnknownPayloadHeaderError) as exc_info:
+        protocol.receive_datagram(
+            source_multi_datagram(
+                response_id=34,
+                total=2,
+                current=1,
+                payload=nested[2:],
+            ),
+        )
+    assert exc_info.value.header == 0x99
+    buffered = protocol.invalidate_response(34)
+    assert isinstance(buffered, MultiPartResponse)
+    assert buffered.payloads == {0: nested[:2]}
+    assert protocol.events_received() == []
 
 
 def test_multipart_response_public_attributes_and_mutability() -> None:

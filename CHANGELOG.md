@@ -20,6 +20,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Accept uppercase ASCII server type and environment bytes in Goldsource `A2S_INFO` responses, mapping them to the existing enum members while still rejecting unknown values.
+- Strip one optional nested `0xFFFFFFFF` simple-response header from assembled multipart payloads, after decompression and before selector dispatch, for both Source and Goldsource framing.
 
 ## [1.0.0b1] - 2026-12-29
 

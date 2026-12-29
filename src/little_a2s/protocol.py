@@ -285,7 +285,10 @@ class A2SClientProtocol:
         assembled and the payload is parsed successfully. The buffered response
         is removed before its event is queued. Partial parts do not produce
         events. Incoming payloads are not filtered by which request method
-        created the last packet.
+        created the last packet. Some servers nest a redundant simple-response
+        header (``0xFFFFFFFF``) at the start of a multipart payload; after
+        assembly and decompression, one such leading header is stripped before
+        payload selector dispatch. Simple responses are not normalized.
 
         On failure, ``challenge``, every buffered multipart response, and the
         event queue are identical to their state before the call. Malformed
@@ -333,6 +336,9 @@ class A2SClientProtocol:
                     return
 
                 log.debug("Successfully assembled payload")
+                if assembled.startswith(b"\xff\xff\xff\xff"):
+                    log.debug("Stripping nested simple header from multipart payload")
+                    assembled = assembled[4:]
                 payload = assembled
                 completed_id = header.id
 

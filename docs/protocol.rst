@@ -37,6 +37,11 @@ and one packet-number byte. Its high nibble is the zero-based ``current`` index
 and its low nibble is ``total``: ``current = byte >> 4`` and
 ``total = byte & 0x0F``.
 
+Some servers nest a redundant simple-response header inside a multipart
+payload, so the assembled payload starts with ``0xFFFFFFFF`` before its format
+selector. Protocols strip one leading ``0xFFFFFFFF`` from multipart payloads
+after decompression; simple responses are not normalized.
+
 The first byte of each assembled payload selects its format:
 
 ===== =============================
