@@ -20,6 +20,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Accept Rust `A2S_PLAYER` responses that use `0xFF` as an overflow sentinel and append standard player records until EOF beyond the 255-player count limit.
 - Accept uppercase ASCII server type and environment bytes in Goldsource `A2S_INFO` responses, mapping them to the existing enum members while still rejecting unknown values.
 - Strip one optional nested `0xFFFFFFFF` simple-response header from assembled multipart payloads, after decompression and before selector dispatch, for both Source and Goldsource framing.
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import bz2
+import struct
 import zlib
 
 import pytest
@@ -1063,6 +1064,40 @@ def test_players_payload_rejects_reforger_extra_record_field() -> None:
     cause = exc_info.value.__cause__
     assert isinstance(cause, UnexpectedTrailingDataError)
     assert cause.data == b"\x00\x00\x00\x01"
+    assert protocol.events_received() == []
+
+
+def test_players_payload_0xff_sentinel_emits_all_records() -> None:
+    """Rust uses 0xFF as an overflow sentinel rather than an exact count.
+
+    Rust servers with more than 255 players send 0xFF as the A2S_PLAYER count
+    and append standard records until EOF (python-a2s issue #24); a live
+    Rustafied query reproduced 1257 records this way. The protocol consumes
+    every record in the received payload.
+    """
+    record = b"\x00p\x00" + struct.pack("<if", 0, 0.0)
+    payload = b"\x44\xff" + record * 256
+    protocol = A2SClientProtocol()
+
+    protocol.receive_datagram(simple_datagram(payload))
+
+    events = protocol.events_received()
+    assert len(events) == 1
+    assert isinstance(events[0], ClientEventPlayers)
+    assert len(events[0].players) == 256
+    assert events[0].players[0] == Player(index=0, name="p", score=0, duration=0.0)
+
+
+def test_players_payload_0xff_rejects_truncated_final_record() -> None:
+    """EOF after partial record bytes is still an incomplete payload."""
+    record = b"\x00p\x00" + struct.pack("<if", 0, 0.0)
+    incomplete = b"\x44\xff" + record * 255 + b"\x00partial"
+    protocol = A2SClientProtocol()
+
+    with pytest.raises(IncompletePayloadError) as exc_info:
+        protocol.receive_datagram(simple_datagram(incomplete))
+
+    assert isinstance(exc_info.value.__cause__, EOFError)
     assert protocol.events_received() == []
 
 

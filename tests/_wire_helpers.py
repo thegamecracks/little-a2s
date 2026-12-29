@@ -178,9 +178,13 @@ def goldsource_info_payload(  # noqa: PLR0913
     return b"".join(parts)
 
 
-def players_payload(records: list[tuple[int, bytes, int, float]]) -> bytes:
+def players_payload(
+    records: list[tuple[int, bytes, int, float]],
+    *,
+    count: int | None = None,
+) -> bytes:
     """Encode a players payload without its selector byte."""
-    parts = [bytes([len(records)])]
+    parts = [bytes([len(records) if count is None else count])]
     for index, name, score, duration in records:
         parts.append(bytes([index]))
         parts.append(cstring(name))

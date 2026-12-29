@@ -1,6 +1,15 @@
 """Events and data models representing decoded A2S responses."""
 
-from collections.abc import Callable, ItemsView, Iterator, KeysView, Mapping, Sequence, ValuesView
+from collections.abc import (
+    Callable,
+    Generator,
+    ItemsView,
+    Iterator,
+    KeysView,
+    Mapping,
+    Sequence,
+    ValuesView,
+)
 from dataclasses import dataclass
 from enum import IntEnum
 from typing import (
@@ -495,6 +504,26 @@ class ClientEventGoldsourceInfo(ClientEvent):
         )
 
 
+def _read_player(reader: Reader, index: int) -> Player:
+    """Read one standard player record after its index byte."""
+    name = reader.read_null_utf8()
+    score = reader.read_long()
+    duration = reader.read_float()
+    # Extra data will be here for The Ship
+    return Player(index=index, name=name, score=score, duration=duration)
+
+
+def _iter_overflow_players(reader: Reader) -> Generator[Player, None, None]:
+    """Read player records until a clean EOF at a record boundary."""
+    while True:
+        try:
+            index = reader.read_byte()
+        except EOFError:
+            return
+
+        yield _read_player(reader, index)
+
+
 @dataclass(kw_only=True, slots=True)
 class ClientEventPlayers(ClientEvent, Sequence[Player]):
     """An A2S_PLAYER client protocol event.
@@ -524,22 +553,36 @@ class ClientEventPlayers(ClientEvent, Sequence[Player]):
         records are valid, and repeated player indices are preserved
         independently.
 
+        A count byte of ``0xFF`` is treated as an overflow sentinel rather than
+        an exact count: Rust servers send ``0xFF`` and continue appending
+        standard player records until EOF when more than 255 players are online
+        (see https://github.com/Yepoleb/python-a2s/issues/24). At least 255
+        complete records are still required, and parsing remains bounded by the
+        received payload.
+
         The reader must be at EOF afterward; trailing bytes are rejected.
 
-        :raises EOFError: The payload is truncated.
+        .. versionchanged:: 1.0.0
+
+            A count byte of ``0xFF`` now parses standard records until EOF for
+            Rust servers with more than 255 players.
+
+        :raises EOFError: The payload is truncated or has fewer than 255 records
+            when the count byte is ``0xFF``.
         :raises ValueError: A trailing byte is present.
 
         """
-        players = []
-        for _ in range(reader.read_byte()):
-            index = reader.read_byte()
-            name = reader.read_null_utf8()
-            score = reader.read_long()
-            duration = reader.read_float()
-            # Extra data will be here for The Ship
-            player = Player(index=index, name=name, score=score, duration=duration)
-            players.append(player)
+        count = reader.read_byte()
+        if count == 0xFF:
+            # Rust uses 0xFF as an overflow sentinel and appends records until
+            # EOF instead of encoding a count above 255.
+            players = list(_iter_overflow_players(reader))
+            if len(players) < 0xFF:
+                raise EOFError
 
+            return cls(players=players)
+
+        players = [_read_player(reader, reader.read_byte()) for _ in range(count)]
         _ensure_eof(reader)
 
         return cls(players=players)

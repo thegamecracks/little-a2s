@@ -83,13 +83,18 @@ one null byte, ``version: uint32``, ``size: uint32``, ``type: uint8``, and
 
 Player payloads start with a ``uint8`` count followed by records containing
 ``index: uint8``, a ``name`` cstring, ``score: int32``, and
-``duration: float32``. Rules payloads start with a ``uint16`` count followed by
-that many raw-byte cstring name/value pairs; repeated names use the last value.
+``duration: float32``. A count of ``0xFF`` is treated as an overflow sentinel
+for Rust servers, which send ``0xFF`` and append standard records until EOF when
+more than 255 players are online; at least 255 complete records are still
+required. Rules payloads start with a ``uint16`` count followed by that many
+raw-byte cstring name/value pairs; repeated names use the last value.
 
 Payload parsers must consume exactly the defined bytes and reject truncation,
-invalid values, and unexpected trailing data. Direct parser methods raise
-``EOFError`` for truncation and ``ValueError`` for malformed data. Protocol and
-client interfaces translate those failures to :class:`PayloadError`.
+invalid values, and unexpected trailing data, except for the ``0xFF`` player
+count which terminates at a clean EOF record boundary as described above.
+Direct parser methods raise ``EOFError`` for truncation and ``ValueError`` for
+malformed data. Protocol and client interfaces translate those failures to
+:class:`PayloadError`.
 
 Protocols
 ---------

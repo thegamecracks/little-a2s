@@ -754,6 +754,51 @@ def test_players_rejects_reforger_extra_record_field() -> None:
     assert exc_info.value.data == b"\x00\x00\x00\x01"
 
 
+def test_players_0xff_sentinel_parses_records_until_eof() -> None:
+    """Rust uses 0xFF as an overflow sentinel, not an exact player count.
+
+    Rust servers with more than 255 players send 0xFF as the A2S_PLAYER count
+    and continue appending standard records until EOF; python-a2s issue #24
+    documents the same pattern. Parse all records beyond 255 while preserving
+    repeated indices.
+    """
+    record = (0, b"p", 0, 0.0)
+    payload = players_payload([record] * 256, count=0xFF)
+
+    event = ClientEventPlayers.from_reader(Reader(payload))
+
+    assert len(event.players) == 256
+    assert all(
+        player == Player(index=0, name="p", score=0, duration=0.0) for player in event.players
+    )
+
+
+def test_players_0xff_sentinel_rejects_fewer_than_255_complete_records() -> None:
+    """A 0xFF count still requires at least 255 complete records.
+
+    The sentinel replaces the upper bound, not the declared minimum, so a
+    truncated overflow list must not be accepted as a shorter valid response.
+    """
+    record = b"\x00p\x00" + struct.pack("<if", 0, 0.0)
+    payload = b"\xff" + record * 3
+
+    with pytest.raises(EOFError):
+        ClientEventPlayers.from_reader(Reader(payload))
+
+
+def test_players_0xff_sentinel_rejects_truncated_final_record() -> None:
+    """EOF terminates a 0xFF list only at a clean record boundary.
+
+    Several Rust artifact cases end mid-record; a partial final record after
+    255 complete records is truncation, not an end-of-list marker.
+    """
+    record = b"\x00p\x00" + struct.pack("<if", 0, 0.0)
+    payload = b"\xff" + record * 255 + b"\x00partial"
+
+    with pytest.raises(EOFError):
+        ClientEventPlayers.from_reader(Reader(payload))
+
+
 def test_players_rejects_count_exceeding_available_records() -> None:
     """A player count larger than the complete records is truncated.
 
