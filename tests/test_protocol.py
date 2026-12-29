@@ -1031,6 +1031,23 @@ def test_players_payload_emits_players_event() -> None:
     ]
 
 
+def test_reforger_big_endian_split_header_is_rejected() -> None:
+    """Reject Arma Reforger's big-endian split header pending support (#1).
+
+    Reforger prefixes split responses with ``ff ff ff fe`` and big-endian
+    fields instead of Valve's little-endian split header; see
+    https://github.com/thegamecracks/little-a2s/issues/1.
+    """
+    protocol = A2SClientProtocol()
+    datagram = b"\xff\xff\xff\xfe\x00\x00\x00\x64\x00\x00\x00\x00\xff\xff\xff\xff\x44\x00"
+
+    with pytest.raises(MalformedPayloadError) as exc_info:
+        protocol.receive_datagram(datagram)
+
+    assert isinstance(exc_info.value.__cause__, ValueError)
+    assert protocol.events_received() == []
+
+
 def test_players_payload_rejects_reforger_extra_record_field() -> None:
     """Reject Arma Reforger's 20-byte player records pending support (#1).
 
