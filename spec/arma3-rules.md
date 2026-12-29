@@ -75,7 +75,8 @@ reserved bits is `UNSPEC-003`.
 
 **ARMA-010:** A `uint8` signature count follows the mods; zero is valid. Each
 signature is a `read_varchar1()` byte string decoded as UTF-8 with replacement.
-After all signatures, any remaining bytes are malformed and raise `ValueError`.
+After all signatures, any remaining bytes are malformed and raise `ValueError`,
+except for the optional version `2` DayZ description defined in ARMA-014.
 
 **ARMA-011:** `Arma3DLC` is an `IntFlag` with these defined bits: `KART=0x1`,
 `MARKSMEN=0x2`, `HELI=0x4`, `CURATOR=0x8`, `EXPANSION=0x10`, `JETS=0x20`,
@@ -101,3 +102,11 @@ listed in the README field reference. `Arma3Rules.dlc_hashes`, `.mods`, and
 `.signatures` are annotated as `Sequence`; `Arma3Rules` is a collection-bearing
 value object governed by API-004, while `Arma3Mod` and `Arma3Difficulty` follow
 the frozen value-object rules in API-002/API-003.
+
+**ARMA-014:** For version `2` payloads, an optional DayZ server description may
+follow the signatures. If no bytes remain, `Arma3Rules.description` is `None`.
+Otherwise it is read as a single `read_varchar1()` byte string, decoded as UTF-8
+with `errors="replace"`, and exposed as `description`; it must consume all
+remaining bytes. A short description body raises `EOFError`; bytes left after
+the description raise `ValueError`. Version `3` payloads always have
+`description = None` and reject trailing bytes per ARMA-010.

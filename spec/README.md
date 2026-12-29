@@ -142,7 +142,7 @@ construction; other fields are required.
 | `ClientPacket` | `header: bytes`, `payload: bytes`, `challenge: int` |
 | `ClientPacketInfo`, `ClientPacketPlayers`, `ClientPacketRules` | `challenge: int = -1`; fixed non-init `header`/`payload` |
 | `MultiPartResponse` | `id: int`, `total: int`, `compressed: Compression \| None`, `payloads: dict[int, bytes]` (default empty dict); mutable, see `sans-io.md` |
-| `Arma3Rules` | `version: int`, `overflow: int`, `dlc: Arma3DLC`, `difficulty: Arma3Difficulty`, `dlc_hashes: Sequence[int]`, `mods: Sequence[Arma3Mod]`, `signatures: Sequence[str]` |
+| `Arma3Rules` | `version: int`, `overflow: int`, `dlc: Arma3DLC`, `difficulty: Arma3Difficulty`, `dlc_hashes: Sequence[int]`, `mods: Sequence[Arma3Mod]`, `signatures: Sequence[str]`, `description: str \| None = None` |
 | `Arma3Mod` | `hash: int`, `dlc: bool`, `steam_id: int`, `name: str` |
 | `Arma3Difficulty` | `difficulty: int`, `skill: int`, `advanced_flight_model: bool`, `third_person_view: bool`, `weapon_crosshair: bool` |
 
