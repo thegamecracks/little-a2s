@@ -48,8 +48,10 @@ the same prefix.
   [gamedig/node-gamedig `protocols/valve.js`](https://github.com/gamedig/node-gamedig/blob/master/protocols/valve.js#L463-L474)
   does
   `const assembledReader = this.reader(assembled); assembledReader.skip(4) // header`
-  before parsing a split response. These are implementation evidence, not an
-  explicit claim in Valve's wiki page (which was bot-blocked during research).
+  before parsing a split response. Valve's
+  [Server queries](../raw/2026-10-14-valve-server-queries.md#protocol) page also
+  notes that some titles "erroneously nest the single message header inside the
+  split payload".
 - Fixer guidance: After `MultiPartResponse.assemble()` succeeds, if the
   assembled payload starts with `b"\xff\xff\xff\xff"`, strip those 4 bytes
   before `_parse_event` (do this after decompression so compressed versions
@@ -105,8 +107,5 @@ the same prefix.
 
 ## Open questions
 
-None for classification. The only missing source is an explicit Valve
-documentation statement on the optional embedded header; the Valve Developer
-Community page was blocked by a bot check during this pass. Two independent
-open-source clients handling the exact prefix are sufficient for the current
-`little-a2s-gap` disposition.
+None for classification. Valve's Server queries page documents the nested header
+explicitly, alongside the two open-source clients handling the same prefix.

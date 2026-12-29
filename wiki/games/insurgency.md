@@ -44,6 +44,9 @@ otherwise a complete, valid 39-player `A2S_PLAYER` payload.
   Reforger capture shows the same inner `ffffffff` prefix in Source multipart
   responses
   ([little-a2s issue #1](https://github.com/thegamecracks/little-a2s/issues/1)).
+  Valve's [Server queries](../raw/2026-10-14-valve-server-queries.md#protocol)
+  page also notes that some split responses "erroneously nest the single message
+  header inside the split payload".
 - Fixer guidance: after assembling a multipart payload, accept and strip an
   optional leading `ff ff ff ff` before parsing the selector byte (applies to
   Source and Goldsource multipart assembly). Keep rejecting any other leading

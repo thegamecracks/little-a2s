@@ -98,13 +98,16 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
 
 ## Fixer starting points
 
-- `multipart-nested-simple-header` covers 302 cases in six game IDs. Strip one
-  optional leading `0xFFFFFFFF` from assembled multipart payloads before
-  payload-selector dispatch, and add protocol-seam tests for both Source and
-  Goldsource framing plus prefixed and unprefixed payloads.
-- `goldsource-uppercase-info-enums` covers 9 GoldSource INFO responses. Accept
-  case-insensitive type and environment bytes without weakening other enum
-  validation.
+- `multipart-nested-simple-header` covers 302 cases in six game IDs. Valve's
+  [Server queries](raw/2026-10-14-valve-server-queries.md#protocol) page calls
+  this "erroneously nesting the single message header inside the split payload".
+  Strip one optional leading `0xFFFFFFFF` from assembled multipart payloads
+  before payload-selector dispatch, and add protocol-seam tests for both Source
+  and Goldsource framing plus prefixed and unprefixed payloads.
+- `goldsource-uppercase-info-enums` covers 9 GoldSource INFO responses. Valve's
+  obsolete GoldSource response table documents uppercase type and environment
+  bytes. Accept case-insensitive type and environment bytes without weakening
+  other enum validation.
 - `over-255-player-list` covers 51 Rust player responses. Parse standard player
   records until EOF when the count byte is `0xFF`, while still rejecting
   truncated records.

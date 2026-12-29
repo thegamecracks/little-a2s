@@ -99,12 +99,11 @@ NUL bytes) returned by four servers that appear to share a query proxy.
   - node-gamedig `protocols/valve.js`,
     <https://github.com/gamedig/node-gamedig/blob/master/protocols/valve.js>,
     reads the challenge with `reader.readUInt32LE()` on type `0x41` and does not
-    require EOF. Valve's Server queries page at
-    <https://developer.valvesoftware.com/wiki/Server_queries> defines the
-    challenge response as a 4-byte challenge number (direct fetch was
-    bot-blocked during this pass; format confirmed by the open-source
-    implementations above). No source documents 15-byte NUL padding as part of
-    the protocol.
+    require EOF. Valve's
+    [Server queries](../raw/2026-10-14-valve-server-queries.md#a2s_player)
+    defines the challenge response as `0x41` followed by a 4-byte challenge
+    number, matching the open-source implementations above. No source documents
+    15-byte NUL padding as part of the protocol.
 - Fixer guidance: Strict rejection is correct for this malformed padded packet;
   no parser change is required. Add a regression test/fixture asserting the
   24-byte challenge frame raises `UnexpectedTrailingDataError` with 15 trailing

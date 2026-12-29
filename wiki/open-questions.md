@@ -6,12 +6,7 @@ answers it.
 
 ## Contradictions
 
-- **Shared nested multipart header subclass:** agents initially proposed
-  different subclass names and one page calls the extra `0xFFFFFFFF` header a
-  duplicate simple header while Valve's wording is a nested single-message
-  header. The taxonomy uses `multipart-nested-simple-header` consistently. Any
-  direct check of Valve's page should confirm the wording. →
-  [Malformed-response taxonomy](malformed-taxonomy.md#current-cluster-inventory)
+None.
 
 ## Games
 
@@ -27,7 +22,4 @@ answers it.
 
 ## Data
 
-- **Valve wiki access:** direct fetches of the Valve Server queries page were
-  blocked by anti-bot checks; the pages use quoted search-index text plus
-  open-source client evidence. A browser or archived check could confirm the
-  nested-header wording. → [Malformed-response taxonomy](malformed-taxonomy.md)
+None.

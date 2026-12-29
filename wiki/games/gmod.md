@@ -41,9 +41,10 @@ corroborated Source framing quirk.
   concatenates multipart payloads and passes them directly to `_parse_event`,
   which reads the first byte as the selector and raises
   `UnknownPayloadHeaderError(0xFF)`. External behavior: Valve's
-  [Server queries](https://developer.valvesoftware.com/wiki/Server_queries)
-  defines the simple header as `-1 (0xFFFFFFFF)` and the split header as
-  `-2 (0xFFFFFFFE)` but does not spell out the nested-header case.
+  [Server queries](../raw/2026-10-14-valve-server-queries.md#protocol) defines
+  the simple header as `-1 (0xFFFFFFFF)` and the split header as
+  `-2 (0xFFFFFFFE)`, and notes that some titles "erroneously nest the single
+  message header inside the split payload".
   [python-a2s a2s_sync.py](https://raw.githubusercontent.com/Yepoleb/python-a2s/master/a2s/a2s_sync.py)
   explicitly handles it after reassembly:
   `# Sometimes there's an additional header present` /
@@ -82,9 +83,10 @@ corroborated Source framing quirk.
   removing the leading 4 bytes consumes exactly all bytes (0 trailing).
   little-a2s's multipart path passes the assembled bytes directly to
   `_parse_event`, which reads `0xFF` instead of the selector. The same external
-  evidence as `gmod/players/001` applies: Valve defines the `-1`/`-2` headers,
-  while python-a2s and go-a2s tolerate the redundant `0xFFFFFFFF` header left at
-  the start of an assembled multipart payload.
+  evidence as `gmod/players/001` applies: Valve defines the `-1`/`-2` headers
+  and documents the nested inner header, while python-a2s and go-a2s tolerate
+  the redundant `0xFFFFFFFF` header left at the start of an assembled multipart
+  payload.
 - Fixer guidance: same as `gmod/players/001`: accept and strip one optional
   leading `0xFFFFFFFF` header on assembled multipart payloads before selector
   parsing, and add a multipart rules parser-seam test with the nested header.
@@ -105,10 +107,6 @@ corroborated Source framing quirk.
 
 ## Open questions
 
-- Valve's documentation does not explicitly mention the extra `0xFFFFFFFF`
-  header inside multipart payloads; the normalization is evidenced by the
-  consistent wire bytes and common client implementations rather than a vendor
-  statement.
 - The same structural signature appears for other Source games in the local
   corpus, so the shared fix should be validated across those game pages rather
   than implemented as a GMod-specific branch. No live server re-queries were

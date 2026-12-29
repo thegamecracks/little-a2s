@@ -37,10 +37,11 @@ strip the duplicate header.
   `_parse_event`. External evidence: Valve's Server queries page documents the
   split header
   (`Header long Always equal to -2 (0xFFFFFFFE). Means the packet is split.`)
-  and simple response header (`Header long Always equal to -1 (0xFFFFFFFF).`) at
-  <https://developer.valvesoftware.com/wiki/Server_queries> (direct fetch was
-  bot-protected; quoted text came from the search index). Source clients
-  tolerate the duplicate header after reassembly:
+  and simple response header (`Header long Always equal to -1 (0xFFFFFFFF).`),
+  and notes that some titles "erroneously nest the single message header inside
+  the split payload"
+  ([Valve, Server queries](../raw/2026-10-14-valve-server-queries.md#protocol)).
+  Source clients tolerate the duplicate header after reassembly:
   - python-a2s,
     <https://github.com/Yepoleb/python-a2s/blob/master/a2s/a2s_sync.py>:
     `# Sometimes there's an additional header present` followed by
@@ -105,7 +106,6 @@ strip the duplicate header.
 
 ## Open questions
 
-None for the framing diagnosis. The Valve wiki page could not be fetched
-directly because of its Anubis bot challenge; the quoted header definitions came
-from a search-index snippet, while the duplicate-header tolerance claim is
-backed directly by the linked python-a2s and node-gamedig source lines.
+None for the framing diagnosis. Valve's Server queries page explicitly calls out
+the nested single-message header, matching the linked python-a2s and
+node-gamedig source workarounds.

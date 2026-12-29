@@ -54,7 +54,10 @@ the 77 servers in `cs/rules/001`.
   reads these GoldSource fields as raw characters without lowercasing in
   <https://github.com/Yepoleb/python-a2s/blob/master/a2s/info.py>
   (`parse_goldsrc`: `server_type = reader.read_char()`,
-  `platform = reader.read_char()`), so it accepts uppercase `D`/`L`.
+  `platform = reader.read_char()`), so it accepts uppercase `D`/`L`. Valve's
+  [Server queries](../raw/2026-10-14-valve-server-queries.md#obsolete-goldsource-response)
+  page also documents the uppercase `'D'`/`'L'`/`'P'` server types and
+  `'L'`/`'W'` environments in its obsolete GoldSource response table.
 - Fixer guidance: accept case-insensitive GoldSource INFO server-type and
   environment bytes, normalizing uppercase `D`/`L`/`P` and `L`/`W` (and any
   uppercase equivalents of supported `M`/`O`) to the existing `ServerType` and
@@ -87,8 +90,8 @@ the 77 servers in `cs/rules/001`.
 - Evidence: Valve's A2S documentation explicitly calls out this behavior: "Some
   titles when using the split packet method have been observed erroneously
   nesting the single message header inside the split payload."
-  (<https://developer.valvesoftware.com/wiki/Server_queries>). python-a2s has a
-  matching workaround in its packet reassembly:
+  ([Valve, Server queries](../raw/2026-10-14-valve-server-queries.md#protocol)).
+  python-a2s has a matching workaround in its packet reassembly:
   `# Sometimes there's an additional header present` followed by
   `if reassembled.startswith(b"\xFF\xFF\xFF\xFF"): reassembled = reassembled[4:]`
   (<https://github.com/Yepoleb/python-a2s/blob/master/a2s/a2s_sync.py>). In
@@ -116,11 +119,6 @@ the 77 servers in `cs/rules/001`.
 
 ## Open questions
 
-- The Valve wiki page could not be fetched directly because of its Anubis
-  anti-bot challenge; the uppercase GoldSource enum claim is backed by
-  rust-gamedig and python-a2s source instead. A browser check of the Valve wiki
-  obsolete GoldSource table could add official confirmation, but the existing
-  evidence is already direct and consistent.
 - Only GoldSource multipart `A2S_RULES` responses are in this corpus. Whether
   other GoldSource multipart response types can also carry the nested header is
   not observed here; a general multipart-prefix fix would cover them if seen.
