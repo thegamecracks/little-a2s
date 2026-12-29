@@ -1,34 +1,7 @@
 # little-a2s
 
-The domain vocabulary for `little-a2s` and its specification: the client side of
-Valve's A2S server-query protocol.
-
-## Specification
-
-**Specification**: The normative contract for how `little-a2s` is intended to
-behave, independent of the current **implementation**. _Avoid_: Docs,
-documentation, design
-
-**Implementation**: The code currently shipping in the package, which may differ
-from the **specification**. _Avoid_: Library, codebase
-
-**Requirement**: A single normative statement in the **specification**,
-identified by a stable **requirement ID**. _Avoid_: Rule, clause
-
-**Requirement ID**: The stable label combining a document prefix and number (for
-example `WIRE-003`) that identifies one **requirement** for tests and review.
-_Avoid_: Spec number, ticket
-
-**Unspecified behavior**: Behavior the **specification** has deliberately not
-decided, recorded as a **UNSPEC entry**; tests must not assert either acceptance
-or rejection. _Avoid_: Undefined behavior, TODO, open question
-
-**UNSPEC entry**: A numbered register item in `spec/unspecified.md` describing
-one case of **unspecified behavior**. _Avoid_: Gap, known issue
-
-**Known gap**: An observed difference between the current **implementation** and
-the **specification**, which does not weaken any **requirement**. _Avoid_: Bug
-list, defect
+The domain vocabulary for `little-a2s`: the client side of Valve's A2S
+server-query protocol.
 
 ## Wire protocol
 
