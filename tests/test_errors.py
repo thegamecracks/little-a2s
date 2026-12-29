@@ -229,9 +229,9 @@ EXCEPTION_CASES: list[
     ),
     (
         UnexpectedTrailingDataError,
-        (),
-        "Unexpected trailing data",
-        {},
+        (b"\x01\x02",),
+        "Unexpected trailing data: 2 unread bytes",
+        {"data": b"\x01\x02"},
         (ValueError, Error),
     ),
     (
@@ -455,6 +455,12 @@ def test_concrete_exception_contract(
     assert restored.args == (message,)
     for name, value in attributes.items():
         assert getattr(restored, name) == value
+
+
+def test_unexpected_trailing_data_rejects_empty_bytes() -> None:
+    """UnexpectedTrailingDataError requires at least one trailing byte."""
+    with pytest.raises(ValueError, match="must not be empty"):
+        UnexpectedTrailingDataError(b"")
 
 
 def test_unknown_enum_value_error_from_enum() -> None:

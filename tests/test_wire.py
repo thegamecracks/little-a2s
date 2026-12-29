@@ -45,6 +45,7 @@ from little_a2s import (
     Reader,
     ServerType,
     SimpleHeader,
+    UnexpectedTrailingDataError,
     Visibility,
 )
 from tests._wire_helpers import (
@@ -329,11 +330,11 @@ def test_challenge_payload_parses_signed_int32(challenge: int) -> None:
 
 def test_challenge_payload_rejects_trailing_bytes_directly() -> None:
     """A challenge payload contains nothing after its challenge integer."""
-    reader = Reader(challenge_payload(1) + b"\x00")
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventChallenge.from_reader(reader),
-    )
+    reader = Reader(challenge_payload(1) + b"\x00\x01")
+    with pytest.raises(UnexpectedTrailingDataError) as exc_info:
+        ClientEventChallenge.from_reader(reader)
+    assert exc_info.value.data == b"\x00\x01"
+    assert str(exc_info.value) == "Unexpected trailing data: 2 unread bytes"
 
 
 def test_challenge_payload_rejects_truncation_directly() -> None:
@@ -1190,7 +1191,10 @@ def test_top_level_payload_parsers_reject_trailing_data(
     """Top-level payload parsers consume the complete payload and reject trailing data."""
     assert callable(parser)
     call = cast("Callable[[Reader], object]", parser)
-    _expect_raises(ValueError, lambda: call(Reader(valid_data + b"\x00")))
+    with pytest.raises(UnexpectedTrailingDataError) as exc_info:
+        call(Reader(valid_data + b"\x00\xff"))
+    assert exc_info.value.data == b"\x00\xff"
+    assert str(exc_info.value) == "Unexpected trailing data: 2 unread bytes"
 
 
 @pytest.mark.parametrize(

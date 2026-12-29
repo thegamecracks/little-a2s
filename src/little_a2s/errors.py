@@ -75,6 +75,8 @@ from __future__ import annotations
 from enum import Enum
 from typing import Self
 
+_EMPTY_TRAILING_DATA = "Trailing data must not be empty"
+
 
 def _format_byte(value: int) -> str:
     return f"{value} (0x{value:02X})"
@@ -528,9 +530,15 @@ class UnexpectedTrailingDataError(ValueError, Error):
 
     """
 
-    def __init__(self, message: str = "Unexpected trailing data") -> None:
+    data: bytes
+    """The unread trailing bytes."""
+
+    def __init__(self, data: bytes) -> None:
         """Initialize the exception."""
-        super().__init__(message)
+        if not data:
+            raise ValueError(_EMPTY_TRAILING_DATA)
+        super().__init__(f"Unexpected trailing data: {len(data)} unread bytes")
+        self.data = data
 
 
 # Arma 3 parsing errors

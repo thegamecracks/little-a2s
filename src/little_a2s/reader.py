@@ -254,9 +254,6 @@ class Reader:
 
 def _ensure_eof(reader: Reader) -> None:
     """Reject any unread bytes remaining on a terminal parser's reader."""
-    try:
-        reader.read(1)
-    except EOFError:
-        return
-
-    raise UnexpectedTrailingDataError
+    data = reader.read()
+    if data:
+        raise UnexpectedTrailingDataError(data)
