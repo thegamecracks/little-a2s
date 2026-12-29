@@ -8,8 +8,10 @@ This utility has three stages:
 2. ``query`` reads that mapping, queries each server with ``little-a2s`` for
    INFO, PLAYER, and RULES, and writes the results as a gzipped pickle stream.
    Arma 3 and DayZ rule payloads are also parsed with ``Arma3Rules``.
-3. ``report`` reads the query artifact, prints a summary by game and outcome,
-   and writes malformed cases with their exact wire payloads to JSONL.
+3. ``report`` reads the query artifact and prints a concise summary by game,
+   outcome, request, and malformed error type.
+4. ``show`` lists malformed cases or prints a specific server/request's raw
+   wire datagrams as pasteable Python bytes literals.
 
 Run ``query`` from a throwaway VPS or other machine you do not mind exposing
 to third-party game servers. The script adds a random delay while holding a
@@ -23,20 +25,23 @@ Typical workflow::
     uv run python utils/battlemetrics_a2s.py query
     # Copy back utils/artifacts/battlemetrics_queries.pkl.gz locally.
     uv run python utils/battlemetrics_a2s.py report
+    uv run python utils/battlemetrics_a2s.py show --list --game cs
+    uv run python utils/battlemetrics_a2s.py show 34780993 --request info
 
 Artifacts are written relative to this script in ``utils/artifacts/`` by
-default: ``battlemetrics_servers.jsonl``, ``battlemetrics_queries.pkl.gz``,
-and ``malformed.jsonl``. Override them with subcommand flags as needed.
+default: ``battlemetrics_servers.jsonl`` and
+``battlemetrics_queries.pkl.gz``. Override them with subcommand flags as
+needed.
 
 The query artifact is a gzipped stream of pickled plain Python records (bytes
 are kept as bytes). It is trusted local output, not a format for loading
-untrusted files or preserving compatibility across script edits. Use the
-malformed JSONL records to add offline tests in ``tests/`` with exact server
-addresses and raw datagrams.
+untrusted files or preserving compatibility across script edits. Use ``show``
+to inspect malformed cases and print exact server bytes as Python literals for
+offline tests.
 
 Agents should run only ``extract`` locally unless explicitly told otherwise,
-leave the generated artifacts untracked, and use ``report`` output to reproduce
-malformed responses without network access.
+leave the generated artifacts untracked, and use ``report`` plus ``show`` to
+reproduce malformed responses without network access.
 """
 
 from __future__ import annotations
@@ -53,7 +58,7 @@ import secrets
 import sys
 import time
 from collections import Counter, defaultdict
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Generator
 from enum import Enum, IntFlag
 from pathlib import Path
 from typing import Literal, Self, TypedDict, cast
@@ -129,44 +134,10 @@ class ServerQueryRecord(ServerRecord):
     queries: list[QueryResult]
 
 
-class WireEntry(TypedDict):
-    """One JSON-encoded datagram in a malformed fixture."""
-
-    direction: str
-    hex: str
-
-
-class FixtureAddress(TypedDict):
-    """Address fields in a malformed fixture."""
-
-    ip: str
-    port: int
-    game_port: int | None
-
-
-class MalformedFixture(TypedDict):
-    """One malformed response fixture ready for offline reproduction."""
-
-    schema_version: int
-    game: str
-    game_name: str
-    dialect: DialectName
-    server_id: str
-    server_name: str
-    address: FixtureAddress
-    request: str
-    error_stage: str | None
-    error_type: str | None
-    error_message: str | None
-    error_details: dict[str, object] | None
-    wire: list[WireEntry]
-
-
 SCRIPT_DIR = Path(__file__).resolve().parent
 ARTIFACT_DIR = SCRIPT_DIR / "artifacts"
 DEFAULT_SERVERS_PATH = ARTIFACT_DIR / "battlemetrics_servers.jsonl"
 DEFAULT_QUERIES_PATH = ARTIFACT_DIR / "battlemetrics_queries.pkl.gz"
-DEFAULT_MALFORMED_PATH = ARTIFACT_DIR / "malformed.jsonl"
 
 BATTLEMETRICS_API_BASE = "https://api.battlemetrics.com"
 SCHEMA_VERSION = 1
@@ -779,28 +750,32 @@ def _load_query_records(path: Path) -> list[ServerQueryRecord]:
     return records
 
 
-def _wire_to_json(wire: list[tuple[str, bytes]] | None) -> list[WireEntry]:
-    """Convert raw wire datagrams to JSON-friendly hex entries."""
-    if not wire:
-        return []
-
-    return [{"direction": direction, "hex": data.hex()} for direction, data in wire]
-
-
 def _is_malformed_query(record: QueryResult) -> bool:
     """Return whether a per-request record represents a malformed response."""
     return record["outcome"] == "malformed"
 
 
-def _run_report(queries_path: Path, malformed_path: Path) -> None:  # noqa: PLR0915
-    """Summarize query outcomes and write malformed cases for reproduction."""
+def _iter_malformed(
+    records: list[ServerQueryRecord],
+) -> Generator[tuple[ServerQueryRecord, QueryResult], None, None]:
+    """Yield malformed server/query record pairs."""
+    for record in records:
+        for query in record["queries"]:
+            if _is_malformed_query(query):
+                yield record, query
+
+
+def _run_report(queries_path: Path) -> None:  # noqa: PLR0915
+    """Summarize query outcomes and malformed categories."""
     records = _load_query_records(queries_path)
     by_game: dict[str, Counter[str]] = defaultdict(Counter)
     totals: Counter[str] = Counter()
-    malformed: list[tuple[ServerQueryRecord, QueryResult]] = []
+    malformed_requests: Counter[str] = Counter()
+    malformed_errors: Counter[str] = Counter()
     server_count = 0
     query_count = 0
     start_failures = 0
+    malformed_count = 0
 
     for record in records:
         server_count += 1
@@ -818,7 +793,13 @@ def _run_report(queries_path: Path, malformed_path: Path) -> None:  # noqa: PLR0
             by_game[game_id][outcome] += 1
             totals[outcome] += 1
             if _is_malformed_query(query):
-                malformed.append((record, query))
+                malformed_count += 1
+                malformed_requests[query["request"]] += 1
+                error_key = query["error_type"] or "unknown"
+                stage = query["error_stage"]
+                if stage and stage != "a2s":
+                    error_key = f"{stage}:{error_key}"
+                malformed_errors[error_key] += 1
 
     print(f"Query artifact: {queries_path}")
     print(f"Servers: {server_count} ({start_failures} connection failures)")
@@ -840,53 +821,138 @@ def _run_report(queries_path: Path, malformed_path: Path) -> None:  # noqa: PLR0
     print("-" * len(header))
     print(total_row)
     print()
-    print(f"Malformed cases: {len(malformed)}")
+    print(f"Malformed cases: {malformed_count}")
+    if malformed_count:
+        print("Malformed by request:")
+        for request_name, count in sorted(malformed_requests.items()):
+            print(f"  {request_name}: {count}")
+        print("Malformed by error:")
+        for error_name, count in malformed_errors.most_common():
+            print(f"  {error_name}: {count}")
 
-    malformed_path.parent.mkdir(parents=True, exist_ok=True)
-    with malformed_path.open("w", encoding="utf-8") as file:
-        for index, (record, query) in enumerate(malformed, start=1):
-            wire = _wire_to_json(query["wire"])
-            fixture: MalformedFixture = {
-                "schema_version": SCHEMA_VERSION,
-                "game": record["game"],
-                "game_name": record["game_name"],
-                "dialect": record["dialect"],
-                "server_id": record["server_id"],
-                "server_name": record["server_name"],
-                "address": {
-                    "ip": record["ip"],
-                    "port": record["port"],
-                    "game_port": record["game_port"],
-                },
-                "request": query["request"],
-                "error_stage": query["error_stage"],
-                "error_type": query["error_type"],
-                "error_message": query["error_message"],
-                "error_details": query["error_details"],
-                "wire": wire,
-            }
-            file.write(json.dumps(fixture, ensure_ascii=False) + "\n")
 
-            print()
-            print(
-                f"[{index}] game={fixture['game']} "
-                f"server={fixture['server_id']} "
-                f"address={fixture['address']['ip']}:{fixture['address']['port']} "
-                f"request={fixture['request']}",
+def _format_byte_literal(data: bytes) -> list[str]:
+    """Split bytes into chunked Python bytes literal lines."""
+    escaped = "".join(f"\\x{byte:02x}" for byte in data)
+    if not escaped:
+        return ['b""']
+
+    chunk_size = 18 * 4
+    return [
+        f'b"{escaped[index : index + chunk_size]}"' for index in range(0, len(escaped), chunk_size)
+    ]
+
+
+def _format_wire_literal(wire: list[tuple[str, bytes]] | None) -> str:
+    """Render a wire log as a pasteable Python list literal."""
+    if wire is None:
+        return "wire = None"
+
+    lines = ["wire = ["]
+    for direction, data in wire:
+        lines.append("    (")
+        lines.append(f'        "{direction}",')
+        chunks = _format_byte_literal(data)
+        for index, chunk in enumerate(chunks):
+            suffix = "," if index == len(chunks) - 1 else ""
+            lines.append(f"        {chunk}{suffix}")
+        lines.append("    ),")
+    lines.append("]")
+
+    return "\n".join(lines)
+
+
+def _format_query_wire(record: ServerQueryRecord, query: QueryResult) -> str:
+    """Format metadata and wire bytes for one query result."""
+    lines = [
+        f"# game={record['game']} game_name={record['game_name']!r} dialect={record['dialect']}",
+        f"# server_id={record['server_id']} server_name={record['server_name']!r}",
+        f"# address={record['ip']}:{record['port']} game_port={record['game_port']}",
+        f"# request={query['request']} outcome={query['outcome']} elapsed={query['elapsed']}",
+    ]
+    if query["error_type"] is not None:
+        lines.append(
+            f"# error_stage={query['error_stage']} "
+            f"error={query['error_type']}: {query['error_message']}",
+        )
+    if query["error_details"]:
+        lines.append(f"# error_details={query['error_details']!r}")
+    if query["wire"] is None:
+        lines.append("# wire not captured; rerun query with --capture-all")
+
+    lines.append(_format_wire_literal(query["wire"]))
+
+    return "\n".join(lines)
+
+
+def _run_show_list(
+    records: list[ServerQueryRecord],
+    *,
+    game: str | None,
+    request: str | None,
+    error_type: str | None,
+) -> None:
+    """List malformed cases compactly with optional filters."""
+    matches = [
+        (record, query)
+        for record, query in _iter_malformed(records)
+        if (game is None or record["game"] == game)
+        and (request is None or query["request"] == request)
+        and (error_type is None or query["error_type"] == error_type)
+    ]
+    if not matches:
+        raise SystemExit("No matching malformed records")  # noqa: TRY003
+
+    matches.sort(key=lambda pair: (pair[0]["game"], pair[0]["server_id"], pair[1]["request"]))
+    header = (
+        f"{'game':<12} {'server_id':<10} {'address':<24} {'request':<8} "
+        f"{'error_stage':<12} {'error_type':<28} error_message"
+    )
+    print(header)
+    print("-" * len(header))
+    for record, query in matches:
+        address = f"{record['ip']}:{record['port']}"
+        stage = query["error_stage"] or "-"
+        err = query["error_type"] or "-"
+        message = query["error_message"] or ""
+        print(
+            f"{record['game']:<12} {record['server_id']:<10} {address:<24} "
+            f"{query['request']:<8} {stage:<12} {err:<28} {message}",
+        )
+
+
+def _run_show_record(
+    records: list[ServerQueryRecord],
+    *,
+    server_id: str,
+    game: str | None,
+    request: str | None,
+) -> None:
+    """Print pasteable wire bytes for matching server query records."""
+    blocks: list[str] = []
+    for record in records:
+        if record["server_id"] != server_id:
+            continue
+        if game is not None and record["game"] != game:
+            continue
+
+        start_error = record["start_error"]
+        if start_error is not None and request is None:
+            blocks.append(
+                f"# game={record['game']} server_id={server_id} "
+                f"start_error={start_error['error_type']}: "
+                f"{start_error['error_message']}",
             )
-            print(
-                f"    stage={fixture['error_stage']} "
-                f"error={fixture['error_type']}: {fixture['error_message']}",
-            )
-            if fixture["error_details"]:
-                print(f"    details={fixture['error_details']!r}")
-            for wire_index, datagram in enumerate(wire):
-                print(
-                    f"    {datagram['direction']}[{wire_index}]={datagram['hex']}",
-                )
+        for query in record["queries"]:
+            if request is not None and query["request"] != request:
+                continue
 
-    print()
-    print(f"Wrote {len(malformed)} malformed cases to {malformed_path}")
+            blocks.append(_format_query_wire(record, query))
+
+    if not blocks:
+        raise SystemExit(f"No matching queries for server {server_id}")  # noqa: TRY003
+
+    print("\n\n".join(blocks))
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -934,7 +1000,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     report_parser = subparsers.add_parser(
         "report",
-        help="Summarize query results and emit malformed fixtures.",
+        help="Summarize query results and malformed categories.",
     )
     report_parser.add_argument(
         "--queries",
@@ -942,11 +1008,40 @@ def _build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_QUERIES_PATH,
         help=f"Query artifact input path (default: {DEFAULT_QUERIES_PATH})",
     )
-    report_parser.add_argument(
-        "--malformed-output",
+
+    show_parser = subparsers.add_parser(
+        "show",
+        help="List malformed records or print a server's wire bytes.",
+    )
+    show_parser.add_argument(
+        "server_id",
+        nargs="?",
+        help="BattleMetrics server id to inspect.",
+    )
+    show_parser.add_argument(
+        "--queries",
         type=Path,
-        default=DEFAULT_MALFORMED_PATH,
-        help=f"Malformed JSONL output path (default: {DEFAULT_MALFORMED_PATH})",
+        default=DEFAULT_QUERIES_PATH,
+        help=f"Query artifact input path (default: {DEFAULT_QUERIES_PATH})",
+    )
+    show_parser.add_argument(
+        "--list",
+        action="store_true",
+        dest="list_records",
+        help="List matching malformed records instead of printing bytes.",
+    )
+    show_parser.add_argument(
+        "--game",
+        help="Filter or disambiguate by BattleMetrics game id.",
+    )
+    show_parser.add_argument(
+        "--request",
+        choices=REQUEST_NAMES,
+        help="Filter by A2S request type.",
+    )
+    show_parser.add_argument(
+        "--error-type",
+        help="Filter listed malformed records by exception type name.",
     )
 
     return parser
@@ -966,7 +1061,30 @@ def main() -> None:
     elif args.command == "query":
         asyncio.run(_run_query(args.servers, args.output, capture_all=args.capture_all))
     elif args.command == "report":
-        _run_report(args.queries, args.malformed_output)
+        _run_report(args.queries)
+    elif args.command == "show":
+        if args.list_records:
+            if args.server_id is not None:
+                parser.error("server_id cannot be used with --list")
+            records = _load_query_records(args.queries)
+            _run_show_list(
+                records,
+                game=args.game,
+                request=args.request,
+                error_type=args.error_type,
+            )
+        else:
+            if not args.server_id:
+                parser.error("server_id is required unless --list is used")
+            if args.error_type is not None:
+                parser.error("--error-type requires --list")
+            records = _load_query_records(args.queries)
+            _run_show_record(
+                records,
+                server_id=args.server_id,
+                game=args.game,
+                request=args.request,
+            )
 
 
 if __name__ == "__main__":
