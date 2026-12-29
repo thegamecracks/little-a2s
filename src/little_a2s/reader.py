@@ -4,6 +4,14 @@ import struct
 from io import BytesIO
 from typing import Protocol, runtime_checkable
 
+from little_a2s.errors import (
+    ExpectedNullByteError,
+    InvalidReaderInputError,
+    SeparatorRangeError,
+    SeparatorTypeError,
+    UnexpectedTrailingDataError,
+)
+
 
 @runtime_checkable
 class Readable(Protocol):
@@ -22,7 +30,7 @@ class Reader:
         if isinstance(data, (bytes, bytearray, memoryview)):
             data = BytesIO(data)
         elif not isinstance(data, Readable):
-            raise TypeError(f"Expected bytes-like or Readable, got {type(data).__name__}")
+            raise InvalidReaderInputError(type(data).__name__)
 
         self._file = data
 
@@ -72,7 +80,7 @@ class Reader:
         """
         n = self.read_byte()
         if n != 0:
-            raise ValueError(f"Expected null byte, got {n!r}")
+            raise ExpectedNullByteError(n)
         return n
 
     def read_short(self) -> int:
@@ -147,9 +155,9 @@ class Reader:
 
         """
         if not isinstance(sep, int):
-            raise TypeError(f"Expected integer sep, got {type(sep).__name__}")
+            raise SeparatorTypeError(type(sep).__name__)
         if not 0x00 <= sep <= 0xFF:
-            raise ValueError(f"Expected sep in range [0, 255], got {sep!r}")
+            raise SeparatorRangeError(sep)
 
         # TODO: is this hot loop slow?
         data = bytearray()
@@ -202,4 +210,4 @@ def _ensure_eof(reader: Reader) -> None:
     except EOFError:
         return
 
-    raise ValueError("Unexpected trailing data")
+    raise UnexpectedTrailingDataError

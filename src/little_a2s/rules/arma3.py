@@ -7,6 +7,17 @@ from dataclasses import dataclass
 from enum import IntFlag
 from typing import Self
 
+from little_a2s.errors import (
+    ChunkTotalMismatchError,
+    DifficultyRangeError,
+    DuplicateChunkError,
+    IncompleteEscapeSequenceError,
+    MissingArma3ChunksError,
+    NoArma3ChunksError,
+    SteamIDLengthError,
+    UnknownEscapeSequenceError,
+    UnsupportedArma3VersionError,
+)
 from little_a2s.events import ClientEventRules
 from little_a2s.reader import Reader, _ensure_eof
 
@@ -79,7 +90,7 @@ class Arma3Rules:
             dlc = Arma3DLC(reader.read_ushort())
             difficulty = Arma3Difficulty.from_int(reader.read_ushort())
         else:
-            raise ValueError(f"Unsupported Arma 3 rules version: {version}")
+            raise UnsupportedArma3VersionError(version)
 
         dlc_hashes = [reader.read_ulong() for _ in range(dlc.bit_count())]
 
@@ -121,15 +132,15 @@ class Arma3Rules:
             if final is None:
                 final = total
             elif total != final:
-                raise ValueError(f"Expected total {final}, got {total}")
+                raise ChunkTotalMismatchError(final, total)
             if current in chunks:
-                raise ValueError(f"Duplicate chunk index {current}")
+                raise DuplicateChunkError(current)
             chunks[current] = v
 
         if final is None or final < 1:
-            raise ValueError("Rules contain no valid Arma 3 chunks")
+            raise NoArma3ChunksError
         if set(chunks) != set(range(1, final + 1)):
-            raise ValueError("Chunk indices must contain every value from 1 through final")
+            raise MissingArma3ChunksError
 
         return b"".join(chunks[index] for index in range(1, final + 1))
 
@@ -147,7 +158,7 @@ class Arma3Rules:
                 continue
 
             if index + 1 >= length:
-                raise ValueError("Incomplete escape sequence")
+                raise IncompleteEscapeSequenceError
 
             escaped = data[index + 1]
             if escaped == 0x01:
@@ -157,7 +168,7 @@ class Arma3Rules:
             elif escaped == 0x03:
                 result.append(0xFF)
             else:
-                raise ValueError(f"Unknown escape sequence: {escaped:#x}")
+                raise UnknownEscapeSequenceError(escaped)
             index += 2
 
         return bytes(result)
@@ -210,7 +221,7 @@ class Arma3Difficulty:
     def from_int(cls, n: int) -> Self:
         """Parse this class from a 16-bit unsigned integer."""
         if not 0 <= n <= 0xFFFF:
-            raise ValueError(f"Expected difficulty in range [0, 0xFFFF], got {n!r}")
+            raise DifficultyRangeError(n)
 
         return cls(
             difficulty=n & 0b111,
@@ -252,7 +263,7 @@ class Arma3Mod:
         dlc = bool(length_byte & 0x10)
         length = length_byte & 0x0F
         if not 1 <= length <= 8:
-            raise ValueError(f"Expected Steam ID length in range [1, 8], got {length}")
+            raise SteamIDLengthError(length)
         steam_id = int.from_bytes(reader.read(length), "little")
         name = reader.read_varchar1().decode(errors="replace")
 
