@@ -7,4 +7,3 @@ cap on defects; it is evidence for known mismatches only.
 
 | Requirement | Current behavior | Evidence |
 | --- | --- | --- |
-| API-002, API-003, API-004, API-006 | Exported dataclasses use `@dataclass(kw_only=True)` without `slots=True` or `frozen=True`; collection fields are annotated as `list`/`dict` rather than immutable interfaces. | `src/little_a2s/events.py`, `headers.py`, `packets.py`, `rules/arma3.py`, `protocol.py` |
