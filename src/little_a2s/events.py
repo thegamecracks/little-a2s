@@ -11,7 +11,7 @@ from typing import (
 )
 
 from little_a2s.enums import _EnumReprMixin
-from little_a2s.reader import Reader
+from little_a2s.reader import Reader, _ensure_eof
 
 if not TYPE_CHECKING:
 
@@ -81,6 +81,9 @@ class ExtraInfo:
         :param flag: The Extra Data Flag (EDF) indicating which fields are included.
 
         """
+        if flag & ~0xF1:
+            raise ValueError(f"Unknown extra data flag bits: {flag:#x}")
+
         port = reader.read_ushort() if flag & 0x80 else None
         steam_id = reader.read_uint64() if flag & 0x10 else None
         if flag & 0x40:
@@ -89,8 +92,10 @@ class ExtraInfo:
         else:
             spectator_port = None
             spectator_name = None
+
         keywords = reader.read_null_utf8() if flag & 0x20 else None
         game_id = reader.read_uint64() if flag & 0x01 else None
+
         return cls(
             port=port,
             steam_id=steam_id,
@@ -251,6 +256,8 @@ class ClientEventInfo(ClientEvent):
         else:
             extra = ExtraInfo.from_reader(reader, extra_flag)
 
+        _ensure_eof(reader)
+
         return cls(
             protocol=protocol,
             name=name,
@@ -314,12 +321,20 @@ class ClientEventGoldsourceInfo(ClientEvent):
         players = reader.read_byte()
         max_players = reader.read_byte()
         protocol = reader.read_byte()
-        server_type = ServerType(ord(reader.read_char().lower()))
-        environment = Environment(ord(reader.read_char().lower()))
+        server_type = ServerType(reader.read_byte())
+        environment = Environment(reader.read_byte())
         visibility = Visibility(reader.read_byte())
-        mod = GoldsourceMod.from_reader(reader) if reader.read_byte() == 1 else None
+        mod_presence = reader.read_byte()
+        if mod_presence == 0:
+            mod = None
+        elif mod_presence == 1:
+            mod = GoldsourceMod.from_reader(reader)
+        else:
+            raise ValueError(f"Unknown mod presence value: {mod_presence}")
+
         vac = VAC(reader.read_byte())
         bots = reader.read_byte()
+        _ensure_eof(reader)
 
         return cls(
             address=address,
@@ -365,6 +380,8 @@ class ClientEventPlayers(ClientEvent, Sequence[Player]):
             # Extra data will be here for The Ship
             player = Player(index=index, name=name, score=score, duration=duration)
             players.append(player)
+
+        _ensure_eof(reader)
 
         return cls(players=players)
 
@@ -419,6 +436,8 @@ class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
             value = reader.read_null_string()
             rules[name] = value
 
+        _ensure_eof(reader)
+
         return cls(rules=rules)
 
     def __contains__(self, item: object) -> bool:
@@ -456,4 +475,7 @@ class ClientEventChallenge(ClientEvent):
     @classmethod
     def from_reader(cls, reader: Reader) -> Self:
         """Parse this class from a reader."""
-        return cls(challenge=reader.read_long())
+        challenge = reader.read_long()
+        _ensure_eof(reader)
+
+        return cls(challenge=challenge)
