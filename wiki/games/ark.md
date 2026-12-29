@@ -5,14 +5,16 @@
 One malformed cluster: `ark/players/001` (1 case), a simple `A2S_PLAYER`
 response whose count byte declares 55 players but carries only 54 complete
 player records. Diagnosis: `malformed` / `truncated-player-list`, confidence
-high for the wire defect. The exact server-side cause is unconfirmed; ARK query
-inconsistencies and Epic/Steam crossplay omissions are plausible contributors.
+high for the wire defect, with strict rejection pinned by parser and protocol
+tests. A live re-query on 2026-12-29 returned a consistent 39 declared / 39
+complete record response, so the mismatch was not persistent on that server; the
+original server-side cause remains unconfirmed.
 
 ## Clusters
 
 ### ark/players/001 (1 case)
 
-**Status:** Unresolved.
+**Status:** Resolved (strict rejection).
 
 - Representative: server `39620417`,
   `ArkSky x7 EPIC/STEAM [EU/EN/RU] NOMODS Gen2`
@@ -42,22 +44,19 @@ inconsistencies and Epic/Steam crossplay omissions are plausible contributors.
   ([issue #48](https://github.com/Yepoleb/python-a2s/issues/48)). This server is
   crossplay (`EPIC/STEAM`), so an omitted Epic player is a candidate cause, but
   neither source directly documents a count byte that exceeds the record count.
+  A live re-query of the same server on 2026-12-29 returned `A2S_INFO`
+  `players=39` and an `A2S_PLAYER` count of 39 followed by 39 complete records
+  and clean EOF, confirming the mismatch was transient or state-specific there
+  rather than a persistent ARK player-list format.
 - Fixer guidance: keep strict rejection. The payload has no defensible encoding
-  for a missing record and cannot be recovered without inventing data. Add a
-  parser-seam fixture with count > available records asserting
-  `IncompletePayloadError` (or the appropriate `PayloadError` subclass) and no
-  event emitted. Do not weaken strict count/trailing-data validation.
+  for a missing record and cannot be recovered without inventing data. Parser-
+  and protocol-seam tests pin a compact count-exceeds-records payload raising
+  `EOFError` / `IncompletePayloadError` with no event emitted. Do not weaken
+  strict count/trailing-data validation.
 - Member cases: `ark/39620417/players` only.
 
 ## Dispositions
 
 ```json
-{"clusters": {"ark/players/001": {"taxonomy": "malformed", "subclass": "truncated-player-list", "confidence": "high", "notes": "A2S_PLAYER declares 55 players (matching A2S_INFO) but contains only 54 complete standard records before EOF. Inconsistent with ARK/Valve player format; likely server-side truncation or omitted crossplay player, not a parser extension. Keep strict rejection and add a count-exceeds-records fixture test."}}}
+{"clusters": {"ark/players/001": {"taxonomy": "malformed", "subclass": "truncated-player-list", "confidence": "high", "notes": "A2S_PLAYER declares 55 players (matching A2S_INFO) but contains only 54 complete standard records before EOF. Inconsistent with ARK/Valve player format; likely transient server-side truncation or omitted crossplay player, not a parser extension. A 2026-12-29 live re-query returned 39 declared/39 complete records, confirming the mismatch was not persistent. Keep strict rejection, pinned by count-exceeds-records parser and protocol tests."}}}
 ```
-
-## Open questions
-
-- Whether the missing record is an omitted Epic/crossplay player or another ARK
-  server-side query inconsistency; a live re-query was not performed.
-- Whether other ARK servers reproduce count > record count, or whether this was
-  a transient disconnect during query construction.

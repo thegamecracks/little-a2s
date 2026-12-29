@@ -78,7 +78,7 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
 
 | Cluster | Bucket | Subclass | Cases | Confidence | Status |
 | --- | --- | --- | ---: | --- | --- |
-| `ark/players/001` | `malformed` | `truncated-player-list` | 1 | high | Unresolved |
+| `ark/players/001` | `malformed` | `truncated-player-list` | 1 | high | Resolved (strict rejection) |
 | `cs/info/001` | `little-a2s-gap` | `goldsource-uppercase-info-enums` | 9 | high | Fixed in `942a838` |
 | `cs/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 77 | high | Fixed in `994e7a8` |
 | `css/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 1 | high | Fixed in `994e7a8` |
@@ -105,7 +105,12 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
   `gmod/rules/001`, `insurgency/players/001`, `tf2/players/001`, and
   `tf2/rules/001`) unwrap one nested simple header after multipart assembly and
   decompression, with Source and Goldsource protocol-seam coverage.
-- **Unresolved next:** `ark/players/001`, `moe/players/001`, `moe/rules/001`,
+- **Resolved (strict rejection):** `ark/players/001` keeps strict rejection,
+  pinned by parser- and protocol-seam tests for a player count exceeding the
+  complete records. A 2026-12-29 live re-query of the representative server
+  returned a consistent 39/39 response, confirming the original 55/54 mismatch
+  was not persistent.
+- **Unresolved next:** `moe/players/001`, `moe/rules/001`,
   `reforger/players/001`, `reforger/players/002`, `reforger/rules/001`,
   `rust/players/001`, and `rust/players/002`. Their game pages still carry the
   fixer guidance and open questions; no implementation or strict-rejection test
@@ -130,4 +135,5 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
   handling or explicit unsupported-format documentation. Keep unwrapped payload
   validation strict, especially for `reforger/rules/001`.
 - `malformed` clusters should stay strictly rejected. Add parser-seam fixtures
-  asserting the documented rejection behavior and predictable exceptions.
+  asserting the documented rejection behavior and predictable exceptions;
+  `ark/players/001` now has parser- and protocol-seam coverage.

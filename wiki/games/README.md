@@ -4,7 +4,7 @@ One page per BattleMetrics game with malformed A2S responses. Each page covers
 that game's clusters, taxonomy assignments, evidence, and fixer guidance.
 
 - [ARK: Survival Evolved](ark.md): one truncated player-list case, classified
-  `malformed`.
+  `malformed` and strictly rejected; a later re-query was consistent.
 - [Counter-Strike](cs.md): uppercase GoldSource INFO enums and nested multipart
   simple headers, both `little-a2s-gap`.
 - [Counter-Strike: Source](css.md): nested multipart simple headers in players
