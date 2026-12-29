@@ -16,6 +16,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - Include the affected response, field, and observed values in parsing exception messages, and include a summary of the underlying cause in `MalformedPayloadError` messages.
 - Document parsing exceptions and add troubleshooting guidance for malformed server responses.
+- Document how timeout placement affects async startup, show how to give startup its own timeout, and add a regression test for cancellation rollback.
 
 ### Fixed
 

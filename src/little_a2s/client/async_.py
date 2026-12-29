@@ -68,8 +68,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     ::
 
-        a2s = AsyncA2S.from_addr("127.0.0.1", 27015)
-        async with a2s, asyncio.timeout(1):
+        async with asyncio.timeout(3), AsyncA2S.from_addr("127.0.0.1", 27015) as a2s:
             print(await a2s.info())
             print(await a2s.players())
             print(await a2s.rules())
@@ -78,7 +77,11 @@ class AsyncA2S(asyncio.DatagramProtocol):
     see :class:`AsyncA2SGoldsource`.
 
     The client supports the asynchronous context manager protocol, which calls
-    :meth:`start` on entry and :meth:`close` on exit.
+    :meth:`start` on entry and :meth:`close` on exit. Context managers are
+    entered left to right, so ``async with a2s, asyncio.timeout(3):`` doesn't
+    time out :meth:`start`. Put ``asyncio.timeout()`` first to bound the whole
+    lifecycle, or call :meth:`start` inside its own timeout when startup and
+    requests need separate budgets.
 
     :param connector:
         A callable taking this client and returning an awaitable that resolves
@@ -261,13 +264,34 @@ class AsyncA2S(asyncio.DatagramProtocol):
         ``None`` for an unconnected client. On success the client binds to the
         current running event loop and commits the started state.
 
-        If the connector raises, that exception propagates and the client rolls
-        back to the unstarted state. Any transport established during the
-        attempt is closed, stored transport and remote state are cleared, loop
-        binding is removed, and a later :meth:`start` is allowed on any running
-        loop. If the connector returns without establishing a transport,
-        partial state is cleared and :exc:`ConnectorDidNotConnectError` is
-        raised.
+        Startup has no internal timeout. Wrap :meth:`start` in
+        ``asyncio.timeout()`` if you need to bound it. A timeout or cancellation
+        rolls back the attempt the same way a connector error does, so any
+        transport created during startup is closed and a later :meth:`start`
+        is allowed.
+
+        To use different timeouts for startup and requests, start the client
+        separately and always close it::
+
+            a2s = AsyncA2S.from_addr("example.com", 27015)
+            try:
+                async with asyncio.timeout(3):
+                    await a2s.start()
+                async with asyncio.timeout(3):
+                    print(await a2s.info())
+            finally:
+                await a2s.close()
+
+        A failed or timed-out start already rolls back, so :meth:`close`
+        returns ``None`` if you call it anyway.
+
+        If the connector raises or is canceled, that exception propagates and
+        the client rolls back to the unstarted state. Any transport established
+        during the attempt is closed, stored transport and remote state are
+        cleared, loop binding is removed, and a later :meth:`start` is allowed
+        on any running loop. If the connector returns without establishing a
+        transport, partial state is cleared and :exc:`ConnectorDidNotConnectError`
+        is raised.
 
         Starting on a different loop from the bound one raises
         :exc:`EventLoopMismatchError`. Starting an already-started, starting,
@@ -463,14 +487,19 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         ::
 
-            async with AsyncA2S.from_addr("127.0.0.1", 27015) as a2s, asyncio.timeout(1):
+            async with asyncio.timeout(3), AsyncA2S.from_addr("127.0.0.1", 27015) as a2s:
                 print(await a2s.info())
                 print(await a2s.players())
                 print(await a2s.rules())
 
-        The hostname is resolved for UDP, and a connected datagram endpoint is
-        created with the resolved address as the default remote address. With
-        ``prefer_ipv4=True``, the first IPv4 result is chosen when present;
+        The hostname is resolved for UDP when :meth:`start` runs, not when this
+        method returns. A connected datagram endpoint is created with the
+        resolved address as the default remote address. Resolution is the main
+        part of startup that can take time, so wrap :meth:`start` in
+        ``asyncio.timeout()`` if you need to bound it. No packets are sent
+        until you make a request.
+
+        With ``prefer_ipv4=True``, the first IPv4 result is chosen when present;
         otherwise, the first result is used. With ``prefer_ipv4=False``, the
         first result is used. If resolution returns no addresses,
         ``AddressResolutionError`` (an :exc:`OSError` subclass) is raised.
@@ -528,7 +557,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         This allows you to use the same endpoint with ``addr`` arguments::
 
-            async with AsyncA2S.from_ipv4() as a2s, asyncio.timeout(1):
+            async with asyncio.timeout(3), AsyncA2S.from_ipv4() as a2s:
                 info = await a2s.info(("127.0.0.1", 2303))
                 info = await a2s.info(("127.0.0.1", 27015))
 
@@ -550,7 +579,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         This allows you to use the same endpoint with ``addr`` arguments::
 
-            async with AsyncA2S.from_ipv6() as a2s, asyncio.timeout(1):
+            async with asyncio.timeout(3), AsyncA2S.from_ipv6() as a2s:
                 info = await a2s.info(("::1", 2303))
                 info = await a2s.info(("::1", 27015))
 

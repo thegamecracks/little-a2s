@@ -11,7 +11,7 @@ port = 27015
 
 async def main() -> None:
     a2s = AsyncA2S.from_addr(host, port)
-    async with a2s, asyncio.timeout(1):
+    async with asyncio.timeout(3), a2s:
         print(await a2s.info())
         print(await a2s.players())
         print(await a2s.rules())
