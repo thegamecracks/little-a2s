@@ -151,6 +151,15 @@ lifecycle, including challenge retries, while sent and awaiting a response.
 one **active request** and queues additional **requests** in FIFO order.
 _Avoid_: Request pool, mutex, lock
 
+## CLI
+
+**CLI query**: One invocation of the CLI against one address, requesting the
+selected sections sequentially and producing a **query outcome**. _Avoid_: Run,
+job
+
+**Query outcome**: The section results and ordered failures collected from one
+**CLI query**. _Avoid_: Report, result bundle
+
 ## Arma 3 rules
 
 **Rule entry**: One name/value pair in a **Rules payload**.
