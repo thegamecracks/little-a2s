@@ -8,21 +8,20 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
 from little_a2s.client.constants import DEFAULT_TIMEOUT
-from little_a2s.client.exchange import ClientCore, normalize_address, select_addrinfo
+from little_a2s.client.exchange import (
+    ClientCore,
+    RequestExchange,
+    normalize_address,
+    select_addrinfo,
+)
 from little_a2s.client.types import (
     Address,
     AddressIdentity,
     ClientEventT,
-    filter_type,
-    first,
 )
-from little_a2s.errors import (
-    ChallengeError,
-    InvalidSocketTypeError,
-)
+from little_a2s.errors import InvalidSocketTypeError
 from little_a2s.events import (
     ClientEvent,
-    ClientEventChallenge,
     ClientEventGoldsourceInfo,
     ClientEventInfo,
     ClientEventPlayers,
@@ -314,19 +313,17 @@ class A2S:
         :raises TimeoutError: The socket timed out.
 
         """
-        types = (t, ClientEventChallenge)
-
-        for _ in range(3):
+        exchange = RequestExchange(t)
+        while True:
+            exchange.begin_send()
             self._sock.sendto(bytes(payload()), destination)
 
             while True:
-                events = list(filter_type(types, self._recv(identity)))
-                if (found := first(t, events)) is not None:
-                    return found
-                if first(ClientEventChallenge, events) is not None:
+                target, challenge = exchange.classify(self._recv(identity))
+                if target is not None:
+                    return target
+                if challenge:
                     break
-
-        raise ChallengeError
 
     def _recv(self, identity: AddressIdentity) -> list[ClientEvent]:
         """Read one matching datagram and pass it to the protocol.

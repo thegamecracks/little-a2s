@@ -2,10 +2,11 @@
 
 import logging
 import socket
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from ipaddress import IPv6Address, ip_address
+from typing import Generic
 
-from little_a2s.client.types import Address, AddressIdentity
+from little_a2s.client.types import Address, AddressIdentity, ClientEventT, first
 from little_a2s.errors import (
     AddressFieldRangeError,
     AddressFieldTypeError,
@@ -16,11 +17,12 @@ from little_a2s.errors import (
     AddressPortTypeError,
     AddressResolutionError,
     AddressTupleTypeError,
+    ChallengeError,
     MissingRemoteAddressError,
     NonIPv6TupleError,
     RemoteAddressDisallowedError,
 )
-from little_a2s.events import ClientEvent
+from little_a2s.events import ClientEvent, ClientEventChallenge
 from little_a2s.protocol import A2SClientProtocol
 
 log = logging.getLogger(__name__)
@@ -167,3 +169,30 @@ class ClientCore:
 
         proto.receive_datagram(data)
         return proto.events_received()
+
+
+class RequestExchange(Generic[ClientEventT]):
+    """Transport-independent state of one request exchange."""
+
+    max_attempts = 3
+
+    def __init__(self, target: type[ClientEventT]) -> None:
+        """Initialize an exchange waiting for the given target event."""
+        self._target = target
+        self._sends = 0
+
+    def begin_send(self) -> None:
+        """Count one outbound send, raising after the retry budget."""
+        if self._sends >= self.max_attempts:
+            raise ChallengeError
+        self._sends += 1
+
+    def classify(
+        self,
+        events: Iterable[ClientEvent],
+    ) -> tuple[ClientEventT | None, bool]:
+        """Return the target event and whether a challenge was received."""
+        event_list = list(events)
+        target = first(self._target, event_list)
+        challenge = any(isinstance(event, ClientEventChallenge) for event in event_list)
+        return target, challenge
