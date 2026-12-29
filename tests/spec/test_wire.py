@@ -896,7 +896,7 @@ def test_protocol_translates_truncated_payloads_to_payload_error(
     "payload",
     [
         b"\x41" + challenge_payload(1) + b"\x00",
-        b"\x49" + source_info_payload() + b"\x00",
+        b"\x49" + source_info_payload(extra=edf()) + b"\x00",
         b"\x6d" + goldsource_info_payload() + b"\x00",
         b"\x44" + players_payload([]) + b"\x00",
         b"\x45" + rules_payload([]) + b"\x00",
@@ -1486,7 +1486,7 @@ def test_client_event_has_no_from_reader_and_difficulty_uses_from_int() -> None:
     ("parser", "valid_data"),
     [
         (ClientEventChallenge.from_reader, challenge_payload(1)),
-        (ClientEventInfo.from_reader, source_info_payload()),
+        (ClientEventInfo.from_reader, source_info_payload(extra=edf())),
         (ClientEventGoldsourceInfo.from_reader, goldsource_info_payload()),
         (ClientEventPlayers.from_reader, players_payload([])),
         (ClientEventRules.from_reader, rules_payload([])),

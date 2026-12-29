@@ -61,7 +61,7 @@ def test_from_rules_uses_raw_rule_bytes_for_mapping_and_event() -> None:
     rules = rules_for_payload(
         payload,
         extra={
-            b"\xff\xfe": b"\x80",
+            b"\xff\xfe\xfd": b"\x80",
             b"": b"ordinary",
             b"long-rule-name": b"\x01\xff",
         },
