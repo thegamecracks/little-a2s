@@ -47,7 +47,7 @@ from little_a2s import (
     SimpleHeader,
     Visibility,
 )
-from tests.spec._wire_helpers import (
+from tests._wire_helpers import (
     MINIMAL_ARMA3_PAYLOAD,
     MULTI_HEADER,
     SIMPLE_HEADER,
@@ -72,25 +72,16 @@ def _expect_raises(exc_type: type[Exception], call: Callable[[], object]) -> Non
         call()
 
 
-# WIRE-001, WIRE-002
-
-
 @pytest.mark.parametrize("header_type", [0, 1, 2, -3, 12345])
 def test_unknown_datagram_header_type_is_malformed(header_type: int) -> None:
-    """Any signed 32-bit header type other than -1 or -2 is malformed.
-
-    Requirement: WIRE-001
-    """
+    """Any signed 32-bit header type other than -1 or -2 is malformed."""
     protocol = A2SClientProtocol()
     datagram = struct.pack("<i", header_type) + b"\x41" + challenge_payload(7)
     _expect_raises(PayloadError, lambda: protocol.receive_datagram(datagram))
 
 
 def test_simple_response_treats_all_bytes_after_header_as_payload() -> None:
-    """A simple response has no framing fields after its -1 header.
-
-    Requirement: WIRE-001, WIRE-002
-    """
+    """A simple response has no framing fields after its -1 header."""
     protocol = A2SClientProtocol()
     protocol.receive_datagram(SIMPLE_HEADER + b"\x41" + challenge_payload(-12345))
     events = protocol.events_received()
@@ -98,14 +89,8 @@ def test_simple_response_treats_all_bytes_after_header_as_payload() -> None:
     assert protocol.challenge == -12345
 
 
-# WIRE-003
-
-
 def test_source_multipart_rejects_zero_total() -> None:
-    """Source multipart metadata requires total greater than zero.
-
-    Requirement: WIRE-003
-    """
+    """Source multipart metadata requires total greater than zero."""
     protocol = A2SClientProtocol()
     datagram = source_multi_header(response_id=1, total=0, current=0) + b"\x41"
     _expect_raises(PayloadError, lambda: protocol.receive_datagram(datagram))
@@ -113,20 +98,14 @@ def test_source_multipart_rejects_zero_total() -> None:
 
 @pytest.mark.parametrize("current", [1, 2, 255])
 def test_source_multipart_rejects_out_of_range_current(current: int) -> None:
-    """Source multipart metadata requires 0 <= current < total.
-
-    Requirement: WIRE-003
-    """
+    """Source multipart metadata requires 0 <= current < total."""
     protocol = A2SClientProtocol()
     datagram = source_multi_header(response_id=1, total=1, current=current) + b"\x41"
     _expect_raises(PayloadError, lambda: protocol.receive_datagram(datagram))
 
 
 def test_source_multipart_compression_bit_is_most_significant_bit() -> None:
-    """Compression is present only when bit 0x80000000 of id is set.
-
-    Requirement: WIRE-003, WIRE-005
-    """
+    """Compression is present only when bit 0x80000000 of id is set."""
     protocol = A2SClientProtocol()
     response_id = 0x00008000
     first_payload = b"\x41\x2a"
@@ -139,10 +118,7 @@ def test_source_multipart_compression_bit_is_most_significant_bit() -> None:
 
 
 def test_source_multipart_compressed_header_reads_size_and_checksum() -> None:
-    """The compressed header fields are read when bit 0x80000000 is set.
-
-    Requirement: WIRE-003
-    """
+    """The compressed header fields are read when bit 0x80000000 is set."""
     protocol = A2SClientProtocol()
     raw_payload = b"\x41" + challenge_payload(99)
     compressed = bz2.compress(raw_payload)
@@ -162,20 +138,14 @@ def test_source_multipart_compressed_header_reads_size_and_checksum() -> None:
 
 
 def test_source_multipart_rejects_truncated_compression_metadata() -> None:
-    """A compressed Source multipart header requires its compression fields.
-
-    Requirement: WIRE-003
-    """
+    """A compressed Source multipart header requires its compression fields."""
     protocol = A2SClientProtocol()
     header = MULTI_HEADER + struct.pack("<IBBH", 0x80000001, 2, 0, 1248)
     _expect_raises(PayloadError, lambda: protocol.receive_datagram(header))
 
 
 def test_source_multipart_rejects_inconsistent_size_between_parts() -> None:
-    """Later parts must carry the same size as the first part.
-
-    Requirement: WIRE-003
-    """
+    """Later parts must carry the same size as the first part."""
     protocol = A2SClientProtocol()
     first = source_multi_header(response_id=17, total=2, current=0, size=1248) + b"\x41\x2a"
     second = source_multi_header(response_id=17, total=2, current=1, size=1000) + b"\x00\x00\x00"
@@ -184,10 +154,7 @@ def test_source_multipart_rejects_inconsistent_size_between_parts() -> None:
 
 
 def test_source_multipart_rejects_inconsistent_compression_between_parts() -> None:
-    """Later parts must carry the same compression metadata as the first part.
-
-    Requirement: WIRE-003
-    """
+    """Later parts must carry the same compression metadata as the first part."""
     protocol = A2SClientProtocol()
     response_id = 0x80000011
     first = (
@@ -215,10 +182,7 @@ def test_source_multipart_rejects_inconsistent_compression_between_parts() -> No
 
 
 def test_source_multipart_rejects_inconsistent_total_between_parts() -> None:
-    """Later parts must carry the same total as the first part.
-
-    Requirement: WIRE-003
-    """
+    """Later parts must carry the same total as the first part."""
     protocol = A2SClientProtocol()
     first = source_multi_header(response_id=23, total=2, current=0) + b"\x41\x2a"
     second = source_multi_header(response_id=23, total=3, current=1) + b"\x00\x00\x00"
@@ -226,14 +190,8 @@ def test_source_multipart_rejects_inconsistent_total_between_parts() -> None:
     _expect_raises(PayloadError, lambda: protocol.receive_datagram(second))
 
 
-# WIRE-004
-
-
 def test_goldsource_multipart_decodes_packed_current_and_total() -> None:
-    """Goldsource multipart headers decode current from the high nibble.
-
-    Requirement: WIRE-004, WIRE-005
-    """
+    """Goldsource multipart headers decode current from the high nibble."""
     protocol = A2SGoldsourceClientProtocol()
     first = (
         goldsource_multi_header(
@@ -257,10 +215,7 @@ def test_goldsource_multipart_decodes_packed_current_and_total() -> None:
 
 
 def test_goldsource_header_exposes_current_and_total_attributes() -> None:
-    """MultiGoldsourceHeader exposes decoded current and total fields.
-
-    Requirement: WIRE-004
-    """
+    """MultiGoldsourceHeader exposes decoded current and total fields."""
     header = MultiGoldsourceHeader(id=123, current=1, total=3)
     assert header.id == 123
     assert header.current == 1
@@ -272,23 +227,14 @@ def test_goldsource_multipart_rejects_invalid_index_metadata(
     current: int,
     total: int,
 ) -> None:
-    """Goldsource multipart metadata requires total > 0 and current < total.
-
-    Requirement: WIRE-004
-    """
+    """Goldsource multipart metadata requires total > 0 and current < total."""
     protocol = A2SGoldsourceClientProtocol()
     datagram = goldsource_multi_header(response_id=9, total=total, current=current) + b"\x41"
     _expect_raises(PayloadError, lambda: protocol.receive_datagram(datagram))
 
 
-# WIRE-005
-
-
 def test_multipart_payload_is_buffered_until_all_parts_arrive() -> None:
-    """Multipart parts are buffered and assembled before payload parsing.
-
-    Requirement: WIRE-005
-    """
+    """Multipart parts are buffered and assembled before payload parsing."""
     protocol = A2SClientProtocol()
     first = source_multi_header(response_id=3, total=2, current=1) + b"\x00\x00\x00"
     second = source_multi_header(response_id=3, total=2, current=0) + b"\x41\x2a"
@@ -296,9 +242,6 @@ def test_multipart_payload_is_buffered_until_all_parts_arrive() -> None:
     assert protocol.events_received() == []
     protocol.receive_datagram(second)
     assert protocol.events_received() == [ClientEventChallenge(challenge=42)]
-
-
-# WIRE-006
 
 
 @pytest.mark.parametrize(
@@ -361,10 +304,7 @@ def test_payload_selector_chooses_response_format(
     selector_payload: bytes,
     expected_event: ClientEvent,
 ) -> None:
-    """The first payload byte selects the response format.
-
-    Requirement: WIRE-006
-    """
+    """The first payload byte selects the response format."""
     protocol = A2SClientProtocol()
     protocol.receive_datagram(SIMPLE_HEADER + selector_payload)
     assert protocol.events_received() == [expected_event]
@@ -372,10 +312,7 @@ def test_payload_selector_chooses_response_format(
 
 @pytest.mark.parametrize("selector", [0x00, 0x40, 0x42, 0x48, 0x4A, 0x6C, 0x46, 0xFF])
 def test_unknown_payload_selector_raises_payload_error(selector: int) -> None:
-    """Any payload byte other than the five defined selectors is malformed.
-
-    Requirement: WIRE-006
-    """
+    """Any payload byte other than the five defined selectors is malformed."""
     protocol = A2SClientProtocol()
     _expect_raises(
         PayloadError,
@@ -383,24 +320,15 @@ def test_unknown_payload_selector_raises_payload_error(selector: int) -> None:
     )
 
 
-# WIRE-007
-
-
 @pytest.mark.parametrize("challenge", [-2147483648, -1, 0, 42, 2147483647])
 def test_challenge_payload_parses_signed_int32(challenge: int) -> None:
-    """A challenge payload is followed by a signed 32-bit integer.
-
-    Requirement: WIRE-007, WIRE-014
-    """
+    """A challenge payload is followed by a signed 32-bit integer."""
     event = ClientEventChallenge.from_reader(Reader(challenge_payload(challenge)))
     assert event == ClientEventChallenge(challenge=challenge)
 
 
 def test_challenge_payload_rejects_trailing_bytes_directly() -> None:
-    """A challenge payload contains nothing after its challenge integer.
-
-    Requirement: WIRE-007, WIRE-022
-    """
+    """A challenge payload contains nothing after its challenge integer."""
     reader = Reader(challenge_payload(1) + b"\x00")
     _expect_raises(
         ValueError,
@@ -409,24 +337,15 @@ def test_challenge_payload_rejects_trailing_bytes_directly() -> None:
 
 
 def test_challenge_payload_rejects_truncation_directly() -> None:
-    """A truncated challenge payload raises EOFError at the direct seam.
-
-    Requirement: WIRE-007, WIRE-022
-    """
+    """A truncated challenge payload raises EOFError at the direct seam."""
     _expect_raises(
         EOFError,
         lambda: ClientEventChallenge.from_reader(Reader(b"\x01\x02\x03")),
     )
 
 
-# WIRE-008
-
-
 def test_source_info_parses_core_fields() -> None:
-    """Source INFO parses all core fields in wire order.
-
-    Requirement: WIRE-008
-    """
+    """Source INFO parses all core fields in wire order."""
     payload = source_info_payload(
         protocol=48,
         name=b"Server Name",
@@ -471,10 +390,7 @@ def test_source_info_accepts_all_server_types(
     server_type: bytes,
     expected_type: ServerType,
 ) -> None:
-    """Source INFO accepts dedicated, listen, and relay server types.
-
-    Requirement: WIRE-008
-    """
+    """Source INFO accepts dedicated, listen, and relay server types."""
     payload = source_info_payload(server_type=server_type)
     event = ClientEventInfo.from_reader(Reader(payload))
     assert event.type is expected_type
@@ -493,20 +409,14 @@ def test_source_info_accepts_all_environments(
     environment: bytes,
     expected_environment: Environment,
 ) -> None:
-    """Source INFO accepts all four documented environment bytes.
-
-    Requirement: WIRE-008
-    """
+    """Source INFO accepts all four documented environment bytes."""
     payload = source_info_payload(environment=environment)
     event = ClientEventInfo.from_reader(Reader(payload))
     assert event.environment is expected_environment
 
 
 def test_source_info_parses_all_edf_fields_in_order() -> None:
-    """Source INFO reads EDF fields in the documented table order.
-
-    Requirement: WIRE-008
-    """
+    """Source INFO reads EDF fields in the documented table order."""
     extra = edf(
         port=27020,
         steam_id=9007199254740993,
@@ -528,10 +438,7 @@ def test_source_info_parses_all_edf_fields_in_order() -> None:
 
 
 def test_source_info_zero_edf_flag_is_present_extra_with_no_fields() -> None:
-    """A present 0x00 EDF flag yields an ExtraInfo with all fields None.
-
-    Requirement: WIRE-008
-    """
+    """A present 0x00 EDF flag yields an ExtraInfo with all fields None."""
     payload = source_info_payload(extra=b"\x00")
     event = ClientEventInfo.from_reader(Reader(payload))
     assert event.extra is not None
@@ -540,10 +447,7 @@ def test_source_info_zero_edf_flag_is_present_extra_with_no_fields() -> None:
 
 @pytest.mark.parametrize("flag", [0x02, 0x04, 0x08, 0x0E, 0xFF])
 def test_source_info_rejects_unknown_edf_bits(flag: int) -> None:
-    """EDF bits outside 0xF1 are malformed.
-
-    Requirement: WIRE-008, WIRE-012
-    """
+    """EDF bits outside 0xF1 are malformed."""
     payload = source_info_payload(extra=bytes([flag]))
     _expect_raises(
         ValueError,
@@ -561,10 +465,7 @@ def test_source_info_rejects_unknown_edf_bits(flag: int) -> None:
     ],
 )
 def test_source_info_rejects_unknown_enum_values(payload: bytes) -> None:
-    """Unknown Source INFO enum values are malformed.
-
-    Requirement: WIRE-008, WIRE-012
-    """
+    """Unknown Source INFO enum values are malformed."""
     _expect_raises(
         ValueError,
         lambda: ClientEventInfo.from_reader(Reader(payload)),
@@ -572,23 +473,14 @@ def test_source_info_rejects_unknown_enum_values(payload: bytes) -> None:
 
 
 def test_source_info_decodes_utf8_with_replacement() -> None:
-    """Text strings decode as UTF-8 with replacement on invalid bytes.
-
-    Requirement: WIRE-008
-    """
+    """Text strings decode as UTF-8 with replacement on invalid bytes."""
     payload = source_info_payload(name=b"bad\xffname")
     event = ClientEventInfo.from_reader(Reader(payload))
     assert event.name == "bad\ufffdname"
 
 
-# WIRE-009
-
-
 def test_goldsource_info_parses_core_fields_without_mod() -> None:
-    """Goldsource INFO parses all core fields and accepts mod presence 0.
-
-    Requirement: WIRE-009
-    """
+    """Goldsource INFO parses all core fields and accepts mod presence 0."""
     payload = goldsource_info_payload(
         address=b"10.0.0.5:27016",
         name=b"GS Server",
@@ -637,10 +529,7 @@ def test_goldsource_info_parses_mod_record(
     expected_type: GoldsourceModType,
     expected_dll: GoldsourceModDLL,
 ) -> None:
-    """A present mod record is parsed with all of its fields in order.
-
-    Requirement: WIRE-009
-    """
+    """A present mod record is parsed with all of its fields in order."""
     mod = goldsource_mod_payload(
         link=b"https://mod.example",
         download_link=b"https://download.example/pkg.zip",
@@ -665,10 +554,7 @@ def test_goldsource_info_parses_mod_record(
 def test_goldsource_info_rejects_uppercase_server_type(
     server_type: bytes,
 ) -> None:
-    """Uppercase server type letters are not accepted by Goldsource INFO.
-
-    Requirement: WIRE-009, WIRE-012
-    """
+    """Uppercase server type letters are not accepted by Goldsource INFO."""
     payload = goldsource_info_payload(server_type=server_type)
     _expect_raises(
         ValueError,
@@ -680,10 +566,7 @@ def test_goldsource_info_rejects_uppercase_server_type(
 def test_goldsource_info_rejects_uppercase_environment(
     environment: bytes,
 ) -> None:
-    """Uppercase environment letters are not accepted by Goldsource INFO.
-
-    Requirement: WIRE-009, WIRE-012
-    """
+    """Uppercase environment letters are not accepted by Goldsource INFO."""
     payload = goldsource_info_payload(environment=environment)
     _expect_raises(
         ValueError,
@@ -702,10 +585,7 @@ def test_goldsource_info_rejects_uppercase_environment(
     ],
 )
 def test_goldsource_info_rejects_unknown_enum_values(payload: bytes) -> None:
-    """Unknown Goldsource INFO enum values are malformed.
-
-    Requirement: WIRE-009, WIRE-012
-    """
+    """Unknown Goldsource INFO enum values are malformed."""
     _expect_raises(
         ValueError,
         lambda: ClientEventGoldsourceInfo.from_reader(Reader(payload)),
@@ -714,10 +594,7 @@ def test_goldsource_info_rejects_unknown_enum_values(payload: bytes) -> None:
 
 @pytest.mark.parametrize("mod_type", [2, 255])
 def test_goldsource_mod_rejects_unknown_type(mod_type: int) -> None:
-    """Goldsource mod type must be 0 or 1.
-
-    Requirement: WIRE-009, WIRE-012
-    """
+    """Goldsource mod type must be 0 or 1."""
     mod = goldsource_mod_payload(mod_type=mod_type)
     payload = goldsource_info_payload(mod_presence=1, mod=mod)
     _expect_raises(
@@ -728,10 +605,7 @@ def test_goldsource_mod_rejects_unknown_type(mod_type: int) -> None:
 
 @pytest.mark.parametrize("dll", [2, 255])
 def test_goldsource_mod_rejects_unknown_dll(dll: int) -> None:
-    """Goldsource mod DLL byte must be 0 or 1.
-
-    Requirement: WIRE-009, WIRE-012
-    """
+    """Goldsource mod DLL byte must be 0 or 1."""
     mod = goldsource_mod_payload(dll=dll)
     payload = goldsource_info_payload(mod_presence=1, mod=mod)
     _expect_raises(
@@ -741,10 +615,7 @@ def test_goldsource_mod_rejects_unknown_dll(dll: int) -> None:
 
 
 def test_goldsource_mod_rejects_nonzero_null_separator() -> None:
-    """The Goldsource mod record's separator byte must be null.
-
-    Requirement: WIRE-009, WIRE-012
-    """
+    """The Goldsource mod record's separator byte must be null."""
     mod = goldsource_mod_payload(separator=b"\x01")
     payload = goldsource_info_payload(mod_presence=1, mod=mod)
     _expect_raises(
@@ -753,14 +624,8 @@ def test_goldsource_mod_rejects_nonzero_null_separator() -> None:
     )
 
 
-# WIRE-010
-
-
 def test_players_parses_records_and_zero_records() -> None:
-    """Players parses a count followed by that many player records.
-
-    Requirement: WIRE-010
-    """
+    """Players parses a count followed by that many player records."""
     payload = players_payload(
         [
             (1, b"Alice", 12, 1.5),
@@ -780,10 +645,7 @@ def test_players_parses_records_and_zero_records() -> None:
 
 
 def test_players_preserves_repeated_indices_independently() -> None:
-    """Repeated player indices are preserved without imposing uniqueness.
-
-    Requirement: WIRE-010
-    """
+    """Repeated player indices are preserved without imposing uniqueness."""
     payload = players_payload(
         [
             (4, b"First", 1, 1.0),
@@ -797,23 +659,14 @@ def test_players_preserves_repeated_indices_independently() -> None:
 
 
 def test_players_decodes_name_with_utf8_replacement() -> None:
-    """Player names decode as UTF-8 with replacement on invalid bytes.
-
-    Requirement: WIRE-010
-    """
+    """Player names decode as UTF-8 with replacement on invalid bytes."""
     payload = players_payload([(0, b"bad\xffname", 0, 0.0)])
     event = ClientEventPlayers.from_reader(Reader(payload))
     assert event.players[0].name == "bad\ufffdname"
 
 
-# WIRE-011
-
-
 def test_rules_parses_raw_byte_names_and_values() -> None:
-    """Rules returns raw bytes for names and values, including empty ones.
-
-    Requirement: WIRE-011
-    """
+    """Rules returns raw bytes for names and values, including empty ones."""
     payload = rules_payload(
         [
             (b"empty_value", b""),
@@ -830,19 +683,13 @@ def test_rules_parses_raw_byte_names_and_values() -> None:
 
 
 def test_rules_zero_pairs_is_valid() -> None:
-    """A rules payload with a zero count is valid.
-
-    Requirement: WIRE-011
-    """
+    """A rules payload with a zero count is valid."""
     event = ClientEventRules.from_reader(Reader(b"\x00\x00"))
     assert event == ClientEventRules(rules={})
 
 
 def test_rules_repeated_name_last_value_wins() -> None:
-    """If a rule name repeats, the last value wins.
-
-    Requirement: WIRE-011
-    """
+    """If a rule name repeats, the last value wins."""
     payload = rules_payload(
         [
             (b"key", b"first"),
@@ -855,17 +702,11 @@ def test_rules_repeated_name_last_value_wins() -> None:
 
 
 def test_rules_remain_bytes_until_decode_is_called() -> None:
-    """Rules are not decoded as UTF-8 until ClientEventRules.decode() is called.
-
-    Requirement: WIRE-011
-    """
+    """Rules are not decoded as UTF-8 until ClientEventRules.decode() is called."""
     payload = rules_payload([("n\u00e4me".encode(), "v\u00e4lue".encode())])
     event = ClientEventRules.from_reader(Reader(payload))
     assert event.rules == {b"n\xc3\xa4me": b"v\xc3\xa4lue"}
     assert event.decode() == {"n\u00e4me": "v\u00e4lue"}
-
-
-# WIRE-012
 
 
 @pytest.mark.parametrize(
@@ -881,10 +722,7 @@ def test_rules_remain_bytes_until_decode_is_called() -> None:
 def test_protocol_translates_truncated_payloads_to_payload_error(
     payload: bytes,
 ) -> None:
-    """Truncated payloads raise PayloadError through the protocol interface.
-
-    Requirement: WIRE-012
-    """
+    """Truncated payloads raise PayloadError through the protocol interface."""
     protocol = A2SClientProtocol()
     _expect_raises(
         PayloadError,
@@ -903,10 +741,7 @@ def test_protocol_translates_truncated_payloads_to_payload_error(
     ],
 )
 def test_protocol_rejects_trailing_payload_bytes(payload: bytes) -> None:
-    """Unexpected trailing payload bytes raise PayloadError through the protocol.
-
-    Requirement: WIRE-012
-    """
+    """Unexpected trailing payload bytes raise PayloadError through the protocol."""
     protocol = A2SClientProtocol()
     _expect_raises(
         PayloadError,
@@ -926,10 +761,7 @@ def test_protocol_rejects_trailing_payload_bytes(payload: bytes) -> None:
 def test_protocol_rejects_invalid_payload_values_as_payload_error(
     payload: bytes,
 ) -> None:
-    """Invalid payload values raise PayloadError through the protocol interface.
-
-    Requirement: WIRE-012
-    """
+    """Invalid payload values raise PayloadError through the protocol interface."""
     protocol = A2SClientProtocol()
     _expect_raises(
         PayloadError,
@@ -937,24 +769,15 @@ def test_protocol_rejects_invalid_payload_values_as_payload_error(
     )
 
 
-# WIRE-013
-
-
 def test_header_type_int_enum_values() -> None:
-    """HeaderType is an IntEnum with SIMPLE=-1 and MULTI=-2.
-
-    Requirement: WIRE-013
-    """
+    """HeaderType is an IntEnum with SIMPLE=-1 and MULTI=-2."""
     assert issubclass(HeaderType, IntEnum)
     assert HeaderType.SIMPLE == -1
     assert HeaderType.MULTI == -2
 
 
 def test_header_and_compression_value_object_attributes() -> None:
-    """Header and compression dataclasses expose their documented attributes.
-
-    Requirement: WIRE-013
-    """
+    """Header and compression dataclasses expose their documented attributes."""
     assert isinstance(Header(), Header)
     assert isinstance(SimpleHeader(), SimpleHeader)
 
@@ -990,10 +813,7 @@ def test_header_and_compression_value_object_attributes() -> None:
 
 
 def test_multipart_ids_retain_full_raw_id_with_compression_bit() -> None:
-    """MultiHeader and MultiPartResponse retain the raw ID including its high bit.
-
-    Requirement: WIRE-013
-    """
+    """MultiHeader and MultiPartResponse retain the raw ID including its high bit."""
     raw_id = 0x8000002A
     compression = Compression(size=10, checksum=99)
     header = MultiHeader(
@@ -1027,14 +847,8 @@ def test_multipart_ids_retain_full_raw_id_with_compression_bit() -> None:
     assert buffered.compressed == Compression(size=10, checksum=99)
 
 
-# WIRE-014
-
-
 def test_client_packet_serializes_header_payload_and_signed_challenge() -> None:
-    """ClientPacket bytes are header || payload || signed little-endian challenge.
-
-    Requirement: WIRE-014
-    """
+    """ClientPacket bytes are header || payload || signed little-endian challenge."""
     packet = ClientPacket(header=b"HEAD", payload=b"BODY", challenge=0x01020304)
     assert bytes(packet) == b"HEADBODY" + struct.pack("<i", 0x01020304)
     assert bytes(ClientPacket(header=b"H", payload=b"P", challenge=-5)) == b"HP" + (
@@ -1046,36 +860,24 @@ def test_client_packet_serializes_header_payload_and_signed_challenge() -> None:
 def test_client_packet_accepts_signed_32_bit_challenge_bounds(
     challenge: int,
 ) -> None:
-    """Challenges at the signed 32-bit boundaries serialize successfully.
-
-    Requirement: WIRE-014
-    """
+    """Challenges at the signed 32-bit boundaries serialize successfully."""
     packet = ClientPacket(header=b"", payload=b"", challenge=challenge)
     assert bytes(packet) == struct.pack("<i", challenge)
 
 
 @pytest.mark.parametrize("challenge", [-(2**31) - 1, 2**31, 2**40])
 def test_client_packet_rejects_out_of_range_challenge(challenge: int) -> None:
-    """A challenge outside the signed 32-bit range raises OverflowError.
-
-    Requirement: WIRE-014
-    """
+    """A challenge outside the signed 32-bit range raises OverflowError."""
     packet = ClientPacket(header=b"", payload=b"", challenge=challenge)
     _expect_raises(OverflowError, lambda: bytes(packet))
 
 
 @pytest.mark.parametrize("raw", [0xFFFFFFFF, 0x80000000, 0x7FFFFFFF])
 def test_parsed_challenge_is_signed_32_bit_integer(raw: int) -> None:
-    """Parsed challenge bytes are interpreted as a signed 32-bit integer.
-
-    Requirement: WIRE-014, WIRE-007
-    """
+    """Parsed challenge bytes are interpreted as a signed 32-bit integer."""
     expected = struct.unpack("<i", struct.pack("<I", raw))[0]
     event = ClientEventChallenge.from_reader(Reader(struct.pack("<I", raw)))
     assert event.challenge == expected
-
-
-# WIRE-015
 
 
 @pytest.mark.parametrize(
@@ -1091,10 +893,7 @@ def test_concrete_client_packets_have_fixed_header_and_payload(
     header: bytes,
     payload: bytes,
 ) -> None:
-    """Concrete client packets fix their header and payload and default challenge to -1.
-
-    Requirement: WIRE-015
-    """
+    """Concrete client packets fix their header and payload and default challenge to -1."""
     packet = packet_factory()
     assert packet.header == header
     assert packet.payload == payload
@@ -1113,22 +912,13 @@ def test_concrete_client_packets_have_fixed_header_and_payload(
 def test_concrete_client_packets_reject_header_and_payload_arguments(
     packet_factory: Callable[..., ClientPacket],
 ) -> None:
-    """Concrete client packets do not accept header or payload constructor args.
-
-    Requirement: WIRE-015
-    """
+    """Concrete client packets do not accept header or payload constructor args."""
     _expect_raises(TypeError, lambda: packet_factory(header=b"x"))
     _expect_raises(TypeError, lambda: packet_factory(payload=b"x"))
 
 
-# WIRE-016
-
-
 def test_readable_is_runtime_checkable_protocol() -> None:
-    """Readable is a runtime-checkable protocol with a read method.
-
-    Requirement: WIRE-016
-    """
+    """Readable is a runtime-checkable protocol with a read method."""
     assert isinstance(ChunkedReadable([b"abc"]), Readable)
     assert not isinstance(object(), Readable)
 
@@ -1140,19 +930,13 @@ def test_readable_is_runtime_checkable_protocol() -> None:
 def test_reader_accepts_bytes_like_inputs(
     data: bytes | bytearray | memoryview,
 ) -> None:
-    """Reader accepts bytes, bytearray, and memoryview inputs.
-
-    Requirement: WIRE-016
-    """
+    """Reader accepts bytes, bytearray, and memoryview inputs."""
     reader = Reader(cast("bytes", data))
     assert reader.read() == b"abc"
 
 
 def test_reader_accepts_readable_and_reads_sequentially() -> None:
-    """Reader accepts a Readable and consumes it sequentially.
-
-    Requirement: WIRE-016
-    """
+    """Reader accepts a Readable and consumes it sequentially."""
     reader = Reader(ChunkedReadable([b"ab", b"cd"]))
     assert reader.read(2) == b"ab"
     assert reader.read(2) == b"cd"
@@ -1161,21 +945,12 @@ def test_reader_accepts_readable_and_reads_sequentially() -> None:
 
 @pytest.mark.parametrize("data", [123, None, "abc", object(), [1, 2]])
 def test_reader_rejects_non_readable_objects(data: object) -> None:
-    """Reader raises TypeError for non-Readable objects other than bytes-like inputs.
-
-    Requirement: WIRE-016
-    """
+    """Reader raises TypeError for non-Readable objects other than bytes-like inputs."""
     _expect_raises(TypeError, lambda: Reader(cast("bytes", data)))
 
 
-# WIRE-017
-
-
 def test_reader_read_negative_returns_all_remaining_bytes() -> None:
-    """Reader.read with a negative n returns all remaining bytes.
-
-    Requirement: WIRE-017
-    """
+    """Reader.read with a negative n returns all remaining bytes."""
     reader = Reader(b"abcdef")
     assert reader.read(2) == b"ab"
     assert reader.read(-1) == b"cdef"
@@ -1183,43 +958,28 @@ def test_reader_read_negative_returns_all_remaining_bytes() -> None:
 
 
 def test_reader_read_loops_over_short_chunks_until_exact_length() -> None:
-    """Short chunks before EOF are not by themselves an error.
-
-    Requirement: WIRE-017
-    """
+    """Short chunks before EOF are not by themselves an error."""
     reader = Reader(ChunkedReadable([b"ab", b"cd", b"ef"]))
     assert reader.read(5) == b"abcde"
 
 
 def test_reader_read_exact_zero_bytes() -> None:
-    """Reader.read(0) returns b'' without consuming bytes.
-
-    Requirement: WIRE-017
-    """
+    """Reader.read(0) returns b'' without consuming bytes."""
     reader = Reader(b"abc")
     assert reader.read(0) == b""
     assert reader.read() == b"abc"
 
 
 def test_reader_read_eof_before_n_consumes_collected_bytes() -> None:
-    """EOF before n bytes raises EOFError and has consumed all collected bytes.
-
-    Requirement: WIRE-017
-    """
+    """EOF before n bytes raises EOFError and has consumed all collected bytes."""
     reader = Reader(ChunkedReadable([b"ab", b"cd"]))
     _expect_raises(EOFError, lambda: reader.read(5))
     assert reader.read() == b""
 
 
 def test_reader_read_eof_on_empty_stream_raises_for_positive_n() -> None:
-    """Reading a positive number of bytes from an empty stream raises EOFError.
-
-    Requirement: WIRE-017
-    """
+    """Reading a positive number of bytes from an empty stream raises EOFError."""
     _expect_raises(EOFError, lambda: Reader(b"").read(1))
-
-
-# WIRE-018
 
 
 @pytest.mark.parametrize(
@@ -1244,10 +1004,7 @@ def test_fixed_width_readers_decode_little_endian_values(
     data: bytes,
     expected: object,
 ) -> None:
-    """Fixed-width readers decode their declared little-endian formats.
-
-    Requirement: WIRE-018
-    """
+    """Fixed-width readers decode their declared little-endian formats."""
     reader = Reader(data)
     assert getattr(reader, method)() == expected
 
@@ -1269,59 +1026,38 @@ def test_fixed_width_readers_raise_eof_when_truncated(
     method: str,
     data: bytes,
 ) -> None:
-    """All fixed-width readers raise EOFError when truncated.
-
-    Requirement: WIRE-018
-    """
+    """All fixed-width readers raise EOFError when truncated."""
     reader = Reader(data)
     _expect_raises(EOFError, getattr(reader, method))
 
 
 @pytest.mark.parametrize("data", [b"\x80", b"\xff"])
 def test_read_char_rejects_non_ascii_bytes(data: bytes) -> None:
-    """read_char decodes strict ASCII and rejects non-ASCII bytes.
-
-    Requirement: WIRE-018
-    """
+    """read_char decodes strict ASCII and rejects non-ASCII bytes."""
     reader = Reader(data)
     _expect_raises(UnicodeDecodeError, reader.read_char)
 
 
-# WIRE-019
-
-
 def test_read_null_returns_zero_and_consumes_byte() -> None:
-    """read_null returns 0 and consumes one null byte.
-
-    Requirement: WIRE-019
-    """
+    """read_null returns 0 and consumes one null byte."""
     reader = Reader(b"\x00rest")
     assert reader.read_null() == 0
     assert reader.read() == b"rest"
 
 
 def test_read_null_rejects_nonzero_byte() -> None:
-    """read_null raises ValueError when the byte is nonzero.
-
-    Requirement: WIRE-019
-    """
+    """read_null raises ValueError when the byte is nonzero."""
     reader = Reader(b"\x01")
     _expect_raises(ValueError, reader.read_null)
 
 
 def test_read_null_raises_eof_when_absent() -> None:
-    """read_null raises EOFError at an empty stream.
-
-    Requirement: WIRE-019
-    """
+    """read_null raises EOFError at an empty stream."""
     _expect_raises(EOFError, lambda: Reader(b"").read_null())
 
 
 def test_read_null_string_returns_bytes_and_consumes_terminator() -> None:
-    """read_null_string returns bytes before the zero byte and consumes it.
-
-    Requirement: WIRE-019
-    """
+    """read_null_string returns bytes before the zero byte and consumes it."""
     reader = Reader(b"abc\x00rest")
     assert reader.read_null_string() == b"abc"
     assert reader.read() == b"rest"
@@ -1329,30 +1065,18 @@ def test_read_null_string_returns_bytes_and_consumes_terminator() -> None:
 
 
 def test_read_null_string_raises_eof_without_terminator() -> None:
-    """read_null_string raises EOFError if the terminator is absent.
-
-    Requirement: WIRE-019
-    """
+    """read_null_string raises EOFError if the terminator is absent."""
     _expect_raises(EOFError, lambda: Reader(b"abc").read_null_string())
 
 
 def test_read_null_utf8_decodes_with_replacement() -> None:
-    """read_null_utf8 decodes with UTF-8 replacement on invalid bytes.
-
-    Requirement: WIRE-019
-    """
+    """read_null_utf8 decodes with UTF-8 replacement on invalid bytes."""
     assert Reader(b"valid\xc3\xa4\x00").read_null_utf8() == "valid\u00e4"
     assert Reader(b"bad\xff\x00").read_null_utf8() == "bad\ufffd"
 
 
-# WIRE-020
-
-
 def test_read_until_consumes_separator_and_returns_preceding_bytes() -> None:
-    """read_until returns bytes before the first separator and consumes it.
-
-    Requirement: WIRE-020
-    """
+    """read_until returns bytes before the first separator and consumes it."""
     reader = Reader(b"ab,cd,ef")
     assert reader.read_until(ord(",")) == b"ab"
     assert reader.read() == b"cd,ef"
@@ -1360,10 +1084,7 @@ def test_read_until_consumes_separator_and_returns_preceding_bytes() -> None:
 
 
 def test_read_until_accepts_separator_boundaries() -> None:
-    """read_until accepts integer separators in the inclusive range 0..255.
-
-    Requirement: WIRE-020
-    """
+    """read_until accepts integer separators in the inclusive range 0..255."""
     assert Reader(b"ab\x00rest").read_until(0) == b"ab"
     reader = Reader(b"ab\xffrest")
     assert reader.read_until(255) == b"ab"
@@ -1372,34 +1093,22 @@ def test_read_until_accepts_separator_boundaries() -> None:
 
 @pytest.mark.parametrize("sep", [-1, 256, 1000])
 def test_read_until_rejects_out_of_range_integer_separator(sep: int) -> None:
-    """read_until raises ValueError for integer separators outside 0..255.
-
-    Requirement: WIRE-020
-    """
+    """read_until raises ValueError for integer separators outside 0..255."""
     reader = Reader(b"abc")
     _expect_raises(ValueError, lambda: reader.read_until(sep))
 
 
 @pytest.mark.parametrize("sep", [1.0, "a", None, b"a"])
 def test_read_until_rejects_non_integer_separator(sep: object) -> None:
-    """read_until raises TypeError for non-integer separators.
-
-    Requirement: WIRE-020
-    """
+    """read_until raises TypeError for non-integer separators."""
     reader = Reader(b"abc\xff")
     _expect_raises(TypeError, lambda: reader.read_until(cast("int", sep)))
 
 
 def test_read_until_raises_eof_when_separator_absent() -> None:
-    """read_until raises EOFError when the separator is absent.
-
-    Requirement: WIRE-020
-    """
+    """read_until raises EOFError when the separator is absent."""
     reader = Reader(b"abc")
     _expect_raises(EOFError, lambda: reader.read_until(ord("x")))
-
-
-# WIRE-021
 
 
 @pytest.mark.parametrize(
@@ -1416,10 +1125,7 @@ def test_varchar_readers_consume_unsigned_length_then_body(
     data: bytes,
     expected: bytes,
 ) -> None:
-    """Varchar readers read their declared unsigned length then exact body bytes.
-
-    Requirement: WIRE-021
-    """
+    """Varchar readers read their declared unsigned length then exact body bytes."""
     reader = Reader(data)
     assert getattr(reader, method)() == expected
     assert reader.read() == b"REST"
@@ -1442,41 +1148,26 @@ def test_varchar_readers_raise_eof_on_length_or_body_truncation(
     method: str,
     data: bytes,
 ) -> None:
-    """Truncation of either the varchar length or body raises EOFError.
-
-    Requirement: WIRE-021
-    """
+    """Truncation of either the varchar length or body raises EOFError."""
     reader = Reader(data)
     _expect_raises(EOFError, getattr(reader, method))
 
 
 def test_varchar_reader_handles_short_chunks() -> None:
-    """Varchar body reads loop over short chunks per WIRE-017.
-
-    Requirement: WIRE-021, WIRE-017
-    """
+    """Varchar body reads loop over short chunks."""
     reader = Reader(ChunkedReadable([b"\x03", b"a", b"b", b"c"]))
     assert reader.read_varchar1() == b"abc"
 
 
 def test_varchar_eof_consumption_matches_reader_read_rules() -> None:
-    """Truncated varchar body consumes all bytes collected before EOF.
-
-    Requirement: WIRE-021, WIRE-017
-    """
+    """Truncated varchar body consumes all bytes collected before EOF."""
     reader = Reader(ChunkedReadable([b"\x03", b"a", b"b"]))
     _expect_raises(EOFError, reader.read_varchar1)
     assert reader.read() == b""
 
 
-# WIRE-022
-
-
 def test_client_event_has_no_from_reader_and_difficulty_uses_from_int() -> None:
-    """ClientEvent has no from_reader(), and Arma3Difficulty uses from_int().
-
-    Requirement: WIRE-022
-    """
+    """ClientEvent has no from_reader(), and Arma3Difficulty uses from_int()."""
     assert not hasattr(ClientEvent, "from_reader")
     assert hasattr(Arma3Difficulty, "from_int")
     assert not hasattr(Arma3Difficulty, "from_reader")
@@ -1496,10 +1187,7 @@ def test_top_level_payload_parsers_reject_trailing_data(
     parser: object,
     valid_data: bytes,
 ) -> None:
-    """Top-level payload parsers consume the complete payload and reject trailing data.
-
-    Requirement: WIRE-022, WIRE-012
-    """
+    """Top-level payload parsers consume the complete payload and reject trailing data."""
     assert callable(parser)
     call = cast("Callable[[Reader], object]", parser)
     _expect_raises(ValueError, lambda: call(Reader(valid_data + b"\x00")))
@@ -1516,20 +1204,14 @@ def test_top_level_payload_parsers_reject_trailing_data(
     ],
 )
 def test_top_level_payload_parsers_raise_eof_on_truncation(parser: object) -> None:
-    """Top-level payload parsers raise EOFError for truncated input.
-
-    Requirement: WIRE-022
-    """
+    """Top-level payload parsers raise EOFError for truncated input."""
     assert callable(parser)
     call = cast("Callable[[Reader], object]", parser)
     _expect_raises(EOFError, lambda: call(Reader(b"")))
 
 
 def test_top_level_payload_parser_raises_value_error_for_malformed_data() -> None:
-    """Top-level payload parsers raise ValueError for malformed field data.
-
-    Requirement: WIRE-022
-    """
+    """Top-level payload parsers raise ValueError for malformed field data."""
     payload = source_info_payload(server_type=b"x")
     _expect_raises(
         ValueError,
@@ -1538,10 +1220,7 @@ def test_top_level_payload_parser_raises_value_error_for_malformed_data() -> Non
 
 
 def test_extra_info_nested_helper_leaves_enclosing_bytes() -> None:
-    """ExtraInfo.from_reader consumes exactly its selected fields.
-
-    Requirement: WIRE-022
-    """
+    """ExtraInfo.from_reader consumes exactly its selected fields."""
     reader = Reader(struct.pack("<H", 513) + b"enclosing")
     extra = ExtraInfo.from_reader(reader, 0x80)
     assert extra.port == 513
@@ -1549,10 +1228,7 @@ def test_extra_info_nested_helper_leaves_enclosing_bytes() -> None:
 
 
 def test_goldsource_mod_nested_helper_leaves_enclosing_bytes() -> None:
-    """GoldsourceMod.from_reader consumes exactly one mod record.
-
-    Requirement: WIRE-022
-    """
+    """GoldsourceMod.from_reader consumes exactly one mod record."""
     mod_bytes = goldsource_mod_payload(
         link=b"link",
         download_link=b"download",
@@ -1575,10 +1251,7 @@ def test_goldsource_mod_nested_helper_leaves_enclosing_bytes() -> None:
 
 
 def test_arma3_mod_nested_helper_leaves_enclosing_bytes() -> None:
-    """Arma3Mod.from_reader consumes exactly one mod record.
-
-    Requirement: WIRE-022
-    """
+    """Arma3Mod.from_reader consumes exactly one mod record."""
     mod_bytes = arma3_mod_payload(
         mod_hash=0x01020304,
         dlc=True,
@@ -1597,10 +1270,7 @@ def test_arma3_mod_nested_helper_leaves_enclosing_bytes() -> None:
 
 
 def test_arma3_rules_top_level_parser_rejects_trailing_data() -> None:
-    """Arma3Rules.from_rules consumes assembled rules and rejects trailing bytes.
-
-    Requirement: WIRE-022, WIRE-012
-    """
+    """Arma3Rules.from_rules consumes assembled rules and rejects trailing bytes."""
     parsed = Arma3Rules.from_rules(arma3_rules_mapping(MINIMAL_ARMA3_PAYLOAD))
     assert parsed.version == 3
     _expect_raises(
@@ -1612,10 +1282,7 @@ def test_arma3_rules_top_level_parser_rejects_trailing_data() -> None:
 
 
 def test_arma3_rules_top_level_parser_raises_eof_on_truncation() -> None:
-    """Arma3Rules.from_rules raises EOFError for truncated assembled data.
-
-    Requirement: WIRE-022
-    """
+    """Arma3Rules.from_rules raises EOFError for truncated assembled data."""
     _expect_raises(
         EOFError,
         lambda: Arma3Rules.from_rules(arma3_rules_mapping(b"\x03")),

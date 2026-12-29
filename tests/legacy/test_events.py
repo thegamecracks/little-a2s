@@ -17,7 +17,7 @@ from little_a2s.events import (
     Visibility,
 )
 from little_a2s.reader import Reader
-from tests.constants import (
+from tests.legacy.constants import (
     A2S_INFO_ARMA3,
     A2S_INFO_COUNTERSTRIKE_SOURCE,
     A2S_INFO_GOLDSOURCE_COUNTERSTRIKE,

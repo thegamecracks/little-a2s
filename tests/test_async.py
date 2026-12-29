@@ -23,7 +23,7 @@ from little_a2s import (
     ClientPacketRules,
     PayloadError,
 )
-from tests.spec._async_helpers import (
+from tests._async_helpers import (
     FakeDatagramTransport,
     UdpServer,
     challenge_payload,
@@ -86,14 +86,8 @@ async def _connected_fake_client(
     return client, transport
 
 
-# ASYNC-001
-
-
 def test_async_client_can_be_constructed_outside_event_loop() -> None:
-    """Constructing AsyncA2S outside a running loop is permitted.
-
-    Requirement: ASYNC-001
-    """
+    """Constructing AsyncA2S outside a running loop is permitted."""
 
     async def connector(client: AsyncA2S) -> None:
         return None
@@ -103,10 +97,7 @@ def test_async_client_can_be_constructed_outside_event_loop() -> None:
 
 
 async def test_operations_from_different_loop_raise_runtime_error() -> None:
-    """Operations invoked from a loop other than the start loop fail.
-
-    Requirement: ASYNC-001
-    """
+    """Operations invoked from a loop other than the start loop fail."""
     client, transport = await _connected_fake_client()
 
     def run_in_other_loop() -> object:
@@ -122,14 +113,8 @@ async def test_operations_from_different_loop_raise_runtime_error() -> None:
     assert transport.closed
 
 
-# ASYNC-002
-
-
 async def test_start_awaits_connector_once_and_uses_transport() -> None:
-    """start() awaits the connector once and records its transport and address.
-
-    Requirement: ASYNC-002
-    """
+    """start() awaits the connector once and records its transport and address."""
     calls = 0
 
     def handler(server: UdpServer, data: bytes, addr: Address) -> None:
@@ -161,10 +146,7 @@ async def test_start_awaits_connector_once_and_uses_transport() -> None:
 
 
 async def test_start_connector_none_means_unconnected() -> None:
-    """A connector returning None creates an unconnected default state.
-
-    Requirement: ASYNC-002
-    """
+    """A connector returning None creates an unconnected default state."""
     holder: dict[str, asyncio.DatagramTransport] = {}
 
     def handler(server: UdpServer, data: bytes, addr: Address) -> None:
@@ -194,10 +176,7 @@ async def test_start_connector_none_means_unconnected() -> None:
 
 
 async def test_start_rolls_back_transport_after_connector_exception() -> None:
-    """A failing connector closes established transport and allows later start.
-
-    Requirement: ASYNC-002
-    """
+    """A failing connector closes established transport and allows later start."""
     first = FakeDatagramTransport()
     second = FakeDatagramTransport()
     calls = 0
@@ -228,10 +207,7 @@ async def test_start_rolls_back_transport_after_connector_exception() -> None:
 
 
 async def test_start_propagates_connector_error_when_rollback_close_fails() -> None:
-    """A rollback close failure is swallowed and the connector error propagates.
-
-    Requirement: ASYNC-002
-    """
+    """A rollback close failure is swallowed and the connector error propagates."""
     first = _FailingCloseTransport(OSError("close failed"))
     second = FakeDatagramTransport()
     calls = 0
@@ -261,10 +237,7 @@ async def test_start_propagates_connector_error_when_rollback_close_fails() -> N
 
 
 async def test_start_without_transport_raises_runtime_error() -> None:
-    """A connector returning without connection_made leaves the client unstarted.
-
-    Requirement: ASYNC-002
-    """
+    """A connector returning without connection_made leaves the client unstarted."""
     transport = FakeDatagramTransport()
     calls = 0
     client: AsyncA2S
@@ -291,14 +264,8 @@ async def test_start_without_transport_raises_runtime_error() -> None:
     await client.close()
 
 
-# ASYNC-003
-
-
 async def test_start_twice_raises_runtime_error() -> None:
-    """Starting an already-started client raises RuntimeError.
-
-    Requirement: ASYNC-003
-    """
+    """Starting an already-started client raises RuntimeError."""
     client, _ = await _connected_fake_client()
     with pytest.raises(RuntimeError):
         await client.start()
@@ -306,10 +273,7 @@ async def test_start_twice_raises_runtime_error() -> None:
 
 
 async def test_async_context_manager_starts_and_returns_client() -> None:
-    """Entering the async context manager calls start() once and returns the client.
-
-    Requirement: ASYNC-003, ASYNC-016
-    """
+    """Entering the async context manager calls start() once and returns the client."""
     transport = FakeDatagramTransport()
     calls = 0
     client: AsyncA2S
@@ -329,16 +293,10 @@ async def test_async_context_manager_starts_and_returns_client() -> None:
     assert transport.closed
 
 
-# ASYNC-004
-
-
 async def test_from_addr_prefers_ipv4_and_connects(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """from_addr chooses the first IPv4 result when preferred.
-
-    Requirement: ASYNC-004
-    """
+    """from_addr chooses the first IPv4 result when preferred."""
 
     def handler(server: UdpServer, data: bytes, addr: Address) -> None:
         server.send(simple(source_info_payload(name="Preferred")), addr)
@@ -383,10 +341,7 @@ async def test_from_addr_prefers_ipv4_and_connects(
 async def test_from_addr_falls_back_when_no_ipv4_result(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """from_addr uses the first result when no IPv4 result exists.
-
-    Requirement: ASYNC-004
-    """
+    """from_addr uses the first result when no IPv4 result exists."""
     async with udp_server() as server:
 
         def fake_getaddrinfo(
@@ -416,10 +371,7 @@ async def test_from_addr_falls_back_when_no_ipv4_result(
 async def test_from_addr_prefer_ipv4_false_uses_first_result(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """from_addr with prefer_ipv4=False uses the first address result.
-
-    Requirement: ASYNC-004
-    """
+    """from_addr with prefer_ipv4=False uses the first address result."""
     async with udp_server() as server:
 
         def fake_getaddrinfo(
@@ -456,10 +408,7 @@ async def test_from_addr_prefer_ipv4_false_uses_first_result(
 async def test_from_addr_no_results_raises_os_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """from_addr raises OSError when resolution returns no addresses.
-
-    Requirement: ASYNC-004
-    """
+    """from_addr raises OSError when resolution returns no addresses."""
     async with udp_server() as server:
 
         def fake_getaddrinfo(
@@ -481,10 +430,7 @@ async def test_from_addr_no_results_raises_os_error(
 
 
 async def test_from_addr_has_no_internal_request_timeout() -> None:
-    """A request on a from_addr client waits until externally timed out.
-
-    Requirement: ASYNC-004, ASYNC-010
-    """
+    """A request on a from_addr client waits until externally timed out."""
     async with udp_server() as server:
         client = AsyncA2S.from_addr("127.0.0.1", server.port)
         await client.start()
@@ -498,14 +444,8 @@ async def test_from_addr_has_no_internal_request_timeout() -> None:
         await client.close()
 
 
-# ASYNC-005
-
-
 async def test_from_ipv4_creates_unconnected_ephemeral_endpoint() -> None:
-    """from_ipv4 binds an ephemeral IPv4 endpoint requiring numeric addresses.
-
-    Requirement: ASYNC-005
-    """
+    """from_ipv4 binds an ephemeral IPv4 endpoint requiring numeric addresses."""
 
     def handler(server: UdpServer, data: bytes, addr: Address) -> None:
         server.send(simple(source_info_payload(name="IPv4")), addr)
@@ -532,10 +472,7 @@ async def test_from_ipv4_creates_unconnected_ephemeral_endpoint() -> None:
 
 
 async def test_from_ipv6_creates_unconnected_ephemeral_endpoint() -> None:
-    """from_ipv6 binds an ephemeral IPv6 endpoint accepting two/four-tuples.
-
-    Requirement: ASYNC-005
-    """
+    """from_ipv6 binds an ephemeral IPv6 endpoint accepting two/four-tuples."""
 
     def handler(server: UdpServer, data: bytes, addr: Address) -> None:
         server.send(simple(source_info_payload(name="IPv6")), addr)
@@ -559,10 +496,7 @@ async def test_from_ipv6_creates_unconnected_ephemeral_endpoint() -> None:
 
 
 async def test_unconnected_ipv6_identity_ignores_flowinfo_and_scopeid() -> None:
-    """IPv6 address identity canonicalizes away flow-info and scope-id.
-
-    Requirement: ASYNC-005, ASYNC-016
-    """
+    """IPv6 address identity canonicalizes away flow-info and scope-id."""
     client, transport = await _connected_fake_client(remote=None)
     try:
         task = asyncio.create_task(client.info(("::1", 27015, 5, 7)))
@@ -590,10 +524,7 @@ async def test_unconnected_ipv6_identity_ignores_flowinfo_and_scopeid() -> None:
 
 
 async def test_unconnected_rejects_invalid_address_forms() -> None:
-    """Unconnected async clients reject invalid address forms before sending.
-
-    Requirement: ASYNC-005
-    """
+    """Unconnected async clients reject invalid address forms before sending."""
     client, transport = await _connected_fake_client(remote=None)
     try:
         invalid_addresses = [
@@ -618,14 +549,8 @@ async def test_unconnected_rejects_invalid_address_forms() -> None:
         await client.close()
 
 
-# ASYNC-006
-
-
 async def test_transport_property_before_connection_and_after_connection_lost() -> None:
-    """The transport property raises before start and after connection_lost.
-
-    Requirement: ASYNC-006, ASYNC-016
-    """
+    """The transport property raises before start and after connection_lost."""
     transport = FakeDatagramTransport()
     client: AsyncA2S
 
@@ -647,10 +572,7 @@ async def test_transport_property_before_connection_and_after_connection_lost() 
 
 
 async def test_transport_cleared_after_clean_close() -> None:
-    """A clean close clears the transport reference.
-
-    Requirement: ASYNC-006, ASYNC-007
-    """
+    """A clean close clears the transport reference."""
     async with udp_server():
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -661,14 +583,8 @@ async def test_transport_cleared_after_clean_close() -> None:
         assert await client.close() is None
 
 
-# ASYNC-007
-
-
 async def test_close_before_start_and_repeated_close_return_none() -> None:
-    """The close method is idempotent before start and after close.
-
-    Requirement: ASYNC-007
-    """
+    """The close method is idempotent before start and after close."""
     transport = FakeDatagramTransport()
     calls = 0
     client: AsyncA2S
@@ -690,10 +606,7 @@ async def test_close_before_start_and_repeated_close_return_none() -> None:
 
 
 async def test_clean_close_fails_active_and_queued_requests_with_connection_error() -> None:
-    """A clean close fails active and queued requests with ConnectionError.
-
-    Requirement: ASYNC-007
-    """
+    """A clean close fails active and queued requests with ConnectionError."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -708,10 +621,7 @@ async def test_clean_close_fails_active_and_queued_requests_with_connection_erro
 
 
 async def test_clean_connection_lost_none_fails_pending_requests() -> None:
-    """connection_lost(None) fails active and queued requests with ConnectionError.
-
-    Requirement: ASYNC-007, ASYNC-016
-    """
+    """connection_lost(None) fails active and queued requests with ConnectionError."""
     client, transport = await _connected_fake_client()
     active = asyncio.create_task(client.info())
     await wait_until(lambda: len(transport.sent) == 1)
@@ -729,10 +639,7 @@ async def test_clean_connection_lost_none_fails_pending_requests() -> None:
 
 
 async def test_connection_lost_exception_fails_pending_and_reraised_once() -> None:
-    """Transport loss exception reaches pending requests and only the first close.
-
-    Requirement: ASYNC-007, ASYNC-016
-    """
+    """Transport loss exception reaches pending requests and only the first close."""
     client, transport = await _connected_fake_client()
     loss = ConnectionResetError("transport lost")
     active = asyncio.create_task(client.info())
@@ -751,14 +658,8 @@ async def test_connection_lost_exception_fails_pending_and_reraised_once() -> No
     assert await client.close() is None
 
 
-# ASYNC-008
-
-
 async def test_request_methods_before_start_raise_runtime_error() -> None:
-    """Request methods before start raise RuntimeError.
-
-    Requirement: ASYNC-008
-    """
+    """Request methods before start raise RuntimeError."""
     calls = 0
 
     async def connector(target: AsyncA2S) -> None:
@@ -774,10 +675,7 @@ async def test_request_methods_before_start_raise_runtime_error() -> None:
 
 
 async def test_requests_after_close_before_reset_raise_runtime_error() -> None:
-    """Request methods after close raise RuntimeError.
-
-    Requirement: ASYNC-008
-    """
+    """Request methods after close raise RuntimeError."""
     client, _ = await _connected_fake_client()
     await client.close()
     for method_name in ("info", "players", "rules"):
@@ -787,10 +685,7 @@ async def test_requests_after_close_before_reset_raise_runtime_error() -> None:
 
 
 async def test_while_closing_request_raises_runtime_error() -> None:
-    """Request methods invoked while close is in progress raise RuntimeError.
-
-    Requirement: ASYNC-008
-    """
+    """Request methods invoked while close is in progress raise RuntimeError."""
     transport = FakeDatagramTransport()
     client: AsyncA2S
 
@@ -811,10 +706,7 @@ async def test_while_closing_request_raises_runtime_error() -> None:
 
 
 async def test_context_manager_reset_even_when_close_raises() -> None:
-    """Context exit resets state even when close re-raises transport loss.
-
-    Requirement: ASYNC-008, ASYNC-016
-    """
+    """Context exit resets state even when close re-raises transport loss."""
     transport = FakeDatagramTransport()
     loss = ConnectionResetError("transport lost")
     client: AsyncA2S
@@ -838,10 +730,7 @@ async def test_context_manager_reset_even_when_close_raises() -> None:
 
 
 async def test_context_manager_resets_state_on_normal_exit() -> None:
-    """A client is not reusable after its context manager exits.
-
-    Requirement: ASYNC-008, ASYNC-016
-    """
+    """A client is not reusable after its context manager exits."""
     transport = FakeDatagramTransport()
     client: AsyncA2S
 
@@ -859,14 +748,8 @@ async def test_context_manager_resets_state_on_normal_exit() -> None:
         await asyncio.wait_for(client.info(("127.0.0.1", 27015)), 0.5)
 
 
-# ASYNC-009
-
-
 async def test_request_methods_send_packets_and_wait_for_events() -> None:
-    """info, players, and rules send their packets and return matching events.
-
-    Requirement: ASYNC-009
-    """
+    """info, players, and rules send their packets and return matching events."""
     seen: list[bytes] = []
 
     def handler(server: UdpServer, data: bytes, addr: Address) -> None:
@@ -902,10 +785,7 @@ async def test_request_methods_send_packets_and_wait_for_events() -> None:
 
 
 async def test_connected_client_forbids_explicit_address() -> None:
-    """A connected client rejects an explicit addr argument with TypeError.
-
-    Requirement: ASYNC-009
-    """
+    """A connected client rejects an explicit addr argument with TypeError."""
     async with udp_server() as server:
         client = AsyncA2S.from_addr("127.0.0.1", server.port)
         async with client:
@@ -916,10 +796,7 @@ async def test_connected_client_forbids_explicit_address() -> None:
 
 
 async def test_unconnected_client_requires_explicit_address() -> None:
-    """An unconnected client requires an explicit addr argument.
-
-    Requirement: ASYNC-009
-    """
+    """An unconnected client requires an explicit addr argument."""
     client = AsyncA2S.from_ipv4()
     await client.start()
     for method_name in ("info", "players", "rules"):
@@ -930,10 +807,7 @@ async def test_unconnected_client_requires_explicit_address() -> None:
 
 
 async def test_goldsource_info_waits_for_goldsource_event() -> None:
-    """Goldsource info() waits for ClientEventGoldsourceInfo and forbids addr.
-
-    Requirement: ASYNC-009
-    """
+    """Goldsource info() waits for ClientEventGoldsourceInfo and forbids addr."""
 
     def handler(server: UdpServer, data: bytes, addr: Address) -> None:
         server.send(simple(goldsource_info_payload(name="GS")), addr)
@@ -949,10 +823,7 @@ async def test_goldsource_info_waits_for_goldsource_event() -> None:
 
 
 async def test_goldsource_client_uses_goldsource_multipart_framing() -> None:
-    """Goldsource multipart responses assemble through the Goldsource client.
-
-    Requirement: ASYNC-009
-    """
+    """Goldsource multipart responses assemble through the Goldsource client."""
 
     def handler(server: UdpServer, data: bytes, addr: Address) -> None:
         payload = goldsource_info_payload(name="GS Multipart")
@@ -967,14 +838,8 @@ async def test_goldsource_client_uses_goldsource_multipart_framing() -> None:
             assert event.name == "GS Multipart"
 
 
-# ASYNC-010
-
-
 async def test_unknown_address_datagrams_ignored_completely() -> None:
-    """Datagrams from an address with no protocol instance are ignored.
-
-    Requirement: ASYNC-010, ASYNC-016
-    """
+    """Datagrams from an address with no protocol instance are ignored."""
     async with udp_server() as server_a, udp_server() as server_b:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1001,10 +866,7 @@ async def test_unknown_address_datagrams_ignored_completely() -> None:
 
 
 async def test_invalid_source_address_datagrams_ignored() -> None:
-    """Datagrams with invalid source addresses are ignored without errors.
-
-    Requirement: ASYNC-010, ASYNC-016
-    """
+    """Datagrams with invalid source addresses are ignored without errors."""
     client, transport = await _connected_fake_client()
     addr = ("127.0.0.1", 27015)
     try:
@@ -1034,10 +896,7 @@ async def test_invalid_source_address_datagrams_ignored() -> None:
 
 
 async def test_duplicate_target_response_is_ignored() -> None:
-    """A late duplicate target response does not replace the first response.
-
-    Requirement: ASYNC-010, ASYNC-014
-    """
+    """A late duplicate target response does not replace the first response."""
     client, transport = await _connected_fake_client()
     addr = ("127.0.0.1", 27015)
     try:
@@ -1053,10 +912,7 @@ async def test_duplicate_target_response_is_ignored() -> None:
 
 
 async def test_known_address_datagrams_processed_while_idle() -> None:
-    """Challenges from a known idle address update state; malformed ones are ignored.
-
-    Requirement: ASYNC-010, ASYNC-011
-    """
+    """Challenges from a known idle address update state; malformed ones are ignored."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1090,10 +946,7 @@ async def test_known_address_datagrams_processed_while_idle() -> None:
 
 
 async def test_unrelated_well_formed_event_ignored_while_waiting() -> None:
-    """Non-challenge events that do not match a pending request are ignored.
-
-    Requirement: ASYNC-010, ASYNC-014
-    """
+    """Non-challenge events that do not match a pending request are ignored."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1109,10 +962,7 @@ async def test_unrelated_well_formed_event_ignored_while_waiting() -> None:
 
 
 async def test_request_waits_without_internal_timeout() -> None:
-    """Requests wait indefinitely until a response, cancellation, or closure.
-
-    Requirement: ASYNC-010
-    """
+    """Requests wait indefinitely until a response, cancellation, or closure."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1127,10 +977,7 @@ async def test_request_waits_without_internal_timeout() -> None:
 
 
 async def test_multipart_response_from_known_address_is_assembled() -> None:
-    """Multiple datagrams from a known address are parsed and assembled.
-
-    Requirement: ASYNC-010
-    """
+    """Multiple datagrams from a known address are parsed and assembled."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1145,14 +992,8 @@ async def test_multipart_response_from_known_address_is_assembled() -> None:
         await client.close()
 
 
-# ASYNC-011
-
-
 async def test_challenge_state_isolated_per_address() -> None:
-    """Each address has its own challenge state.
-
-    Requirement: ASYNC-011
-    """
+    """Each address has its own challenge state."""
     async with udp_server() as server_a, udp_server() as server_b:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1187,10 +1028,7 @@ async def test_challenge_state_isolated_per_address() -> None:
 
 
 async def test_last_challenge_wins_and_is_not_scoped_by_packet_type() -> None:
-    """Idle challenges update shared address state with the last one winning.
-
-    Requirement: ASYNC-011
-    """
+    """Idle challenges update shared address state with the last one winning."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1225,14 +1063,8 @@ async def test_last_challenge_wins_and_is_not_scoped_by_packet_type() -> None:
         await client.close()
 
 
-# ASYNC-012
-
-
 async def test_requests_to_different_addresses_run_concurrently() -> None:
-    """Requests to different addresses may be in flight at the same time.
-
-    Requirement: ASYNC-012
-    """
+    """Requests to different addresses may be in flight at the same time."""
     async with udp_server() as server_a, udp_server() as server_b:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1251,10 +1083,7 @@ async def test_requests_to_different_addresses_run_concurrently() -> None:
 
 
 async def test_different_event_types_run_concurrently_on_one_address() -> None:
-    """Requests for different target event types run concurrently.
-
-    Requirement: ASYNC-012
-    """
+    """Requests for different target event types run concurrently."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1276,10 +1105,7 @@ async def test_different_event_types_run_concurrently_on_one_address() -> None:
 
 
 async def test_same_key_requests_queue_and_active_holds_key_during_retries() -> None:
-    """Same-key requests queue while the active request holds the key.
-
-    Requirement: ASYNC-012, ASYNC-013
-    """
+    """Same-key requests queue while the active request holds the key."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1312,14 +1138,8 @@ async def test_same_key_requests_queue_and_active_holds_key_during_retries() -> 
         await client.close()
 
 
-# ASYNC-013
-
-
 async def test_challenge_retries_all_active_requests_for_address() -> None:
-    """A challenge retries every active awaiting request for that address.
-
-    Requirement: ASYNC-013
-    """
+    """A challenge retries every active awaiting request for that address."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1351,10 +1171,7 @@ async def test_challenge_retries_all_active_requests_for_address() -> None:
 
 
 async def test_challenge_retries_only_matching_address_pending_requests() -> None:
-    """A challenge retries only active requests for its source address.
-
-    Requirement: ASYNC-011, ASYNC-013
-    """
+    """A challenge retries only active requests for its source address."""
     client, transport = await _connected_fake_client(remote=None)
     addr_a = ("127.0.0.1", 27015)
     addr_b = ("127.0.0.1", 27016)
@@ -1387,10 +1204,7 @@ async def test_challenge_retries_only_matching_address_pending_requests() -> Non
 async def test_challenge_limit_three_sends_raises_challenge_error(
     method_name: str,
 ) -> None:
-    """Three challenge responses exhaust the request and raise ChallengeError.
-
-    Requirement: ASYNC-013
-    """
+    """Three challenge responses exhaust the request and raise ChallengeError."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1409,10 +1223,7 @@ async def test_challenge_limit_three_sends_raises_challenge_error(
 
 
 async def test_target_and_challenge_in_same_batch_succeeds_and_updates_state() -> None:
-    """A target event in the same processed batch succeeds and updates challenge.
-
-    Requirement: ASYNC-013, ASYNC-016
-    """
+    """A target event in the same processed batch succeeds and updates challenge."""
     client, transport = await _connected_fake_client(remote=None)
     try:
         address = ("127.0.0.1", 27015)
@@ -1435,14 +1246,8 @@ async def test_target_and_challenge_in_same_batch_succeeds_and_updates_state() -
         await client.close()
 
 
-# ASYNC-014
-
-
 async def test_malformed_datagram_fails_active_requests_and_queued_proceeds() -> None:
-    """Malformed data fails active requests with one PayloadError instance.
-
-    Requirement: ASYNC-014, ASYNC-012
-    """
+    """Malformed data fails active requests with one PayloadError instance."""
     async with udp_server() as server_a, udp_server() as server_b:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1479,10 +1284,7 @@ async def test_malformed_datagram_fails_active_requests_and_queued_proceeds() ->
 
 
 async def test_malformed_datagram_is_atomic_and_later_requests_proceed() -> None:
-    """Malformed parsing leaves protocol state unchanged for later requests.
-
-    Requirement: ASYNC-014
-    """
+    """Malformed parsing leaves protocol state unchanged for later requests."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1514,10 +1316,7 @@ async def test_malformed_datagram_is_atomic_and_later_requests_proceed() -> None
 
 
 async def test_malformed_datagram_after_challenge_fails_active_request() -> None:
-    """A malformed datagram after a challenge fails the active request.
-
-    Requirement: ASYNC-013, ASYNC-014
-    """
+    """A malformed datagram after a challenge fails the active request."""
     client, transport = await _connected_fake_client(remote=None)
     addr = ("127.0.0.1", 27015)
     try:
@@ -1540,10 +1339,7 @@ async def test_malformed_datagram_after_challenge_fails_active_request() -> None
 
 
 async def test_malformed_datagram_ignored_while_idle() -> None:
-    """A malformed datagram with no active request is ignored.
-
-    Requirement: ASYNC-014
-    """
+    """A malformed datagram with no active request is ignored."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1565,14 +1361,8 @@ async def test_malformed_datagram_ignored_while_idle() -> None:
         await client.close()
 
 
-# ASYNC-015
-
-
 async def test_cancel_releases_key_and_wakes_queued_request() -> None:
-    """Canceling an active request releases its key and wakes the queued request.
-
-    Requirement: ASYNC-015, ASYNC-008, ASYNC-012
-    """
+    """Canceling an active request releases its key and wakes the queued request."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1596,10 +1386,7 @@ async def test_cancel_releases_key_and_wakes_queued_request() -> None:
 
 
 async def test_cancel_preserves_state_and_other_pending_challenge_processing() -> None:
-    """Cancellation keeps protocol state and unrelated pending requests alive.
-
-    Requirement: ASYNC-015, ASYNC-011, ASYNC-013
-    """
+    """Cancellation keeps protocol state and unrelated pending requests alive."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1642,10 +1429,7 @@ async def test_cancel_preserves_state_and_other_pending_challenge_processing() -
 
 
 async def test_canceled_request_does_not_retry_on_later_challenge() -> None:
-    """A canceled request sends no further retries when a challenge arrives.
-
-    Requirement: ASYNC-015, ASYNC-011
-    """
+    """A canceled request sends no further retries when a challenge arrives."""
     async with udp_server() as server:
         client = AsyncA2S.from_ipv4()
         await client.start()
@@ -1670,14 +1454,8 @@ async def test_canceled_request_does_not_retry_on_later_challenge() -> None:
         await client.close()
 
 
-# ASYNC-016
-
-
 async def test_connection_lost_none_notifies_active_and_queued_requests() -> None:
-    """connection_lost(None) clears transport and fails pending requests cleanly.
-
-    Requirement: ASYNC-016, ASYNC-006, ASYNC-007
-    """
+    """connection_lost(None) clears transport and fails pending requests cleanly."""
     client, transport = await _connected_fake_client()
     active = asyncio.create_task(client.info())
     await wait_until(lambda: len(transport.sent) == 1)
@@ -1695,10 +1473,7 @@ async def test_connection_lost_none_notifies_active_and_queued_requests() -> Non
 
 
 async def test_connection_lost_exception_delivered_to_first_close() -> None:
-    """connection_lost(exc) clears transport and delivers exc to the first close.
-
-    Requirement: ASYNC-016, ASYNC-006, ASYNC-007
-    """
+    """connection_lost(exc) clears transport and delivers exc to the first close."""
     client, transport = await _connected_fake_client()
     loss = ConnectionResetError("reset")
     active = asyncio.create_task(client.info())
@@ -1720,10 +1495,7 @@ async def test_connection_lost_exception_delivered_to_first_close() -> None:
 
 
 async def test_connection_lost_before_start_and_after_retire_is_noop() -> None:
-    """connection_lost before start or after retirement has no effect.
-
-    Requirement: ASYNC-007, ASYNC-016
-    """
+    """connection_lost before start or after retirement has no effect."""
     transport = FakeDatagramTransport()
     client: AsyncA2S
 
@@ -1739,14 +1511,8 @@ async def test_connection_lost_before_start_and_after_retire_is_noop() -> None:
     assert await client.close() is None
 
 
-# ASYNC-001
-
-
 async def test_transport_property_from_different_loop_raises_runtime_error() -> None:
-    """The transport property enforces event loop affinity.
-
-    Requirement: ASYNC-001
-    """
+    """The transport property enforces event loop affinity."""
     client, _ = await _connected_fake_client()
 
     def access_in_other_loop() -> object:
@@ -1766,10 +1532,7 @@ async def test_transport_property_from_different_loop_raises_runtime_error() -> 
 
 
 async def test_datagram_callback_from_different_loop_is_ignored() -> None:
-    """Datagram callbacks invoked from another running loop are ignored.
-
-    Requirement: ASYNC-001, ASYNC-016
-    """
+    """Datagram callbacks invoked from another running loop are ignored."""
     client, transport = await _connected_fake_client()
     active = asyncio.create_task(client.info())
     await wait_until(lambda: len(transport.sent) == 1)
@@ -1800,14 +1563,8 @@ async def test_datagram_callback_from_different_loop_is_ignored() -> None:
     await client.close()
 
 
-# ASYNC-002, ASYNC-017
-
-
 async def test_failed_start_rolls_back_loop_binding() -> None:
-    """A failed start restores an unbound unstarted client.
-
-    Requirement: ASYNC-002, ASYNC-017
-    """
+    """A failed start restores an unbound unstarted client."""
     transport = FakeDatagramTransport()
     attempts = 0
     client: AsyncA2S
@@ -1837,14 +1594,8 @@ async def test_failed_start_rolls_back_loop_binding() -> None:
     await client.close()
 
 
-# ASYNC-007, ASYNC-017
-
-
 async def test_close_during_start_waits_for_start_to_settle() -> None:
-    """close() during start waits, then closes the client if start succeeds.
-
-    Requirement: ASYNC-007, ASYNC-017
-    """
+    """close() during start waits, then closes the client if start succeeds."""
     transport = FakeDatagramTransport()
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -1871,10 +1622,7 @@ async def test_close_during_start_waits_for_start_to_settle() -> None:
 
 
 async def test_close_during_failed_start_returns_none() -> None:
-    """close() during a failing start waits and then returns None.
-
-    Requirement: ASYNC-007, ASYNC-017
-    """
+    """close() during a failing start waits and then returns None."""
     entered = asyncio.Event()
     release = asyncio.Event()
     client: AsyncA2S
@@ -1899,14 +1647,8 @@ async def test_close_during_failed_start_returns_none() -> None:
         _ = client.transport
 
 
-# ASYNC-008, ASYNC-017
-
-
 async def test_explicit_close_retires_client_and_forbids_restart() -> None:
-    """Explicit close retires the client for future operations.
-
-    Requirement: ASYNC-008, ASYNC-017
-    """
+    """Explicit close retires the client for future operations."""
     client, transport = await _connected_fake_client()
     await client.close()
     assert transport.closed
@@ -1920,10 +1662,7 @@ async def test_explicit_close_retires_client_and_forbids_restart() -> None:
 
 
 async def test_start_and_requests_while_starting_raise_runtime_error() -> None:
-    """Operations during an in-flight start are rejected.
-
-    Requirement: ASYNC-008, ASYNC-017
-    """
+    """Operations during an in-flight start are rejected."""
     transport = FakeDatagramTransport()
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -1950,14 +1689,8 @@ async def test_start_and_requests_while_starting_raise_runtime_error() -> None:
     await client.close()
 
 
-# ASYNC-012, ASYNC-019
-
-
 async def test_same_key_requests_are_granted_in_fifo_order() -> None:
-    """Queued same-key requests are served in FIFO order.
-
-    Requirement: ASYNC-012, ASYNC-019
-    """
+    """Queued same-key requests are served in FIFO order."""
     client, transport = await _connected_fake_client()
     addr = ("127.0.0.1", 27015)
     try:
@@ -1991,10 +1724,7 @@ async def test_same_key_requests_are_granted_in_fifo_order() -> None:
 
 
 async def test_canceling_queued_request_leaves_active_and_fifo_order() -> None:
-    """Canceling a queued request removes it without disturbing the queue.
-
-    Requirement: ASYNC-015, ASYNC-019
-    """
+    """Canceling a queued request removes it without disturbing the queue."""
     client, transport = await _connected_fake_client()
     addr = ("127.0.0.1", 27015)
     try:
@@ -2024,10 +1754,7 @@ async def test_canceling_queued_request_leaves_active_and_fifo_order() -> None:
 
 
 async def test_canceling_queued_request_after_next_slot_granted_preserves_fifo() -> None:
-    """Canceling a queued request after the next slot is granted keeps FIFO order.
-
-    Requirement: ASYNC-015, ASYNC-019
-    """
+    """Canceling a queued request after the next slot is granted keeps FIFO order."""
     client, transport = await _connected_fake_client()
     addr = ("127.0.0.1", 27015)
     try:
@@ -2055,14 +1782,8 @@ async def test_canceling_queued_request_after_next_slot_granted_preserves_fifo()
         await client.close()
 
 
-# ASYNC-007, ASYNC-016
-
-
 async def test_concurrent_close_waits_for_same_teardown_and_reports_loss_once() -> None:
-    """Concurrent close calls wait for one teardown and only first sees loss.
-
-    Requirement: ASYNC-007, ASYNC-016
-    """
+    """Concurrent close calls wait for one teardown and only first sees loss."""
     client, transport = await _connected_fake_client()
     transport.on_close = None
     loss = ConnectionResetError("lost")
@@ -2087,10 +1808,7 @@ async def test_concurrent_close_waits_for_same_teardown_and_reports_loss_once() 
 
 
 async def test_datagrams_ignored_while_closing() -> None:
-    """Datagrams arriving during teardown do not complete pending requests.
-
-    Requirement: ASYNC-007, ASYNC-016
-    """
+    """Datagrams arriving during teardown do not complete pending requests."""
     client, transport = await _connected_fake_client()
     transport.on_close = None
     active = asyncio.create_task(client.info())
@@ -2112,10 +1830,7 @@ async def test_datagrams_ignored_while_closing() -> None:
 
 
 async def test_synchronous_transport_close_exception_retires_and_fails_pending() -> None:
-    """A synchronous transport.close() failure retires client and fails pending.
-
-    Requirement: ASYNC-007, ASYNC-008
-    """
+    """A synchronous transport.close() failure retires client and fails pending."""
     loss = ConnectionResetError("close failed")
     transport = _FailingCloseTransport(loss)
     client: AsyncA2S
@@ -2141,14 +1856,8 @@ async def test_synchronous_transport_close_exception_retires_and_fails_pending()
         await client.start()
 
 
-# ASYNC-016, ASYNC-018
-
-
 async def test_second_connection_made_raises_runtime_error() -> None:
-    """A second connection_made call is rejected without replacing transport.
-
-    Requirement: ASYNC-016, ASYNC-018
-    """
+    """A second connection_made call is rejected without replacing transport."""
     client, transport = await _connected_fake_client()
     other = FakeDatagramTransport()
     with pytest.raises(RuntimeError):

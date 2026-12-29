@@ -17,7 +17,7 @@ from little_a2s import (
     ClientEventRules,
     Reader,
 )
-from tests.spec._arma3_helpers import (
+from tests._arma3_helpers import (
     build_payload,
     chunk_rules,
     escape_encode,
@@ -49,10 +49,7 @@ class _DuplicateChunkMapping(Mapping[bytes, bytes]):
 
 
 def test_from_rules_uses_raw_rule_bytes_for_mapping_and_event() -> None:
-    """Both input forms use raw bytes without UTF-8 decoding ordinary rules.
-
-    Requirement: ARMA-001
-    """
+    """Both input forms use raw bytes without UTF-8 decoding ordinary rules."""
     payload = build_payload(
         version=3,
         overflow=5,
@@ -77,10 +74,7 @@ def test_from_rules_uses_raw_rule_bytes_for_mapping_and_event() -> None:
 
 
 def test_from_rules_rejects_trailing_bytes() -> None:
-    """Top-level rules parsing rejects bytes after the final signature.
-
-    Requirement: ARMA-001, ARMA-010
-    """
+    """Top-level rules parsing rejects bytes after the final signature."""
     payload = build_payload(
         version=3,
         signature_payloads=[b"sig!"],
@@ -93,19 +87,13 @@ def test_from_rules_rejects_trailing_bytes() -> None:
 
 @pytest.mark.parametrize("chunk_data", [b"", b"\x03\x00"])
 def test_from_rules_truncated_data_raises_eof_error(chunk_data: bytes) -> None:
-    """Truncated assembled payloads raise EOFError.
-
-    Requirement: ARMA-001
-    """
+    """Truncated assembled payloads raise EOFError."""
     with pytest.raises(EOFError):
         Arma3Rules.from_rules(chunk_rules(chunk_data))
 
 
 def test_from_rules_malformed_data_raises_value_error_not_assertion_error() -> None:
-    """Malformed mappings raise ValueError, not AssertionError.
-
-    Requirement: ARMA-001, ARMA-004
-    """
+    """Malformed mappings raise ValueError, not AssertionError."""
     rules = {
         b"\x01\x02": MINIMAL_VERSION_3,
         b"\x02\x02": b"\x00",
@@ -117,10 +105,7 @@ def test_from_rules_malformed_data_raises_value_error_not_assertion_error() -> N
 
 
 def test_non_two_byte_rule_keys_are_ignored() -> None:
-    """Ordinary rule keys do not participate in Arma chunk assembly.
-
-    Requirement: ARMA-002
-    """
+    """Ordinary rule keys do not participate in Arma chunk assembly."""
     payload = build_payload(version=3, overflow=7, signature_payloads=())
     rules = rules_for_payload(
         payload,
@@ -139,10 +124,7 @@ def test_non_two_byte_rule_keys_are_ignored() -> None:
 
 
 def test_chunks_are_assembled_independent_of_mapping_order() -> None:
-    """Out-of-order chunk entries assemble in ascending index order.
-
-    Requirement: ARMA-003
-    """
+    """Out-of-order chunk entries assemble in ascending index order."""
     payload = build_payload(
         version=3,
         overflow=9,
@@ -157,10 +139,7 @@ def test_chunks_are_assembled_independent_of_mapping_order() -> None:
 
 
 def test_chunks_are_one_based_and_concatenated_in_index_order() -> None:
-    """Chunk keys encode (current, final) unsigned bytes starting at one.
-
-    Requirement: ARMA-002, ARMA-003
-    """
+    """Chunk keys encode (current, final) unsigned bytes starting at one."""
     payload = build_payload(version=3, overflow=3, signature_payloads=[])
     encoded = escape_encode(payload)
     split = len(encoded) // 2
@@ -180,19 +159,13 @@ def test_chunks_are_one_based_and_concatenated_in_index_order() -> None:
 def test_chunk_assembly_rejects_mappings_without_chunks(
     rules: dict[bytes, bytes],
 ) -> None:
-    """A mapping must contain at least one two-byte chunk entry.
-
-    Requirement: ARMA-004
-    """
+    """A mapping must contain at least one two-byte chunk entry."""
     with pytest.raises(ValueError):  # noqa: PT011
         Arma3Rules.from_rules(rules)
 
 
 def test_chunk_assembly_rejects_disagreeing_final_bytes() -> None:
-    """All chunk entries must agree on the final index byte.
-
-    Requirement: ARMA-004
-    """
+    """All chunk entries must agree on the final index byte."""
     rules = {b"\x01\x02": b"\x03", b"\x02\x03": b"\x00"}
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -200,10 +173,7 @@ def test_chunk_assembly_rejects_disagreeing_final_bytes() -> None:
 
 
 def test_chunk_assembly_rejects_zero_final_index() -> None:
-    """The final index byte must be at least one.
-
-    Requirement: ARMA-004
-    """
+    """The final index byte must be at least one."""
     with pytest.raises(ValueError):  # noqa: PT011
         Arma3Rules.from_rules({b"\x01\x00": MINIMAL_VERSION_3})
 
@@ -216,10 +186,7 @@ def test_chunk_assembly_rejects_zero_final_index() -> None:
     ],
 )
 def test_chunk_assembly_rejects_missing_indices(rules: dict[bytes, bytes]) -> None:
-    """Every index from one through N must be present.
-
-    Requirement: ARMA-004
-    """
+    """Every index from one through N must be present."""
     with pytest.raises(ValueError):  # noqa: PT011
         Arma3Rules.from_rules(rules)
 
@@ -234,19 +201,13 @@ def test_chunk_assembly_rejects_missing_indices(rules: dict[bytes, bytes]) -> No
 def test_chunk_assembly_rejects_indices_outside_range(
     rules: dict[bytes, bytes],
 ) -> None:
-    """Indices zero and N+1 are outside the required 1..N set.
-
-    Requirement: ARMA-004
-    """
+    """Indices zero and N+1 are outside the required 1..N set."""
     with pytest.raises(ValueError):  # noqa: PT011
         Arma3Rules.from_rules(rules)
 
 
 def test_chunk_assembly_rejects_duplicate_chunk_indices() -> None:
-    """A chunk index yielded more than once is malformed.
-
-    Requirement: ARMA-004
-    """
+    """A chunk index yielded more than once is malformed."""
     rules = _DuplicateChunkMapping(
         [
             (b"\x01\x01", MINIMAL_VERSION_3),
@@ -259,10 +220,7 @@ def test_chunk_assembly_rejects_duplicate_chunk_indices() -> None:
 
 
 def test_escape_sequences_translate_in_one_left_to_right_pass() -> None:
-    """All escape sequences decode exactly once without overlapping replacements.
-
-    Requirement: ARMA-005
-    """
+    """All escape sequences decode exactly once without overlapping replacements."""
     translated_hash = b"\x01\x02\x00\xff"
     payload = build_payload(
         version=3,
@@ -278,10 +236,7 @@ def test_escape_sequences_translate_in_one_left_to_right_pass() -> None:
 
 
 def test_escape_translation_passes_other_bytes_through_unchanged() -> None:
-    """Bytes other than escape sequences remain unchanged.
-
-    Requirement: ARMA-005
-    """
+    """Bytes other than escape sequences remain unchanged."""
     hash_bytes = b"\x10\x20\x30\x40"
     payload = build_payload(
         version=3,
@@ -299,20 +254,14 @@ def test_escape_translation_passes_other_bytes_through_unchanged() -> None:
 def test_escape_translation_rejects_incomplete_or_unknown_sequences(
     suffix: bytes,
 ) -> None:
-    """An escape byte followed by an unknown byte or end of data is malformed.
-
-    Requirement: ARMA-005
-    """
+    """An escape byte followed by an unknown byte or end of data is malformed."""
     with pytest.raises(ValueError):  # noqa: PT011
         Arma3Rules.from_rules(chunk_rules(MINIMAL_VERSION_3 + suffix))
 
 
 @pytest.mark.parametrize("version", [0, 1, 4, 255])
 def test_unsupported_payload_versions_raise_value_error(version: int) -> None:
-    """Only payload versions 2 and 3 are defined.
-
-    Requirement: ARMA-006
-    """
+    """Only payload versions 2 and 3 are defined."""
     payload = build_payload(
         version=version,
         overflow=0,
@@ -329,19 +278,13 @@ def test_unsupported_payload_versions_raise_value_error(version: int) -> None:
 def test_payload_truncated_before_version_or_overflow_raises_eof_error(
     payload: bytes,
 ) -> None:
-    """Truncation before version or overflow raises EOFError.
-
-    Requirement: ARMA-006
-    """
+    """Truncation before version or overflow raises EOFError."""
     with pytest.raises(EOFError):
         Arma3Rules.from_rules(chunk_rules(payload))
 
 
 def test_version_2_reads_dlc_and_forces_zero_difficulty() -> None:
-    """Version 2 reads dlc immediately after overflow and has zero difficulty.
-
-    Requirement: ARMA-007
-    """
+    """Version 2 reads dlc immediately after overflow and has zero difficulty."""
     payload = build_payload(
         version=2,
         overflow=8,
@@ -360,10 +303,7 @@ def test_version_2_reads_dlc_and_forces_zero_difficulty() -> None:
 
 
 def test_version_3_reads_dlc_and_difficulty_and_preserves_unknown_bits() -> None:
-    """Version 3 reads dlc then difficulty and preserves unknown flag bits.
-
-    Requirement: ARMA-007
-    """
+    """Version 3 reads dlc then difficulty and preserves unknown flag bits."""
     dlc = 0x8005
     difficulty = 0x0175
     hashes = [0x11111111, 0x22222222, 0x33333333]
@@ -396,10 +336,7 @@ def test_dlc_hashes_count_includes_unnamed_dlc_bits(
     dlc: int,
     hashes: list[int],
 ) -> None:
-    """dlc_hashes contains one uint32 for every set bit, named or not.
-
-    Requirement: ARMA-008
-    """
+    """dlc_hashes contains one uint32 for every set bit, named or not."""
     payload = build_payload(
         version=3,
         dlc=dlc,
@@ -413,10 +350,7 @@ def test_dlc_hashes_count_includes_unnamed_dlc_bits(
 
 
 def test_mod_count_zero_is_valid() -> None:
-    """A payload with no mod records parses successfully.
-
-    Requirement: ARMA-009
-    """
+    """A payload with no mod records parses successfully."""
     payload = build_payload(
         version=3,
         mods=(),
@@ -430,10 +364,7 @@ def test_mod_count_zero_is_valid() -> None:
 
 
 def test_mod_records_parse_hash_dlc_steam_id_and_name() -> None:
-    """Mod records parse all four fields and replacement-decode names.
-
-    Requirement: ARMA-009
-    """
+    """Mod records parse all four fields and replacement-decode names."""
     first = mod_record(
         hash_=0xDEADBEEF,
         dlc=True,
@@ -474,10 +405,7 @@ def test_mod_records_parse_hash_dlc_steam_id_and_name() -> None:
 
 @pytest.mark.parametrize("length", [1, 2, 3, 4, 5, 6, 7, 8])
 def test_mod_steam_id_lengths_one_through_eight_are_valid(length: int) -> None:
-    """The low nibble accepts every Steam ID byte length from 1 through 8.
-
-    Requirement: ARMA-009
-    """
+    """The low nibble accepts every Steam ID byte length from 1 through 8."""
     steam_id_bytes = b"\x88\x77\x66\x55\x44\x33\x22\x11"[:length]
     steam_id = int.from_bytes(steam_id_bytes, "little")
     record = mod_record(
@@ -507,10 +435,7 @@ def test_mod_steam_id_lengths_one_through_eight_are_valid(length: int) -> None:
 
 @pytest.mark.parametrize("length_byte", [0x00, 0x09, 0x0F, 0x2A, 0x2F])
 def test_mod_invalid_steam_id_length_raises_value_error(length_byte: int) -> None:
-    """Steam ID low-nibble lengths outside 1..8 raise ValueError.
-
-    Requirement: ARMA-009
-    """
+    """Steam ID low-nibble lengths outside 1..8 raise ValueError."""
     length = length_byte & 0x0F
     record = mod_record(
         hash_=0x11223344,
@@ -541,10 +466,7 @@ def test_mod_invalid_steam_id_length_raises_value_error(length_byte: int) -> Non
     ],
 )
 def test_mod_truncation_raises_eof_error(record: bytes) -> None:
-    """Truncation inside a mod record raises EOFError.
-
-    Requirement: ARMA-009
-    """
+    """Truncation inside a mod record raises EOFError."""
     payload = build_payload(
         version=3,
         mods=[record],
@@ -556,10 +478,7 @@ def test_mod_truncation_raises_eof_error(record: bytes) -> None:
 
 
 def test_mod_name_decodes_utf8_with_replacement() -> None:
-    """Invalid UTF-8 in mod names is replaced rather than raising.
-
-    Requirement: ARMA-009
-    """
+    """Invalid UTF-8 in mod names is replaced rather than raising."""
     record = mod_record(
         hash_=0xDEADBEEF,
         dlc=False,
@@ -579,10 +498,7 @@ def test_mod_name_decodes_utf8_with_replacement() -> None:
 
 
 def test_arma3_mod_from_reader_consumes_exactly_one_record() -> None:
-    """The nested mod parser leaves following bytes on the reader.
-
-    Requirement: ARMA-009
-    """
+    """The nested mod parser leaves following bytes on the reader."""
     record = mod_record(
         hash_=0xDEADBEEF,
         dlc=True,
@@ -604,10 +520,7 @@ def test_arma3_mod_from_reader_consumes_exactly_one_record() -> None:
 
 
 def test_arma3_mod_from_reader_rejects_invalid_length() -> None:
-    """The nested mod parser enforces the Steam ID length range.
-
-    Requirement: ARMA-009
-    """
+    """The nested mod parser enforces the Steam ID length range."""
     record = b"\x00\x00\x00\x00\x00\x00"
 
     with pytest.raises(ValueError):  # noqa: PT011
@@ -615,10 +528,7 @@ def test_arma3_mod_from_reader_rejects_invalid_length() -> None:
 
 
 def test_signature_count_zero_is_valid() -> None:
-    """A payload with no signatures parses successfully.
-
-    Requirement: ARMA-010
-    """
+    """A payload with no signatures parses successfully."""
     payload = build_payload(
         version=3,
         signature_payloads=(),
@@ -631,10 +541,7 @@ def test_signature_count_zero_is_valid() -> None:
 
 
 def test_signatures_parse_and_decode_utf8_with_replacement() -> None:
-    """Each signature is a varchar1 byte string decoded with replacement.
-
-    Requirement: ARMA-010
-    """
+    """Each signature is a varchar1 byte string decoded with replacement."""
     payload = build_payload(
         version=3,
         signature_payloads=[b"key1", b"\xffkey", b""],
@@ -654,10 +561,7 @@ def test_signatures_parse_and_decode_utf8_with_replacement() -> None:
     ],
 )
 def test_signature_truncation_raises_eof_error(payload: bytes) -> None:
-    """Missing or short signature fields raise EOFError.
-
-    Requirement: ARMA-010
-    """
+    """Missing or short signature fields raise EOFError."""
     with pytest.raises(EOFError):
         Arma3Rules.from_rules(rules_for_payload(payload))
 
@@ -673,10 +577,7 @@ def test_bytes_after_signatures_raise_value_error(
     signature_payloads: tuple[bytes, ...],
     trailing: bytes,
 ) -> None:
-    """Any bytes remaining after the signatures are malformed.
-
-    Requirement: ARMA-010
-    """
+    """Any bytes remaining after the signatures are malformed."""
     payload = build_payload(
         version=3,
         signature_payloads=signature_payloads,
@@ -688,10 +589,7 @@ def test_bytes_after_signatures_raise_value_error(
 
 
 def test_v2_without_description_sets_none() -> None:
-    """A version 2 payload with no trailing bytes has no description.
-
-    Requirement: ARMA-014
-    """
+    """A version 2 payload with no trailing bytes has no description."""
     payload = build_payload(
         version=2,
         signature_payloads=(b"key!",),
@@ -716,10 +614,7 @@ def test_dayz_v2_decodes_optional_server_description(
     description: bytes,
     expected: str,
 ) -> None:
-    """DayZ v2 payloads expose one replacement-decoded varchar1 description.
-
-    Requirement: ARMA-014
-    """
+    """DayZ v2 payloads expose one replacement-decoded varchar1 description."""
     payload = build_payload(
         version=2,
         signature_payloads=(b"key!",),
@@ -734,10 +629,7 @@ def test_dayz_v2_decodes_optional_server_description(
 
 
 def test_v3_has_no_description_and_rejects_trailing() -> None:
-    """Version 3 payloads always have description None and reject trailing bytes.
-
-    Requirement: ARMA-010, ARMA-014
-    """
+    """Version 3 payloads always have description None and reject trailing bytes."""
     payload = build_payload(
         version=3,
         signature_payloads=(),
@@ -750,10 +642,7 @@ def test_v3_has_no_description_and_rejects_trailing() -> None:
 
 @pytest.mark.parametrize("trailing", [b"\xff", b"\x02x"])
 def test_dayz_v2_short_description_raises_eof_error(trailing: bytes) -> None:
-    """A DayZ description whose declared body is short raises EOFError.
-
-    Requirement: ARMA-014
-    """
+    """A DayZ description whose declared body is short raises EOFError."""
     payload = build_payload(
         version=2,
         signature_payloads=(),
@@ -768,10 +657,7 @@ def test_dayz_v2_short_description_raises_eof_error(trailing: bytes) -> None:
 def test_dayz_v2_extra_bytes_after_description_raise_value_error(
     trailing: bytes,
 ) -> None:
-    """Bytes after a complete DayZ description raise ValueError.
-
-    Requirement: ARMA-014
-    """
+    """Bytes after a complete DayZ description raise ValueError."""
     payload = build_payload(
         version=2,
         signature_payloads=(),
@@ -783,10 +669,7 @@ def test_dayz_v2_extra_bytes_after_description_raise_value_error(
 
 
 def test_arma3_dlc_flag_members_and_values() -> None:
-    """Arma3DLC is an IntFlag with the defined member values.
-
-    Requirement: ARMA-011
-    """
+    """Arma3DLC is an IntFlag with the defined member values."""
     expected = {
         "KART": 0x1,
         "MARKSMEN": 0x2,
@@ -812,10 +695,7 @@ def test_arma3_dlc_flag_members_and_values() -> None:
 
 @pytest.mark.parametrize("value", [0x2000, 0x8000, 0xA000, 0xFFFF])
 def test_arma3_dlc_preserves_unknown_bits(value: int) -> None:
-    """Unknown bits within the 16-bit field remain present in the flag value.
-
-    Requirement: ARMA-011
-    """
+    """Unknown bits within the 16-bit field remain present in the flag value."""
     flag = Arma3DLC(value)
 
     assert int(flag) == value
@@ -842,10 +722,7 @@ def test_difficulty_from_int_decodes_bitfields(
     n: int,
     expected: tuple[int, int, bool, bool, bool],
 ) -> None:
-    """Arma3Difficulty.from_int decodes the documented bit fields.
-
-    Requirement: ARMA-012
-    """
+    """Arma3Difficulty.from_int decodes the documented bit fields."""
     parsed = Arma3Difficulty.from_int(n)
     (
         difficulty,
@@ -864,19 +741,13 @@ def test_difficulty_from_int_decodes_bitfields(
 
 @pytest.mark.parametrize("n", [-1, -256, 0x10000, 0x10001])
 def test_difficulty_from_int_rejects_out_of_range_values(n: int) -> None:
-    """Values below zero or above 0xFFFF raise ValueError.
-
-    Requirement: ARMA-012
-    """
+    """Values below zero or above 0xFFFF raise ValueError."""
     with pytest.raises(ValueError):  # noqa: PT011
         Arma3Difficulty.from_int(n)
 
 
 def test_difficulty_from_int_accepts_both_endpoints() -> None:
-    """Both zero and 0xFFFF are valid inputs.
-
-    Requirement: ARMA-012
-    """
+    """Both zero and 0xFFFF are valid inputs."""
     low = Arma3Difficulty.from_int(0)
     high = Arma3Difficulty.from_int(0xFFFF)
 
@@ -887,10 +758,7 @@ def test_difficulty_from_int_accepts_both_endpoints() -> None:
 
 
 def test_arma3_value_objects_expose_documented_fields() -> None:
-    """The Arma 3 value objects expose the documented field reference.
-
-    Requirement: ARMA-013
-    """
+    """The Arma 3 value objects expose the documented field reference."""
     difficulty = Arma3Difficulty(
         difficulty=1,
         skill=2,
@@ -952,10 +820,7 @@ def test_arma3_value_objects_expose_documented_fields() -> None:
 
 
 def test_arma3_value_objects_are_keyword_only_and_slotted() -> None:
-    """Arma 3 dataclasses take keyword-only fields and have no __dict__.
-
-    Requirement: ARMA-013
-    """
+    """Arma 3 dataclasses take keyword-only fields and have no __dict__."""
     difficulty = Arma3Difficulty(
         difficulty=0,
         skill=0,
@@ -981,10 +846,7 @@ def test_arma3_value_objects_are_keyword_only_and_slotted() -> None:
 
 
 def test_arma3_rules_is_mutable_and_retains_collections() -> None:
-    """Arma3Rules is slotted, mutable, and keeps caller-supplied collections.
-
-    Requirement: ARMA-013
-    """
+    """Arma3Rules is slotted, mutable, and keeps caller-supplied collections."""
     hashes = [1]
     mods = [Arma3Mod(hash=1, dlc=False, steam_id=2, name="")]
     signatures = ["key"]
@@ -1008,10 +870,7 @@ def test_arma3_rules_is_mutable_and_retains_collections() -> None:
 
 
 def test_arma3_mod_and_difficulty_are_frozen_hashable_value_objects() -> None:
-    """Arma3Mod and Arma3Difficulty are frozen, equal by field, and hashable.
-
-    Requirement: ARMA-013
-    """
+    """Arma3Mod and Arma3Difficulty are frozen, equal by field, and hashable."""
     mod = Arma3Mod(hash=1, dlc=False, steam_id=2, name="mod")
     same_mod = Arma3Mod(hash=1, dlc=False, steam_id=2, name="mod")
     other_mod = Arma3Mod(hash=1, dlc=False, steam_id=2, name="other")
@@ -1043,10 +902,7 @@ def test_arma3_mod_and_difficulty_are_frozen_hashable_value_objects() -> None:
 
 
 def test_arma3_rules_collection_fields_are_annotated_as_sequence() -> None:
-    """Arma3Rules collection fields use Sequence annotations.
-
-    Requirement: ARMA-013
-    """
+    """Arma3Rules collection fields use Sequence annotations."""
     hints = get_type_hints(Arma3Rules)
 
     assert get_origin(hints["dlc_hashes"]) is Sequence

@@ -540,18 +540,12 @@ VALID_ARMA3_V2 = b"\x02\x00\x00\x00\x00\x00"
 
 @pytest.mark.parametrize("name", PUBLIC_EXPORTS)
 def test_public_exports_are_present(name: str) -> None:
-    """The documented top-level public API names are exported.
-
-    Requirement: API-001
-    """
+    """The documented top-level public API names are exported."""
     assert hasattr(little_a2s, name), f"little_a2s.{name} is missing"
 
 
 def test_version_is_valid_for_installed_distribution() -> None:
-    """The package version matches the installed distribution and is non-empty.
-
-    Requirement: API-001
-    """
+    """The package version matches the installed distribution and is non-empty."""
     version = little_a2s.__version__
     assert isinstance(version, str)
     assert version != ""
@@ -560,10 +554,7 @@ def test_version_is_valid_for_installed_distribution() -> None:
 
 
 def test_module_entry_point_is_executable() -> None:
-    """The package can be invoked through python -m little_a2s.
-
-    Requirement: API-001
-    """
+    """The package can be invoked through python -m little_a2s."""
     result = subprocess.run(
         [sys.executable, "-m", "little_a2s", "--help"],
         capture_output=True,
@@ -576,10 +567,7 @@ def test_module_entry_point_is_executable() -> None:
 
 @pytest.mark.parametrize("enum_cls", list(EXPECTED_ENUMS))
 def test_enum_members_and_values(enum_cls: type[Any]) -> None:
-    """Enums expose exactly the documented members and integer values.
-
-    Requirement: API-001
-    """
+    """Enums expose exactly the documented members and integer values."""
     expected = EXPECTED_ENUMS[enum_cls]
     actual = {member.name: member.value for member in enum_cls}
     assert actual == expected
@@ -591,10 +579,7 @@ def test_enum_members_and_values(enum_cls: type[Any]) -> None:
 
 @pytest.mark.parametrize("cls", ALL_DATACLASSES)
 def test_dataclass_fields_match_field_reference(cls: type[Any]) -> None:
-    """Exported dataclasses expose the documented field names, defaults, and types.
-
-    Requirement: API-001, API-002, API-005
-    """
+    """Exported dataclasses expose the documented field names, defaults, and types."""
     assert dataclasses.is_dataclass(cls)
     fields = dataclasses.fields(cls)
     assert {field.name for field in fields} == EXPECTED_FIELDS[cls]
@@ -628,10 +613,7 @@ def test_dataclass_fields_match_field_reference(cls: type[Any]) -> None:
 
 
 def test_concrete_client_packet_fixed_fields() -> None:
-    """Concrete client packets have fixed non-init header and payload fields.
-
-    Requirement: API-001, API-006
-    """
+    """Concrete client packets have fixed non-init header and payload fields."""
     expected: dict[type[Any], tuple[bytes, bytes]] = {
         ClientPacketInfo: (
             b"\xff\xff\xff\xff\x54",
@@ -652,10 +634,7 @@ def test_concrete_client_packet_fixed_fields() -> None:
 
 
 def test_event_base_classes_are_slotted_markers() -> None:
-    """Event and ClientEvent are plain slotted marker base classes.
-
-    Requirement: API-002, API-003
-    """
+    """Event and ClientEvent are plain slotted marker base classes."""
     for cls in (Event, ClientEvent):
         assert not dataclasses.is_dataclass(cls)
         assert cls.__dict__["__slots__"] == ()
@@ -671,10 +650,7 @@ def test_event_base_classes_are_slotted_markers() -> None:
 
 @pytest.mark.parametrize("cls", ALL_DATACLASSES)
 def test_exported_dataclasses_are_keyword_only_and_slotted(cls: type[Any]) -> None:
-    """Every exported dataclass is keyword-only and has no instance __dict__.
-
-    Requirement: API-002
-    """
+    """Every exported dataclass is keyword-only and has no instance __dict__."""
     signature = inspect.signature(cls)
     assert all(
         parameter.kind is inspect.Parameter.KEYWORD_ONLY
@@ -686,20 +662,14 @@ def test_exported_dataclasses_are_keyword_only_and_slotted(cls: type[Any]) -> No
 
 @pytest.mark.parametrize("cls", ALL_DATACLASSES)
 def test_dataclass_equality_is_field_based(cls: type[Any]) -> None:
-    """Exported dataclasses compare equal by field values.
-
-    Requirement: API-002
-    """
+    """Exported dataclasses compare equal by field values."""
     left = cls(**_sample_kwargs(cls))
     right = cls(**_sample_kwargs(cls))
     assert left == right
 
 
 def test_dataclass_equality_distinguishes_field_values() -> None:
-    """Exported dataclasses compare unequal when a field differs.
-
-    Requirement: API-002
-    """
+    """Exported dataclasses compare unequal when a field differs."""
     assert Player(index=1, name="a", score=0, duration=1.0) != Player(
         index=2,
         name="a",
@@ -718,10 +688,7 @@ def test_dataclass_equality_distinguishes_field_values() -> None:
 
 @pytest.mark.parametrize("cls", FROZEN_DATACLASSES)
 def test_non_collection_dataclasses_are_frozen_and_hashable(cls: type[Any]) -> None:
-    """Non-collection exported dataclasses are frozen and hashable by value.
-
-    Requirement: API-003
-    """
+    """Non-collection exported dataclasses are frozen and hashable by value."""
     instance = cls(**_sample_kwargs(cls))
     assert cls.__dataclass_params__.frozen is True
 
@@ -734,10 +701,7 @@ def test_non_collection_dataclasses_are_frozen_and_hashable(cls: type[Any]) -> N
 
 
 def test_collection_dataclasses_are_mutable_slotted_and_keyword_only() -> None:
-    """Collection-bearing dataclasses are mutable, slotted, and keyword-only.
-
-    Requirement: API-004
-    """
+    """Collection-bearing dataclasses are mutable, slotted, and keyword-only."""
     for cls in COLLECTION_DATACLASSES:
         assert cls.__dataclass_params__.frozen is False
         assert all(
@@ -761,10 +725,7 @@ def test_collection_dataclasses_are_mutable_slotted_and_keyword_only() -> None:
 
 
 def test_collection_dataclass_annotations_use_immutable_interfaces() -> None:
-    """Collection fields are annotated with Sequence or Mapping interfaces.
-
-    Requirement: API-004
-    """
+    """Collection fields are annotated with Sequence or Mapping interfaces."""
     expected = {
         ClientEventPlayers: {"players": (Sequence, (Player,))},
         ClientEventRules: {"rules": (Mapping, (bytes, bytes))},
@@ -783,10 +744,7 @@ def test_collection_dataclass_annotations_use_immutable_interfaces() -> None:
 
 
 def test_collection_dataclasses_retain_backing_collections() -> None:
-    """Constructors retain caller-supplied collections without copying them.
-
-    Requirement: API-004, API-005
-    """
+    """Constructors retain caller-supplied collections without copying them."""
     player_list = [Player(index=1, name="p", score=0, duration=0.0)]
     players = ClientEventPlayers(players=player_list)
     assert players.players is player_list
@@ -813,10 +771,7 @@ def test_collection_dataclasses_retain_backing_collections() -> None:
 
 
 def test_manual_construction_does_not_validate_or_enforce_types() -> None:
-    """Manual public dataclass construction performs no extra validation.
-
-    Requirement: API-005
-    """
+    """Manual public dataclass construction performs no extra validation."""
     bad_index: Any = "not-int"
     bad_name: Any = 123
     bad_score: Any = None
@@ -847,10 +802,7 @@ def test_manual_construction_does_not_validate_or_enforce_types() -> None:
 
 
 def test_multipart_response_is_mutable_and_slotted() -> None:
-    """MultiPartResponse is keyword-only, slotted, and mutable.
-
-    Requirement: API-005
-    """
+    """MultiPartResponse is keyword-only, slotted, and mutable."""
     assert MultiPartResponse.__dataclass_params__.frozen is False
     assert all(
         parameter.kind is inspect.Parameter.KEYWORD_ONLY
@@ -875,10 +827,7 @@ def test_multipart_response_is_mutable_and_slotted() -> None:
 
 
 def test_client_packet_bytes_representation() -> None:
-    """Client packets serialize header, payload, and signed challenge bytes.
-
-    Requirement: API-006
-    """
+    """Client packets serialize header, payload, and signed challenge bytes."""
     packet = ClientPacket(header=b"H", payload=b"P", challenge=0x01020304)
     assert bytes(packet) == b"HP\x04\x03\x02\x01"
 
@@ -903,10 +852,7 @@ def test_client_packet_bytes_representation() -> None:
 
 
 def test_client_event_players_sequence_protocol() -> None:
-    """ClientEventPlayers implements Sequence over its players field.
-
-    Requirement: API-006
-    """
+    """ClientEventPlayers implements Sequence over its players field."""
     first_player = Player(index=1, name="one", score=1, duration=1.0)
     second_player = Player(index=2, name="two", score=2, duration=2.0)
     event = ClientEventPlayers(players=[first_player, second_player])
@@ -920,10 +866,7 @@ def test_client_event_players_sequence_protocol() -> None:
 
 
 def test_client_event_rules_mapping_protocol_and_decode() -> None:
-    """ClientEventRules implements Mapping and strict UTF-8 decode.
-
-    Requirement: API-006
-    """
+    """ClientEventRules implements Mapping and strict UTF-8 decode."""
     event = ClientEventRules(
         rules={b"name": b"value", b"numeric": b"42"},
     )
@@ -947,10 +890,7 @@ def test_client_event_rules_mapping_protocol_and_decode() -> None:
 
 
 def test_exception_hierarchy() -> None:
-    """Library exceptions have the documented inheritance relationships.
-
-    Requirement: API-007
-    """
+    """Library exceptions have the documented inheritance relationships."""
     assert issubclass(Error, Exception)
     assert issubclass(PayloadError, ValueError)
     assert issubclass(PayloadError, Error)
@@ -963,10 +903,7 @@ def test_exception_hierarchy() -> None:
 
 
 def test_protocol_translates_malformed_data_to_payload_error() -> None:
-    """Protocol rejects malformed datagrams with PayloadError, not raw parse errors.
-
-    Requirement: API-008
-    """
+    """Protocol rejects malformed datagrams with PayloadError, not raw parse errors."""
     malformed_datagrams = [
         b"",
         b"\x00\x00\x00\x00",
@@ -988,10 +925,7 @@ def test_protocol_translates_malformed_data_to_payload_error() -> None:
 
 
 def test_reader_and_arma3_retain_standard_parse_errors() -> None:
-    """Reader and Arma 3 parsing retain their documented standard exceptions.
-
-    Requirement: API-008, API-012
-    """
+    """Reader and Arma 3 parsing retain their documented standard exceptions."""
     with pytest.raises(EOFError):
         Reader(b"").read(1)
     with pytest.raises(EOFError):
@@ -1012,10 +946,7 @@ def test_reader_and_arma3_retain_standard_parse_errors() -> None:
 
 
 def test_sync_client_translates_malformed_datagram_to_payload_error() -> None:
-    """Client raises PayloadError for malformed responses from the request address.
-
-    Requirement: API-008
-    """
+    """Client raises PayloadError for malformed responses from the request address."""
     server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     server.bind(("127.0.0.1", 0))
     server.settimeout(2.0)
@@ -1038,10 +969,7 @@ def test_sync_client_translates_malformed_datagram_to_payload_error() -> None:
 
 
 def test_misused_api_arguments_raise_type_error() -> None:
-    """Misused API arguments raise TypeError.
-
-    Requirement: API-009
-    """
+    """Misused API arguments raise TypeError."""
     invalid_reader: Any = object()
     with pytest.raises(TypeError):
         Reader(invalid_reader)
@@ -1067,10 +995,7 @@ def test_misused_api_arguments_raise_type_error() -> None:
 
 
 def test_lifecycle_misuse_raises_runtime_error() -> None:
-    """Lifecycle misuse raises RuntimeError.
-
-    Requirement: API-009
-    """
+    """Lifecycle misuse raises RuntimeError."""
 
     async def check() -> None:
         async def connector(_client: AsyncA2S) -> None:
@@ -1086,10 +1011,7 @@ def test_lifecycle_misuse_raises_runtime_error() -> None:
 def test_network_failures_retain_timeout_or_os_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Network and resolution failures retain TimeoutError or OSError.
-
-    Requirement: API-009
-    """
+    """Network and resolution failures retain TimeoutError or OSError."""
     blackhole = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     blackhole.bind(("127.0.0.1", 0))
     try:
@@ -1108,10 +1030,7 @@ def test_network_failures_retain_timeout_or_os_error(
 
 
 def test_filter_type_is_lazy_and_preserves_order() -> None:
-    """filter_type lazily yields matching elements in iteration order.
-
-    Requirement: API-010
-    """
+    """filter_type lazily yields matching elements in iteration order."""
     consumed: list[int] = []
 
     def source() -> Iterator[int]:
@@ -1133,10 +1052,7 @@ def test_filter_type_is_lazy_and_preserves_order() -> None:
 
 
 def test_first_and_last_return_matching_elements_or_none() -> None:
-    """First and last return the first/last matching element or None.
-
-    Requirement: API-010
-    """
+    """First and last return the first/last matching element or None."""
     values: list[object] = [1, "a", 2, b"b", 3]
     assert first(int, values) == 1
     assert last(int, values) == 3
@@ -1149,10 +1065,7 @@ def test_first_and_last_return_matching_elements_or_none() -> None:
 
 
 def test_utilities_propagate_iteration_errors() -> None:
-    """filter_type, first, and last propagate exceptions from iteration.
-
-    Requirement: API-010
-    """
+    """filter_type, first, and last propagate exceptions from iteration."""
 
     def failing_iterator() -> Iterator[object]:
         yield "not an int"
@@ -1167,10 +1080,7 @@ def test_utilities_propagate_iteration_errors() -> None:
 
 
 def test_mapping_equality_ignores_insertion_order() -> None:
-    """Rule mapping equality and items follow mapping semantics, not insertion order.
-
-    Requirement: API-011
-    """
+    """Rule mapping equality and items follow mapping semantics, not insertion order."""
     left = ClientEventRules(rules={b"a": b"1", b"b": b"2"})
     right = ClientEventRules(rules={b"b": b"2", b"a": b"1"})
     assert left == right
@@ -1179,10 +1089,7 @@ def test_mapping_equality_ignores_insertion_order() -> None:
 
 
 def test_top_level_challenge_parser_consumes_and_rejects_trailing() -> None:
-    """ClientEventChallenge.from_reader consumes a complete challenge payload.
-
-    Requirement: API-012
-    """
+    """ClientEventChallenge.from_reader consumes a complete challenge payload."""
     reader = Reader(struct.pack("<i", -12345))
     event = ClientEventChallenge.from_reader(reader)
     assert event.challenge == -12345
@@ -1195,10 +1102,7 @@ def test_top_level_challenge_parser_consumes_and_rejects_trailing() -> None:
 
 
 def test_top_level_source_info_parser_consumes_and_rejects_trailing() -> None:
-    """ClientEventInfo.from_reader consumes complete Source INFO payloads.
-
-    Requirement: API-012
-    """
+    """ClientEventInfo.from_reader consumes complete Source INFO payloads."""
     reader = Reader(_source_info_payload())
     event = ClientEventInfo.from_reader(reader)
     assert event.protocol == 0x11
@@ -1243,10 +1147,7 @@ def test_top_level_source_info_parser_consumes_and_rejects_trailing() -> None:
 
 
 def test_nested_extra_info_consumes_only_its_record() -> None:
-    """ExtraInfo.from_reader leaves enclosing bytes on the supplied reader.
-
-    Requirement: API-012
-    """
+    """ExtraInfo.from_reader leaves enclosing bytes on the supplied reader."""
     data = (
         struct.pack("<H", 27015)
         + struct.pack("<Q", 0x1122334455667788)
@@ -1271,10 +1172,7 @@ def test_nested_extra_info_consumes_only_its_record() -> None:
 
 
 def test_top_level_goldsource_info_parser_consumes_and_rejects_trailing() -> None:
-    """ClientEventGoldsourceInfo.from_reader consumes complete Goldsource INFO.
-
-    Requirement: API-012
-    """
+    """ClientEventGoldsourceInfo.from_reader consumes complete Goldsource INFO."""
     reader = Reader(_goldsource_info_payload())
     event = ClientEventGoldsourceInfo.from_reader(reader)
     assert event.address == "127.0.0.1:27015"
@@ -1324,10 +1222,7 @@ def test_top_level_goldsource_info_parser_consumes_and_rejects_trailing() -> Non
 
 
 def test_nested_goldsource_mod_consumes_only_its_record() -> None:
-    """GoldsourceMod.from_reader leaves enclosing fields on the reader.
-
-    Requirement: API-012
-    """
+    """GoldsourceMod.from_reader leaves enclosing fields on the reader."""
     record = _goldsource_mod_record()
     reader = Reader(record + b"enclosing")
     mod = GoldsourceMod.from_reader(reader)
@@ -1348,10 +1243,7 @@ def test_nested_goldsource_mod_consumes_only_its_record() -> None:
 
 
 def test_top_level_players_parser_consumes_and_rejects_trailing() -> None:
-    """ClientEventPlayers.from_reader consumes complete players payloads.
-
-    Requirement: API-012
-    """
+    """ClientEventPlayers.from_reader consumes complete players payloads."""
     reader = Reader(_players_payload([(1, "Alice", -5, 1.5)]))
     event = ClientEventPlayers.from_reader(reader)
     assert list(event) == [
@@ -1371,10 +1263,7 @@ def test_top_level_players_parser_consumes_and_rejects_trailing() -> None:
 
 
 def test_top_level_rules_parser_consumes_and_rejects_trailing() -> None:
-    """ClientEventRules.from_reader consumes complete rules payloads.
-
-    Requirement: API-012
-    """
+    """ClientEventRules.from_reader consumes complete rules payloads."""
     reader = Reader(_rules_payload([(b"raw\xff", b"value"), (b"a", b"1"), (b"a", b"2")]))
     event = ClientEventRules.from_reader(reader)
     assert event.rules == {b"raw\xff": b"value", b"a": b"2"}
@@ -1392,10 +1281,7 @@ def test_top_level_rules_parser_consumes_and_rejects_trailing() -> None:
 
 
 def test_top_level_arma3_rules_parser_consumes_and_rejects_trailing() -> None:
-    """Arma3Rules.from_rules consumes assembled rules and rejects trailing data.
-
-    Requirement: API-012
-    """
+    """Arma3Rules.from_rules consumes assembled rules and rejects trailing data."""
     parsed = Arma3Rules.from_rules(_arma3_rules_mapping(VALID_ARMA3_V2))
     assert parsed.version == 2
     assert parsed.overflow == 0
@@ -1424,10 +1310,7 @@ def test_top_level_arma3_rules_parser_consumes_and_rejects_trailing() -> None:
 
 
 def test_nested_arma3_mod_consumes_only_its_record() -> None:
-    """Arma3Mod.from_reader leaves enclosing fields on the reader.
-
-    Requirement: API-012
-    """
+    """Arma3Mod.from_reader leaves enclosing fields on the reader."""
     reader = Reader(_arma3_mod_record(dlc=True) + b"enclosing")
     mod = Arma3Mod.from_reader(reader)
     assert mod == Arma3Mod(
@@ -1447,10 +1330,7 @@ def test_nested_arma3_mod_consumes_only_its_record() -> None:
 
 
 def test_arma3_difficulty_from_int_decodes_and_validates_range() -> None:
-    """Arma3Difficulty.from_int decodes bitfields and rejects out-of-range input.
-
-    Requirement: API-012
-    """
+    """Arma3Difficulty.from_int decodes bitfields and rejects out-of-range input."""
     value = 0b1_11111_111
     difficulty = Arma3Difficulty.from_int(value)
     assert difficulty == Arma3Difficulty(
@@ -1474,19 +1354,13 @@ def test_arma3_difficulty_from_int_decodes_and_validates_range() -> None:
 
 
 def test_base_client_event_has_no_from_reader() -> None:
-    """The base ClientEvent does not define a from_reader parser seam.
-
-    Requirement: API-012
-    """
+    """The base ClientEvent does not define a from_reader parser seam."""
     assert not hasattr(ClientEvent, "from_reader")
     assert not hasattr(Event, "from_reader")
 
 
 def test_runtime_constraints_metadata_and_loop_agnostic_protocol() -> None:
-    """Runtime supports Python 3.11+, has no dependencies, and protocol is sans-I/O.
-
-    Requirement: RUNTIME-001
-    """
+    """Runtime supports Python 3.11+, has no dependencies, and protocol is sans-I/O."""
     assert sys.version_info >= (3, 11)
     metadata = importlib.metadata.metadata("little-a2s")
     requires_python = metadata["Requires-Python"]
@@ -1505,10 +1379,7 @@ def test_runtime_constraints_metadata_and_loop_agnostic_protocol() -> None:
 
 
 def test_sync_client_constructor_timeout_defaults() -> None:
-    """Synchronous client constructors default timeout to 3.0.
-
-    Requirement: RUNTIME-002
-    """
+    """Synchronous client constructors default timeout to 3.0."""
     for cls in (A2S, A2SGoldsource):
         for method_name in ("from_addr", "from_ipv4", "from_ipv6"):
             signature = inspect.signature(getattr(cls, method_name))
@@ -1516,10 +1387,7 @@ def test_sync_client_constructor_timeout_defaults() -> None:
 
 
 def test_cli_timeout_default_is_one_second() -> None:
-    """The CLI uses a default timeout of 1.0 seconds.
-
-    Requirement: RUNTIME-002
-    """
+    """The CLI uses a default timeout of 1.0 seconds."""
     blackhole = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     blackhole.bind(("127.0.0.1", 0))
     host, port = blackhole.getsockname()

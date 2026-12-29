@@ -49,10 +49,7 @@ def _respond_named_info(name: str) -> Handler:
 
 
 def test_client_uses_udp_datagram_socket() -> None:
-    """Clients use UDP datagram sockets for request/response traffic.
-
-    Requirement: CLIENT-001
-    """
+    """Clients use UDP datagram sockets for request/response traffic."""
     with UDPServer(_respond_info) as server:
         sock = make_client_socket()
         with A2S(sock) as client:
@@ -117,10 +114,7 @@ def test_request_methods_send_packets_and_return_events(
     response_payload: bytes,
     event_cls: type[object],
 ) -> None:
-    """Request methods accept positional addr and send corresponding packets.
-
-    Requirement: CLIENT-002
-    """
+    """Request methods accept positional addr and send corresponding packets."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         assert data is not None
@@ -138,10 +132,7 @@ def test_request_methods_send_packets_and_return_events(
 def test_constructor_rejects_non_datagram_socket(
     client_cls: type[A2S | A2SGoldsource],
 ) -> None:
-    """Constructors require a socket whose type is SOCK_DGRAM.
-
-    Requirement: CLIENT-003
-    """
+    """Constructors require a socket whose type is SOCK_DGRAM."""
     stream_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         with pytest.raises(TypeError):
@@ -154,10 +145,7 @@ def test_constructor_rejects_non_datagram_socket(
 def test_context_manager_owns_socket_and_has_no_close_method(
     client_cls: type[A2S | A2SGoldsource],
 ) -> None:
-    """The client owns and closes the supplied socket; there is no close().
-
-    Requirement: CLIENT-003
-    """
+    """The client owns and closes the supplied socket; there is no close()."""
     sock = make_client_socket()
     client = client_cls(sock)
 
@@ -170,10 +158,7 @@ def test_context_manager_owns_socket_and_has_no_close_method(
 
 
 def test_connected_socket_inferred_from_getpeername_and_forbids_addr() -> None:
-    """A connected socket provides the default address and forbids addr=.
-
-    Requirement: CLIENT-004
-    """
+    """A connected socket provides the default address and forbids addr=."""
     with UDPServer(_respond_info) as server:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.settimeout(0.5)
@@ -188,10 +173,7 @@ def test_connected_socket_inferred_from_getpeername_and_forbids_addr() -> None:
 
 
 def test_unconnected_socket_requires_explicit_addr() -> None:
-    """An unconnected socket requires an explicit request address.
-
-    Requirement: CLIENT-004
-    """
+    """An unconnected socket requires an explicit request address."""
     with A2S.from_ipv4(timeout=0.5) as client:
         with pytest.raises(TypeError):
             client.info()
@@ -202,10 +184,7 @@ def test_unconnected_socket_requires_explicit_addr() -> None:
 
 
 def test_other_getpeername_error_propagates_from_construction() -> None:
-    """Non-ENOTCONN errors from getpeername propagate from construction.
-
-    Requirement: CLIENT-004
-    """
+    """Non-ENOTCONN errors from getpeername propagate from construction."""
 
     class FailingPeerSocket(socket.socket):
         def getpeername(self) -> tuple:
@@ -221,10 +200,7 @@ def test_other_getpeername_error_propagates_from_construction() -> None:
 
 
 def test_from_addr_raises_oserror_when_resolution_is_empty(monkeypatch: pytest.MonkeyPatch) -> None:
-    """from_addr raises OSError when resolution returns no addresses.
-
-    Requirement: CLIENT-005
-    """
+    """from_addr raises OSError when resolution returns no addresses."""
 
     def fake_getaddrinfo(*args: object, **kwargs: object) -> list[tuple]:
         assert args or kwargs
@@ -244,10 +220,7 @@ def test_from_addr_v4_preference_and_udp_resolution(
     prefer_ipv4: bool,  # noqa: FBT001
     expected_name: str,
 ) -> None:
-    """from_addr resolves for UDP and selects IPv4 first only when preferred.
-
-    Requirement: CLIENT-005
-    """
+    """from_addr resolves for UDP and selects IPv4 first only when preferred."""
     calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
 
     with (
@@ -294,10 +267,7 @@ def test_from_addr_v4_preference_and_udp_resolution(
 
 
 def test_from_addr_timeout_semantics_and_default() -> None:
-    """from_addr passes timeout directly to socket.settimeout with default 3.0.
-
-    Requirement: CLIENT-005
-    """
+    """from_addr passes timeout directly to socket.settimeout with default 3.0."""
     assert inspect.signature(A2S.from_addr).parameters["timeout"].default == 3.0
 
     with UDPServer() as server:
@@ -314,10 +284,7 @@ def test_from_addr_timeout_semantics_and_default() -> None:
 
 
 def test_from_ipv4_and_ipv6_create_family_specific_unconnected_sockets() -> None:
-    """from_ipv4/from_ipv6 create unconnected UDP sockets for their family.
-
-    Requirement: CLIENT-006
-    """
+    """from_ipv4/from_ipv6 create unconnected UDP sockets for their family."""
     with (
         UDPServer(_respond_info) as v4_server,
         UDPServer(_respond_named_info("v6"), family=socket.AF_INET6) as v6_server,
@@ -332,10 +299,7 @@ def test_from_ipv4_and_ipv6_create_family_specific_unconnected_sockets() -> None
 
 
 def test_family_constructors_default_timeout_and_settimeout_semantics() -> None:
-    """from_ipv4/from_ipv6 use timeout=3.0 and pass timeout directly to socket.
-
-    Requirement: CLIENT-006
-    """
+    """from_ipv4/from_ipv6 use timeout=3.0 and pass timeout directly to socket."""
     assert inspect.signature(A2S.from_ipv4).parameters["timeout"].default == 3.0
     assert inspect.signature(A2S.from_ipv6).parameters["timeout"].default == 3.0
 
@@ -351,10 +315,7 @@ def test_family_constructors_default_timeout_and_settimeout_semantics() -> None:
 
 
 def test_unconnected_rejects_hostname_before_sending() -> None:
-    """Unconnected clients reject hostnames rather than resolving them.
-
-    Requirement: CLIENT-007
-    """
+    """Unconnected clients reject hostnames rather than resolving them."""
     with UDPServer() as server:
         with A2S.from_ipv4(timeout=0.1) as client, pytest.raises((TypeError, ValueError)):
             client.info(("localhost", server.address[1]))
@@ -363,10 +324,7 @@ def test_unconnected_rejects_hostname_before_sending() -> None:
 
 
 def test_unconnected_rejects_invalid_address_forms() -> None:
-    """Invalid address forms raise TypeError or ValueError before sending.
-
-    Requirement: CLIENT-007
-    """
+    """Invalid address forms raise TypeError or ValueError before sending."""
     with UDPServer() as server:
         port = server.address[1]
         invalid_addresses = [
@@ -390,10 +348,7 @@ def test_unconnected_rejects_invalid_address_forms() -> None:
 
 
 def test_unconnected_accepts_ipv4_and_ipv6_address_forms() -> None:
-    """Unconnected clients accept numeric IPv4 and IPv6 address forms.
-
-    Requirement: CLIENT-007
-    """
+    """Unconnected clients accept numeric IPv4 and IPv6 address forms."""
     with (
         UDPServer(_respond_info) as v4_server,
         UDPServer(_respond_named_info("v6"), family=socket.AF_INET6) as v6_server,
@@ -410,10 +365,7 @@ def test_unconnected_accepts_ipv4_and_ipv6_address_forms() -> None:
 
 
 def test_ipv6_address_identity_ignores_flowinfo_and_scopeid() -> None:
-    """IPv6 flow-info/scope-id aliases share canonical host+port identity.
-
-    Requirement: CLIENT-007, CLIENT-009, CLIENT-014
-    """
+    """IPv6 flow-info/scope-id aliases share canonical host+port identity."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         request_number = len(server.requests)
@@ -436,10 +388,7 @@ def test_ipv6_address_identity_ignores_flowinfo_and_scopeid() -> None:
 
 
 def test_socket_timeout_raises_timeout_error() -> None:
-    """A socket timeout while waiting raises TimeoutError.
-
-    Requirement: CLIENT-008
-    """
+    """A socket timeout while waiting raises TimeoutError."""
     with (
         UDPServer() as server,
         A2S.from_ipv4(timeout=0.05) as client,
@@ -449,10 +398,7 @@ def test_socket_timeout_raises_timeout_error() -> None:
 
 
 def test_malformed_datagram_from_request_address_raises_payload_error() -> None:
-    """Malformed datagrams from the requested address raise PayloadError.
-
-    Requirement: CLIENT-008
-    """
+    """Malformed datagrams from the requested address raise PayloadError."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         assert data is not None
@@ -467,10 +413,7 @@ def test_malformed_datagram_from_request_address_raises_payload_error() -> None:
 
 
 def test_unrelated_event_from_request_address_is_ignored_while_waiting() -> None:
-    """Non-target, non-challenge events are ignored and waiting continues.
-
-    Requirement: CLIENT-008, CLIENT-011, CLIENT-012
-    """
+    """Non-target, non-challenge events are ignored and waiting continues."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         assert data is not None
@@ -487,10 +430,7 @@ def test_unrelated_event_from_request_address_is_ignored_while_waiting() -> None
 
 
 def test_unknown_source_datagram_is_dropped_before_protocol_lookup() -> None:
-    """Datagrams from an unknown source are dropped without affecting a request.
-
-    Requirement: CLIENT-008, CLIENT-014
-    """
+    """Datagrams from an unknown source are dropped without affecting a request."""
     intruder = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     intruder.bind(("127.0.0.1", 0))
     try:
@@ -511,10 +451,7 @@ def test_unknown_source_datagram_is_dropped_before_protocol_lookup() -> None:
 
 
 def test_known_nonrequest_source_datagram_is_dropped_before_protocol_lookup() -> None:
-    """Malformed background traffic from a known non-request address is dropped.
-
-    Requirement: CLIENT-008, CLIENT-014
-    """
+    """Malformed background traffic from a known non-request address is dropped."""
 
     def handler_b(server: UDPServer, data: bytes, peer: tuple) -> None:
         assert data is not None
@@ -538,10 +475,7 @@ def test_known_nonrequest_source_datagram_is_dropped_before_protocol_lookup() ->
 
 
 def test_send_failure_propagates_oserror() -> None:
-    """Socket send failures propagate as OSError.
-
-    Requirement: CLIENT-008
-    """
+    """Socket send failures propagate as OSError."""
     sock = make_client_socket()
     client = A2S(sock)
     sock.close()
@@ -553,10 +487,7 @@ def test_send_failure_propagates_oserror() -> None:
 
 
 def test_receive_failure_propagates_oserror() -> None:
-    """Socket receive failures propagate as OSError.
-
-    Requirement: CLIENT-008
-    """
+    """Socket receive failures propagate as OSError."""
     placeholder = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     placeholder.bind(("127.0.0.1", 0))
     unused_port = placeholder.getsockname()[1]
@@ -569,10 +500,7 @@ def test_receive_failure_propagates_oserror() -> None:
 
 
 def test_challenge_persists_for_later_requests_to_same_address() -> None:
-    """A successful challenge persists in later requests to the same address.
-
-    Requirement: CLIENT-009
-    """
+    """A successful challenge persists in later requests to the same address."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         request_number = len(server.requests)
@@ -595,10 +523,7 @@ def test_challenge_persists_for_later_requests_to_same_address() -> None:
 
 
 def test_all_challenges_raise_challenge_error_after_three_sends() -> None:
-    """A request sends at most three times and then raises ChallengeError.
-
-    Requirement: CLIENT-010
-    """
+    """A request sends at most three times and then raises ChallengeError."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         del data
@@ -614,10 +539,7 @@ def test_all_challenges_raise_challenge_error_after_three_sends() -> None:
 
 
 def test_target_event_after_two_challenges_succeeds_on_third_send() -> None:
-    """A request can succeed on its third send after two challenges.
-
-    Requirement: CLIENT-010
-    """
+    """A request can succeed on its third send after two challenges."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         del data
@@ -639,10 +561,7 @@ def test_target_event_after_two_challenges_succeeds_on_third_send() -> None:
 
 
 def test_target_event_returns_immediately_processing_one_datagram() -> None:
-    """The client processes one datagram at a time and returns a target immediately.
-
-    Requirement: CLIENT-011
-    """
+    """The client processes one datagram at a time and returns a target immediately."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         assert data is not None
@@ -657,10 +576,7 @@ def test_target_event_returns_immediately_processing_one_datagram() -> None:
 
 
 def test_malformed_datagram_is_atomic_and_subsequent_requests_proceed() -> None:
-    """Malformed datagrams raise PayloadError without corrupting protocol state.
-
-    Requirement: CLIENT-012
-    """
+    """Malformed datagrams raise PayloadError without corrupting protocol state."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         selector = data[4] if len(data) > 4 else None
@@ -693,10 +609,7 @@ def test_malformed_datagram_is_atomic_and_subsequent_requests_proceed() -> None:
 
 
 def test_context_manager_supports_sequential_requests_and_closes_socket() -> None:
-    """Context managers return the client, allow sequential requests, and close.
-
-    Requirement: CLIENT-013
-    """
+    """Context managers return the client, allow sequential requests, and close."""
 
     def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
         selector = data[4] if len(data) > 4 else None
@@ -725,10 +638,7 @@ def test_context_manager_supports_sequential_requests_and_closes_socket() -> Non
 
 
 def test_context_manager_does_not_suppress_body_exceptions_and_closes_socket() -> None:
-    """Exiting the context manager closes the socket without suppressing errors.
-
-    Requirement: CLIENT-013
-    """
+    """Exiting the context manager closes the socket without suppressing errors."""
     sock = make_client_socket()
     with pytest.raises(RuntimeError), A2S(sock):
         raise RuntimeError("body failure")
@@ -737,10 +647,7 @@ def test_context_manager_does_not_suppress_body_exceptions_and_closes_socket() -
 
 
 def test_protocol_challenge_state_is_isolated_per_address() -> None:
-    """One unconnected client keeps independent challenges per address.
-
-    Requirement: CLIENT-014
-    """
+    """One unconnected client keeps independent challenges per address."""
 
     def make_handler(challenge_value: int, name: str) -> Handler:
         def handler(server: UDPServer, data: bytes, peer: tuple) -> None:
@@ -772,10 +679,7 @@ def test_protocol_challenge_state_is_isolated_per_address() -> None:
 
 
 def test_background_challenge_does_not_mutate_another_address_state() -> None:
-    """Background traffic from another known address never mutates its state.
-
-    Requirement: CLIENT-014, CLIENT-008
-    """
+    """Background traffic from another known address never mutates its state."""
 
     def handler_b(server: UDPServer, data: bytes, peer: tuple) -> None:
         selector = data[4] if len(data) > 4 else None
@@ -809,10 +713,7 @@ def test_background_challenge_does_not_mutate_another_address_state() -> None:
 
 
 def test_multipart_state_is_isolated_per_address_and_background_parts_are_dropped() -> None:
-    """Multipart state is per address and background parts never mutate it.
-
-    Requirement: CLIENT-014, CLIENT-008
-    """
+    """Multipart state is per address and background parts never mutate it."""
     payload_a = source_info_payload(name="a")
     payload_fresh = source_info_payload(name="fresh")
     payload_background = source_info_payload(name="background")

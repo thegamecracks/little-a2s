@@ -67,7 +67,7 @@ def _all_good_responses() -> dict[str, bytes]:
     ],
 )
 def test_invalid_addresses_are_usage_errors(addr: str, capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-001."""
+    """Test the documented behavior."""
     result = invoke_cli(
         capsys,
         "--no-info",
@@ -85,7 +85,7 @@ def test_invalid_addresses_are_usage_errors(addr: str, capsys: pytest.CaptureFix
 
 @pytest.mark.parametrize("port", ["1", "65535"])
 def test_valid_port_boundaries_are_accepted(port: str, capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-001."""
+    """Test the documented behavior."""
     result = invoke_cli(
         capsys,
         "--no-info",
@@ -101,7 +101,7 @@ def test_valid_port_boundaries_are_accepted(port: str, capsys: pytest.CaptureFix
 
 
 def test_ipv6_literal_uses_last_colon(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-001."""
+    """Test the documented behavior."""
     with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as sock:
         sock.bind(("::1", 0))
         port = sock.getsockname()[1]
@@ -123,7 +123,7 @@ def test_ipv6_literal_uses_last_colon(capsys: pytest.CaptureFixture[str]) -> Non
 def test_all_sections_disabled_short_circuits_before_resolution(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-002."""
+    """Test the documented behavior."""
     result = invoke_cli(
         capsys,
         "--no-info",
@@ -145,7 +145,7 @@ def test_all_sections_disabled_prints_empty_or_null_by_format(
     expected: str | None,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-002."""
+    """Test the documented behavior."""
     with LoopbackServer(_all_good_responses()) as server:
         result = invoke_cli(
             capsys,
@@ -167,7 +167,7 @@ def test_all_sections_disabled_prints_empty_or_null_by_format(
 
 
 def test_sections_requested_in_order_by_default(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-002."""
+    """Test the documented behavior."""
     with LoopbackServer(_all_good_responses()) as server:
         result = invoke_cli(capsys, "-f", "json", server.addressee)
 
@@ -194,7 +194,7 @@ def test_no_flag_disables_section(
     expected_sections: list[str],
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-002."""
+    """Test the documented behavior."""
     with LoopbackServer(_all_good_responses()) as server:
         result = invoke_cli(capsys, flag, "-f", "json", server.addressee)
 
@@ -210,7 +210,7 @@ def test_no_flag_disables_section(
 def test_goldsource_selects_goldsource_multipart_and_info_parsing(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-003."""
+    """Test the documented behavior."""
     payload = goldsource_info_payload(name="Goldsource Multipart")
     with LoopbackServer({"info": goldsource_multipart(payload)}) as server:
         result = invoke_cli(
@@ -233,7 +233,7 @@ def test_goldsource_selects_goldsource_multipart_and_info_parsing(
 
 
 def test_goldsource_json_info_includes_nested_mod(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-003, CLI-009."""
+    """Test the documented behavior."""
     mod = ("http://mod.test/", "http://dl.test/", 7, 12345, 1, 0)
     payload = goldsource_info_payload(
         address="127.0.0.1:27016",
@@ -292,7 +292,7 @@ def test_goldsource_json_info_includes_nested_mod(capsys: pytest.CaptureFixture[
 def test_strict_aborts_on_first_failure_with_empty_stdout(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-003, CLI-006."""
+    """Test the documented behavior."""
     responses = {
         "info": _simple_info(),
         "players": simple_response(b"\x7f"),
@@ -312,7 +312,7 @@ def test_invalid_timeout_values_are_usage_errors(
     timeout: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-003."""
+    """Test the documented behavior."""
     result = invoke_cli(
         capsys,
         "--no-info",
@@ -329,7 +329,7 @@ def test_invalid_timeout_values_are_usage_errors(
 
 
 def test_default_timeout_is_one_second(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-003."""
+    """Test the documented behavior."""
     with LoopbackServer() as server:
         start = time.monotonic()
         result = invoke_cli(
@@ -353,7 +353,7 @@ def test_verbose_increases_logging(
     capsys: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Requirement: CLI-003."""
+    """Test the documented behavior."""
     with LoopbackServer(_all_good_responses()) as server:
         caplog.clear()
         baseline = invoke_cli(
@@ -384,7 +384,7 @@ def test_verbose_increases_logging(
 
 
 def test_output_format_selection_and_streams(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-004, CLI-007."""
+    """Test the documented behavior."""
     with LoopbackServer(_all_good_responses()) as server:
         default = invoke_cli(capsys, server.addressee)
         text = invoke_cli(capsys, "-f", "text", server.addressee)
@@ -403,7 +403,7 @@ def test_output_format_selection_and_streams(capsys: pytest.CaptureFixture[str])
 
 
 def test_format_none_stdout_empty_even_on_failure(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-004, CLI-007."""
+    """Test the documented behavior."""
     malformed = simple_response(b"\x7f")
     with LoopbackServer({"info": malformed, "players": malformed, "rules": malformed}) as server:
         result = invoke_cli(capsys, "-f", "none", "--timeout", "0.5", server.addressee)
@@ -414,7 +414,7 @@ def test_format_none_stdout_empty_even_on_failure(capsys: pytest.CaptureFixture[
 
 
 def test_resolution_prefers_ipv4(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-005."""
+    """Test the documented behavior."""
     host = "cli-conformance.invalid"
     calls: list[tuple[str, int, float, bool, bool]] = []
     with LoopbackServer({"info": _simple_info()}) as server:
@@ -456,7 +456,7 @@ def test_resolution_prefers_ipv4(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_requested_timeout_applies_to_query(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-003, CLI-005, CLI-006."""
+    """Test the documented behavior."""
     with LoopbackServer() as server:
         start = time.monotonic()
         result = invoke_cli(
@@ -481,7 +481,7 @@ def test_requested_timeout_applies_to_query(capsys: pytest.CaptureFixture[str]) 
 
 
 def test_nonstrict_failure_logs_and_continues(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-006."""
+    """Test the documented behavior."""
     responses = {
         "info": _simple_info(),
         "players": simple_response(b"\x7f"),
@@ -501,7 +501,7 @@ def test_nonstrict_failure_logs_and_continues(capsys: pytest.CaptureFixture[str]
 
 
 def test_nonstrict_all_failures_exit_zero(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-006."""
+    """Test the documented behavior."""
     malformed = simple_response(b"\x7f")
     with LoopbackServer({"info": malformed, "players": malformed, "rules": malformed}) as server:
         result = invoke_cli(capsys, "--timeout", "0.5", "-f", "json", server.addressee)
@@ -522,7 +522,7 @@ def test_resolution_failure_exit_behavior(
     expected_returncode: int,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-006."""
+    """Test the documented behavior."""
     args = ["--timeout", "0.5", "-f", "json", *extra_args, "256.256.256.256:27015"]
 
     result = invoke_cli(capsys, *args)
@@ -536,7 +536,7 @@ def test_resolution_failure_exit_behavior(
 
 
 def test_json_top_level_keys_and_null_sections(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-008."""
+    """Test the documented behavior."""
     responses = {
         "info": simple_response(b"\x7f"),
         "players": _simple_players(),
@@ -564,7 +564,7 @@ def test_json_top_level_keys_and_null_sections(capsys: pytest.CaptureFixture[str
 def test_json_info_mirrors_source_fields_with_enums_and_nullable_extra(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-008, CLI-009."""
+    """Test the documented behavior."""
     extra_data = struct.pack("<H", 27015) + b"tag1,tag2\x00"
     payload = source_info_payload(
         protocol=17,
@@ -619,7 +619,7 @@ def test_json_info_mirrors_source_fields_with_enums_and_nullable_extra(
 
 
 def test_json_players_lists_fields(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-010."""
+    """Test the documented behavior."""
     players = [
         (1, "Alice", -5, 12.5),
         (2, "Bob", 7, 0.0),
@@ -638,7 +638,7 @@ def test_json_players_lists_fields(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_json_empty_players_is_empty_list(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-010."""
+    """Test the documented behavior."""
     with LoopbackServer({"players": _simple_players([])}) as server:
         result = invoke_cli(capsys, "--no-info", "--no-rules", "-f", "json", server.addressee)
 
@@ -647,7 +647,7 @@ def test_json_empty_players_is_empty_list(capsys: pytest.CaptureFixture[str]) ->
 
 
 def test_json_rules_utf8_strings(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-011."""
+    """Test the documented behavior."""
     rules = [
         (b"alpha", b"beta"),
         ("ключ".encode(), "значение".encode()),
@@ -667,7 +667,7 @@ def test_json_rules_utf8_strings(capsys: pytest.CaptureFixture[str]) -> None:
 def test_json_rules_invalid_utf8_escapes_all_names_and_values(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-011."""
+    """Test the documented behavior."""
     rules = [
         (b"plain", b"ascii"),
         (b"caf\xc3\xa9", b"na\xc3\xafve"),
@@ -687,7 +687,7 @@ def test_json_rules_invalid_utf8_escapes_all_names_and_values(
 
 
 def test_text_headings_for_selected_sections(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-012."""
+    """Test the documented behavior."""
     with LoopbackServer(_all_good_responses()) as server:
         full = invoke_cli(capsys, "-f", "text", server.addressee)
         without_rules = invoke_cli(capsys, "--no-rules", "-f", "text", server.addressee)
@@ -703,7 +703,7 @@ def test_text_headings_for_selected_sections(capsys: pytest.CaptureFixture[str])
 
 
 def test_text_omits_failed_section(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-006, CLI-012."""
+    """Test the documented behavior."""
     responses = {
         "info": simple_response(b"\x7f"),
         "players": _simple_players(),
@@ -720,7 +720,7 @@ def test_text_omits_failed_section(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_text_escapes_newlines_and_controls(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-012."""
+    """Test the documented behavior."""
     responses = {
         "info": simple_response(source_info_payload(name="Info\nName")),
         "players": simple_response(
@@ -754,7 +754,7 @@ def test_text_escapes_newlines_and_controls(capsys: pytest.CaptureFixture[str]) 
 
 
 def test_text_rules_valid_utf8_not_escaped(capsys: pytest.CaptureFixture[str]) -> None:
-    """Requirement: CLI-012."""
+    """Test the documented behavior."""
     rules = [(b"caf\xc3\xa9", b"na\xc3\xafve")]
     with LoopbackServer({"rules": _simple_rules(rules)}) as server:
         result = invoke_cli(capsys, "--no-info", "--no-players", "-f", "text", server.addressee)
@@ -768,7 +768,7 @@ def test_text_rules_valid_utf8_not_escaped(capsys: pytest.CaptureFixture[str]) -
 def test_text_rules_invalid_utf8_escapes_all_names_and_values(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Requirement: CLI-012."""
+    """Test the documented behavior."""
     rules = [
         (b"plain", b"ascii"),
         (b"caf\xc3\xa9", b"na\xc3\xafve"),
@@ -795,10 +795,7 @@ def test_module_entrypoint_wiring_in_process(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The module entrypoint imports and invokes main() when run as __main__.
-
-    Requirement: CLI-001, CLI-002
-    """
+    """The module entrypoint imports and invokes main() when run as __main__."""
     module = importlib.import_module("little_a2s.__main__")
     assert callable(module.main)
     monkeypatch.delitem(sys.modules, "little_a2s.__main__")
@@ -823,7 +820,7 @@ def test_module_entrypoint_wiring_in_process(
 
 
 def test_module_entrypoint_no_request_short_circuit() -> None:
-    """Requirement: CLI-002."""
+    """Test the documented behavior."""
     result = run_cli_subprocess(
         "--no-info",
         "--no-players",
@@ -839,7 +836,7 @@ def test_module_entrypoint_no_request_short_circuit() -> None:
 
 
 def test_module_entrypoint_usage_error() -> None:
-    """Requirement: CLI-001."""
+    """Test the documented behavior."""
     result = run_cli_subprocess(
         "--no-info",
         "--no-players",
@@ -855,7 +852,7 @@ def test_module_entrypoint_usage_error() -> None:
 
 
 def test_module_entrypoint_strict_failure_exit_code() -> None:
-    """Requirement: CLI-003, CLI-006."""
+    """Test the documented behavior."""
     with LoopbackServer({"info": simple_response(b"\x7f")}) as server:
         result = run_cli_subprocess(
             "--strict",

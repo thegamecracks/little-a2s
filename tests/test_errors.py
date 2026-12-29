@@ -420,10 +420,7 @@ def test_concrete_exception_contract(
     attributes: dict[str, object],
     bases: tuple[type[Exception], ...],
 ) -> None:
-    """Concrete exceptions preserve bases, messages, attributes, and pickling.
-
-    Requirement: API-007, API-009
-    """
+    """Concrete exceptions preserve bases, messages, attributes, and pickling."""
     exc = exc_type(*args)
 
     assert str(exc) == message
@@ -443,9 +440,6 @@ def test_concrete_exception_contract(
 
 
 def test_challenge_error_default_and_custom_messages() -> None:
-    """ChallengeError provides its default message while accepting a custom one.
-
-    Requirement: API-007
-    """
+    """ChallengeError provides its default message while accepting a custom one."""
     assert str(ChallengeError()) == "Server responded with too many challenges"
     assert str(ChallengeError("custom")) == "custom"
