@@ -25,8 +25,7 @@ all changes before committing. When finishing a Python change, also run
 
 Load the `testing` skill before writing or changing tests. Current tests live
 under `tests/`, and older regression tests live under `tests/legacy/`. Both
-suites run by default and must pass. Tests must not be weakened with `xfail`,
-`skip`, or implementation-conditional assertions.
+suites run by default and must pass.
 
 Tests use only these public seams:
 
