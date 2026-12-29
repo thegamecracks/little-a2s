@@ -370,10 +370,18 @@ def test_unconnected_rejects_invalid_address_forms() -> None:
     with UDPServer() as server:
         port = server.address[1]
         invalid_addresses = [
+            "127.0.0.1:27015",
             (),
             ("127.0.0.1",),
+            (123, port),
             ("127.0.0.1", "not-a-port"),
+            ("127.0.0.1", 65536),
             ("127.0.0.1", port, 0),
+            ("127.0.0.1", port, 0, 0),
+            ("::1", port, "not-an-int", 0),
+            ("::1", port, 0, "not-an-int"),
+            ("::1", port, -1, 0),
+            ("::1", port, 0, 0x100000000),
         ]
         with A2S.from_ipv4(timeout=0.05) as client:
             for addr in invalid_addresses:

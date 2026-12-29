@@ -227,6 +227,39 @@ async def test_start_rolls_back_transport_after_connector_exception() -> None:
     await client.close()
 
 
+async def test_start_propagates_connector_error_when_rollback_close_fails() -> None:
+    """A rollback close failure is swallowed and the connector error propagates.
+
+    Requirement: ASYNC-002
+    """
+    first = _FailingCloseTransport(OSError("close failed"))
+    second = FakeDatagramTransport()
+    calls = 0
+    client: AsyncA2S
+
+    async def connector(target: AsyncA2S) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            target.connection_made(first)
+            raise ValueError("connector failed")
+        target.connection_made(second)
+
+    client = AsyncA2S(connector)
+    second.on_close = lambda: client.connection_lost(None)
+    with pytest.raises(ValueError, match="connector failed"):
+        await client.start()
+    assert calls == 1
+    assert first.closed
+    with pytest.raises(RuntimeError):
+        _ = client.transport
+
+    await client.start()
+    assert calls == 2
+    assert client.transport is second
+    await client.close()
+
+
 async def test_start_without_transport_raises_runtime_error() -> None:
     """A connector returning without connection_made leaves the client unstarted.
 
@@ -552,6 +585,35 @@ async def test_unconnected_ipv6_identity_ignores_flowinfo_and_scopeid() -> None:
         second = await asyncio.wait_for(second_task, 1.0)
         assert isinstance(second, ClientEventInfo)
         assert second.name == "TwoTuple"
+    finally:
+        await client.close()
+
+
+async def test_unconnected_rejects_invalid_address_forms() -> None:
+    """Unconnected async clients reject invalid address forms before sending.
+
+    Requirement: ASYNC-005
+    """
+    client, transport = await _connected_fake_client(remote=None)
+    try:
+        invalid_addresses = [
+            "127.0.0.1:27015",
+            (),
+            ("127.0.0.1",),
+            (123, 27015),
+            ("127.0.0.1", "not-a-port"),
+            ("127.0.0.1", 65536),
+            ("127.0.0.1", 27015, 0),
+            ("127.0.0.1", 27015, 0, 0),
+            ("::1", 27015, "not-an-int", 0),
+            ("::1", 27015, 0, "not-an-int"),
+            ("::1", 27015, -1, 0),
+            ("::1", 27015, 0, 0x100000000),
+        ]
+        for addr in invalid_addresses:
+            with pytest.raises((TypeError, ValueError)):
+                await client.info(addr)  # ty: ignore[invalid-argument-type]
+        assert transport.sent == []
     finally:
         await client.close()
 
@@ -938,6 +1000,58 @@ async def test_unknown_address_datagrams_ignored_completely() -> None:
         await client.close()
 
 
+async def test_invalid_source_address_datagrams_ignored() -> None:
+    """Datagrams with invalid source addresses are ignored without errors.
+
+    Requirement: ASYNC-010, ASYNC-016
+    """
+    client, transport = await _connected_fake_client()
+    addr = ("127.0.0.1", 27015)
+    try:
+        active = asyncio.create_task(client.info())
+        await wait_until(lambda: len(transport.sent) == 1)
+        invalid_addresses = [
+            "not-an-address",
+            (),
+            ("127.0.0.1", "not-a-port"),
+            ("127.0.0.1", 27015, 0, 0),
+            ("not-an-ip", 27015),
+        ]
+        for invalid_addr in invalid_addresses:
+            client.datagram_received(
+                simple(source_info_payload(name="Bad")),
+                invalid_addr,  # ty: ignore[invalid-argument-type]
+            )
+        await asyncio.sleep(0)
+        assert not active.done()
+
+        client.datagram_received(simple(source_info_payload(name="Good")), addr)
+        event = await asyncio.wait_for(active, 1.0)
+        assert isinstance(event, ClientEventInfo)
+        assert event.name == "Good"
+    finally:
+        await client.close()
+
+
+async def test_duplicate_target_response_is_ignored() -> None:
+    """A late duplicate target response does not replace the first response.
+
+    Requirement: ASYNC-010, ASYNC-014
+    """
+    client, transport = await _connected_fake_client()
+    addr = ("127.0.0.1", 27015)
+    try:
+        task = asyncio.create_task(client.info())
+        await wait_until(lambda: len(transport.sent) == 1)
+        client.datagram_received(simple(source_info_payload(name="First")), addr)
+        client.datagram_received(simple(source_info_payload(name="Second")), addr)
+        event = await asyncio.wait_for(task, 1.0)
+        assert isinstance(event, ClientEventInfo)
+        assert event.name == "First"
+    finally:
+        await client.close()
+
+
 async def test_known_address_datagrams_processed_while_idle() -> None:
     """Challenges from a known idle address update state; malformed ones are ignored.
 
@@ -1236,6 +1350,39 @@ async def test_challenge_retries_all_active_requests_for_address() -> None:
         await client.close()
 
 
+async def test_challenge_retries_only_matching_address_pending_requests() -> None:
+    """A challenge retries only active requests for its source address.
+
+    Requirement: ASYNC-011, ASYNC-013
+    """
+    client, transport = await _connected_fake_client(remote=None)
+    addr_a = ("127.0.0.1", 27015)
+    addr_b = ("127.0.0.1", 27016)
+    try:
+        task_a = asyncio.create_task(client.info(addr_a))
+        task_b = asyncio.create_task(client.info(addr_b))
+        await wait_until(lambda: len(transport.sent) == 2)
+        client.datagram_received(simple(challenge_payload(42)), addr_a)
+        await wait_until(lambda: len(transport.sent) == 3)
+        assert transport.sent[-1][1] == addr_a
+        assert request_challenge(transport.sent[-1][0]) == 42
+        await asyncio.sleep(0.02)
+        assert len(transport.sent) == 3
+
+        client.datagram_received(simple(source_info_payload(name="A")), addr_a)
+        client.datagram_received(simple(source_info_payload(name="B")), addr_b)
+        event_a, event_b = await asyncio.wait_for(
+            asyncio.gather(task_a, task_b),
+            1.0,
+        )
+        assert isinstance(event_a, ClientEventInfo)
+        assert isinstance(event_b, ClientEventInfo)
+        assert event_a.name == "A"
+        assert event_b.name == "B"
+    finally:
+        await client.close()
+
+
 @pytest.mark.parametrize("method_name", ["info", "players", "rules"])
 async def test_challenge_limit_three_sends_raises_challenge_error(
     method_name: str,
@@ -1363,6 +1510,32 @@ async def test_malformed_datagram_is_atomic_and_later_requests_proceed() -> None
         event3 = await asyncio.wait_for(third, 1.0)
         assert isinstance(event3, ClientEventInfo)
         assert event3.name == "AfterError"
+        await client.close()
+
+
+async def test_malformed_datagram_after_challenge_fails_active_request() -> None:
+    """A malformed datagram after a challenge fails the active request.
+
+    Requirement: ASYNC-013, ASYNC-014
+    """
+    client, transport = await _connected_fake_client(remote=None)
+    addr = ("127.0.0.1", 27015)
+    try:
+        task = asyncio.create_task(client.info(addr))
+        await wait_until(lambda: len(transport.sent) == 1)
+        client.datagram_received(simple(challenge_payload(77)), addr)
+        client.datagram_received(b"\xff\xff\xff\xff\x00", addr)
+        with pytest.raises(PayloadError):
+            await asyncio.wait_for(task, 1.0)
+
+        next_task = asyncio.create_task(client.info(addr))
+        await wait_until(lambda: len(transport.sent) == 2)
+        assert request_challenge(transport.sent[-1][0]) == 77
+        client.datagram_received(simple(source_info_payload(name="After")), addr)
+        event = await asyncio.wait_for(next_task, 1.0)
+        assert isinstance(event, ClientEventInfo)
+        assert event.name == "After"
+    finally:
         await client.close()
 
 
@@ -1546,6 +1719,26 @@ async def test_connection_lost_exception_delivered_to_first_close() -> None:
     assert await client.close() is None
 
 
+async def test_connection_lost_before_start_and_after_retire_is_noop() -> None:
+    """connection_lost before start or after retirement has no effect.
+
+    Requirement: ASYNC-007, ASYNC-016
+    """
+    transport = FakeDatagramTransport()
+    client: AsyncA2S
+
+    async def connector(target: AsyncA2S) -> None:
+        target.connection_made(transport)
+
+    client = AsyncA2S(connector)
+    client.connection_lost(None)
+    transport.on_close = lambda: client.connection_lost(None)
+    await client.start()
+    await client.close()
+    client.connection_lost(ConnectionResetError("late"))
+    assert await client.close() is None
+
+
 # ASYNC-001
 
 
@@ -1587,6 +1780,8 @@ async def test_datagram_callback_from_different_loop_is_ignored() -> None:
         other_loop = asyncio.new_event_loop()
 
         async def deliver() -> None:
+            client.connection_made(FakeDatagramTransport())
+            client.connection_lost(ConnectionResetError("foreign"))
             client.datagram_received(packet, addr)
 
         try:
@@ -1824,6 +2019,38 @@ async def test_canceling_queued_request_leaves_active_and_fifo_order() -> None:
         third_event = await asyncio.wait_for(third, 1.0)
         assert isinstance(third_event, ClientEventInfo)
         assert third_event.name == "Third"
+    finally:
+        await client.close()
+
+
+async def test_canceling_queued_request_after_next_slot_granted_preserves_fifo() -> None:
+    """Canceling a queued request after the next slot is granted keeps FIFO order.
+
+    Requirement: ASYNC-015, ASYNC-019
+    """
+    client, transport = await _connected_fake_client()
+    addr = ("127.0.0.1", 27015)
+    try:
+        first = asyncio.create_task(client.info())
+        await wait_until(lambda: len(transport.sent) == 1)
+        second = asyncio.create_task(client.info())
+        third = asyncio.create_task(client.info())
+        await asyncio.sleep(0.02)
+
+        client.datagram_received(simple(source_info_payload(name="First")), addr)
+        third.cancel()
+        first_event = await asyncio.wait_for(first, 1.0)
+        assert isinstance(first_event, ClientEventInfo)
+        assert first_event.name == "First"
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(third, 1.0)
+
+        await wait_until(lambda: len(transport.sent) == 2)
+        assert not second.done()
+        client.datagram_received(simple(source_info_payload(name="Second")), addr)
+        second_event = await asyncio.wait_for(second, 1.0)
+        assert isinstance(second_event, ClientEventInfo)
+        assert second_event.name == "Second"
     finally:
         await client.close()
 
