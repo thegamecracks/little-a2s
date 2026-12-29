@@ -1043,6 +1043,22 @@ def test_players_payload_rejects_missing_declared_record() -> None:
     assert protocol.events_received() == []
 
 
+def test_bare_single_byte_response_is_incomplete_framing() -> None:
+    """Verify a bare 0x07 datagram is rejected without emitting an event.
+
+    Myth of Empires game ports replied to A2S_PLAYER and A2S_RULES with this
+    single byte; it has no 0xFFFFFFFF header or response selector and must not
+    be accepted as an empty payload or challenge.
+    """
+    protocol = A2SClientProtocol()
+
+    with pytest.raises(IncompletePayloadError) as exc_info:
+        protocol.receive_datagram(b"\x07")
+
+    assert isinstance(exc_info.value.__cause__, EOFError)
+    assert protocol.events_received() == []
+
+
 def test_rules_payload_emits_rules_event() -> None:
     """Verify a valid rules payload appends ClientEventRules."""
     protocol = A2SClientProtocol()
