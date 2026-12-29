@@ -56,7 +56,7 @@ from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable
 from enum import Enum, IntFlag
 from pathlib import Path
-from typing import Self, cast
+from typing import Literal, Self, TypedDict, cast
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -73,6 +73,94 @@ from little_a2s import (
 from little_a2s.client.types import Address
 
 log = logging.getLogger(__name__)
+
+DialectName = Literal["source", "goldsource"]
+
+
+class ErrorFields(TypedDict):
+    """Serializable fields describing an exception."""
+
+    error_type: str
+    error_message: str
+    error_details: dict[str, object] | None
+
+
+class StartError(ErrorFields):
+    """Client startup failure recorded for a server."""
+
+    outcome: str
+    error_stage: str
+
+
+class ServerRecord(TypedDict):
+    """One BattleMetrics server mapping record."""
+
+    schema_version: int
+    game: str
+    game_name: str
+    dialect: DialectName
+    server_id: str
+    server_name: str
+    ip: str
+    port: int
+    game_port: int | None
+    rank: int | None
+    query_status: str
+
+
+class QueryResult(TypedDict):
+    """One A2S request result within a server query record."""
+
+    request: str
+    outcome: str
+    elapsed: float
+    error_stage: str | None
+    error_type: str | None
+    error_message: str | None
+    error_details: dict[str, object] | None
+    parsed: dict[str, object] | None
+    wire: list[tuple[str, bytes]] | None
+
+
+class ServerQueryRecord(ServerRecord):
+    """One server's query results and optional startup failure."""
+
+    start_error: StartError | None
+    queries: list[QueryResult]
+
+
+class WireEntry(TypedDict):
+    """One JSON-encoded datagram in a malformed fixture."""
+
+    direction: str
+    hex: str
+
+
+class FixtureAddress(TypedDict):
+    """Address fields in a malformed fixture."""
+
+    ip: str
+    port: int
+    game_port: int | None
+
+
+class MalformedFixture(TypedDict):
+    """One malformed response fixture ready for offline reproduction."""
+
+    schema_version: int
+    game: str
+    game_name: str
+    dialect: DialectName
+    server_id: str
+    server_name: str
+    address: FixtureAddress
+    request: str
+    error_stage: str | None
+    error_type: str | None
+    error_message: str | None
+    error_details: dict[str, object] | None
+    wire: list[WireEntry]
+
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ARTIFACT_DIR = SCRIPT_DIR / "artifacts"
@@ -100,7 +188,7 @@ OUTCOME_ORDER = (
 
 # Game ids from BattleMetrics' /games endpoint that are expected to answer A2S.
 # Counter-Strike uses Goldsource framing; the rest use Source framing.
-GAME_DIALECTS: dict[str, tuple[str, str]] = {
+GAME_DIALECTS: dict[str, tuple[str, DialectName]] = {
     "7dtd": ("7 Days to Die", "source"),
     "83": ("83", "source"),
     "ark": ("ARK: Survival Evolved", "source"),
@@ -244,7 +332,7 @@ def _plain(value: object) -> object:
     return repr(value)
 
 
-def _error_record(error: BaseException) -> dict[str, object]:
+def _error_record(error: BaseException) -> ErrorFields:
     """Create a serializable description of an exception."""
     details = {key: _plain(value) for key, value in vars(error).items() if not key.startswith("_")}
 
@@ -318,7 +406,7 @@ def _battlemetrics_get(
 def _extract_servers_for_game(
     game_id: str,
     token: str,
-) -> list[dict[str, object]]:
+) -> list[ServerRecord]:
     """Fetch and filter up to 100 servers for one BattleMetrics game."""
     payload = _battlemetrics_get(
         "/servers",
@@ -333,7 +421,7 @@ def _extract_servers_for_game(
         raise TypeError(f"Unexpected BattleMetrics response for {game_id}")  # noqa: TRY003
 
     game_name, dialect = GAME_DIALECTS[game_id]
-    records: list[dict[str, object]] = []
+    records: list[ServerRecord] = []
     seen: set[tuple[str, int]] = set()
 
     for item in data:
@@ -399,9 +487,9 @@ def _run_extract(output_path: Path) -> None:
     log.info("Wrote %d servers to %s", total, output_path)
 
 
-def _load_servers(path: Path) -> list[dict[str, object]]:
+def _load_servers(path: Path) -> list[ServerRecord]:
     """Read server mapping records from the JSONL artifact."""
-    servers: list[dict[str, object]] = []
+    servers: list[ServerRecord] = []
     with path.open(encoding="utf-8") as file:
         for line_number, raw_line in enumerate(file, start=1):
             line = raw_line.strip()
@@ -415,7 +503,7 @@ def _load_servers(path: Path) -> list[dict[str, object]]:
             if not isinstance(record, dict):
                 raise SystemExit(f"Expected object in {path} at line {line_number}")  # noqa: TRY003
 
-            servers.append(record)
+            servers.append(cast("ServerRecord", record))
 
     return servers
 
@@ -457,9 +545,9 @@ def _make_query_record(  # noqa: PLR0913
     error: BaseException | None = None,
     parsed: dict[str, object] | None = None,
     wire: list[tuple[str, bytes]] | None = None,
-) -> dict[str, object]:
+) -> QueryResult:
     """Build one per-request query result record."""
-    record: dict[str, object] = {
+    record: QueryResult = {
         "request": request_name,
         "outcome": outcome,
         "elapsed": round(elapsed, 3),
@@ -471,13 +559,16 @@ def _make_query_record(  # noqa: PLR0913
         "wire": wire,
     }
     if error is not None:
-        record.update(_error_record(error))
+        error_fields = _error_record(error)
+        record["error_type"] = error_fields["error_type"]
+        record["error_message"] = error_fields["error_message"]
+        record["error_details"] = error_fields["error_details"]
 
     return record
 
 
 def _create_client(
-    dialect: str,
+    dialect: DialectName,
     host: str,
     port: int,
 ) -> _RecordingSourceClient | _RecordingGoldsourceClient:
@@ -491,23 +582,20 @@ def _create_client(
 
 
 async def _query_server(  # noqa: PLR0915
-    server: dict[str, object],
+    server: ServerRecord,
     *,
     capture_all: bool,
-) -> dict[str, object]:
+) -> ServerQueryRecord:
     """Query one server for INFO, PLAYER, and RULES and return its record."""
-    game_id = str(server["game"])
-    game_name = str(server.get("game_name", game_id))
-    dialect = str(server["dialect"])
-    server_id = str(server.get("server_id", ""))
-    server_name = str(server.get("server_name", ""))
-    host = str(server["ip"])
-    port_value = server["port"]
-    if not isinstance(port_value, int):
-        raise TypeError("Server port must be an integer")  # noqa: TRY003
-    port = port_value
-    game_port = server.get("game_port")
-    base_record: dict[str, object] = {
+    game_id = server["game"]
+    game_name = server["game_name"]
+    dialect = server["dialect"]
+    server_id = server["server_id"]
+    server_name = server["server_name"]
+    host = server["ip"]
+    port = server["port"]
+    game_port = server["game_port"]
+    base_record: ServerRecord = {
         "schema_version": SCHEMA_VERSION,
         "game": game_id,
         "game_name": game_name,
@@ -517,8 +605,8 @@ async def _query_server(  # noqa: PLR0915
         "ip": host,
         "port": port,
         "game_port": game_port,
-        "rank": server.get("rank"),
-        "query_status": server.get("query_status"),
+        "rank": server["rank"],
+        "query_status": server["query_status"],
     }
 
     client = _create_client(dialect, host, port)
@@ -530,7 +618,7 @@ async def _query_server(  # noqa: PLR0915
             await client.start()
     except Exception as error:  # noqa: BLE001
         outcome = _classify_error(error, stage="client_start")
-        start_error = {
+        start_error: StartError = {
             "outcome": outcome,
             "error_stage": "client_start",
             **_error_record(error),
@@ -539,7 +627,7 @@ async def _query_server(  # noqa: PLR0915
 
         return {**base_record, "start_error": start_error, "queries": []}
 
-    queries: list[dict[str, object]] = []
+    queries: list[QueryResult] = []
     try:
         for request_name in REQUEST_NAMES:
             start_index = len(client.wire)
@@ -629,11 +717,11 @@ async def _query_server(  # noqa: PLR0915
 
 
 async def _query_with_delay(
-    server: dict[str, object],
+    server: ServerRecord,
     semaphore: asyncio.Semaphore,
     *,
     capture_all: bool,
-) -> dict[str, object]:
+) -> ServerQueryRecord:
     """Delay while holding a concurrency slot, then query one server."""
     async with semaphore:
         delay = secrets.SystemRandom().uniform(*DELAY_RANGE)
@@ -674,9 +762,9 @@ async def _run_query(
     log.info("Wrote %d server records to %s", len(servers), output_path)
 
 
-def _load_query_records(path: Path) -> list[dict[str, object]]:
+def _load_query_records(path: Path) -> list[ServerQueryRecord]:
     """Read all pickled server records from the query artifact."""
-    records: list[dict[str, object]] = []
+    records: list[ServerQueryRecord] = []
     with gzip.open(path, "rb") as file:
         while True:
             try:
@@ -686,67 +774,51 @@ def _load_query_records(path: Path) -> list[dict[str, object]]:
             if not isinstance(record, dict):
                 raise SystemExit(f"Unexpected record type in {path}")  # noqa: TRY003
 
-            records.append(record)
+            records.append(cast("ServerQueryRecord", record))
 
     return records
 
 
-def _wire_to_json(wire: object) -> list[dict[str, str]]:
+def _wire_to_json(wire: list[tuple[str, bytes]] | None) -> list[WireEntry]:
     """Convert raw wire datagrams to JSON-friendly hex entries."""
-    if not isinstance(wire, list):
+    if not wire:
         return []
 
-    return [
-        {"direction": item[0], "hex": item[1].hex()}
-        for item in wire
-        if (
-            isinstance(item, tuple)
-            and len(item) == 2
-            and isinstance(item[0], str)
-            and isinstance(item[1], bytes)
-        )
-    ]
+    return [{"direction": direction, "hex": data.hex()} for direction, data in wire]
 
 
-def _is_malformed_query(record: dict[str, object]) -> bool:
+def _is_malformed_query(record: QueryResult) -> bool:
     """Return whether a per-request record represents a malformed response."""
-    return record.get("outcome") == "malformed"
+    return record["outcome"] == "malformed"
 
 
-def _run_report(queries_path: Path, malformed_path: Path) -> None:  # noqa: C901, PLR0915
+def _run_report(queries_path: Path, malformed_path: Path) -> None:  # noqa: PLR0915
     """Summarize query outcomes and write malformed cases for reproduction."""
     records = _load_query_records(queries_path)
     by_game: dict[str, Counter[str]] = defaultdict(Counter)
     totals: Counter[str] = Counter()
-    malformed: list[dict[str, object]] = []
+    malformed: list[tuple[ServerQueryRecord, QueryResult]] = []
     server_count = 0
     query_count = 0
     start_failures = 0
 
     for record in records:
         server_count += 1
-        game_id = str(record.get("game", ""))
-        start_error = record.get("start_error")
-        if isinstance(start_error, dict):
-            outcome = str(start_error.get("outcome", "error"))
+        game_id = record["game"]
+        start_error = record["start_error"]
+        if start_error is not None:
+            outcome = start_error["outcome"]
             by_game[game_id][outcome] += 1
             totals[outcome] += 1
             start_failures += 1
 
-        queries = record.get("queries")
-        if not isinstance(queries, list):
-            continue
-
-        for query in queries:
-            if not isinstance(query, dict):
-                continue
-
+        for query in record["queries"]:
             query_count += 1
-            outcome = str(query.get("outcome", "error"))
+            outcome = query["outcome"]
             by_game[game_id][outcome] += 1
             totals[outcome] += 1
             if _is_malformed_query(query):
-                malformed.append({**record, "query": query})
+                malformed.append((record, query))
 
     print(f"Query artifact: {queries_path}")
     print(f"Servers: {server_count} ({start_failures} connection failures)")
@@ -772,26 +844,25 @@ def _run_report(queries_path: Path, malformed_path: Path) -> None:  # noqa: C901
 
     malformed_path.parent.mkdir(parents=True, exist_ok=True)
     with malformed_path.open("w", encoding="utf-8") as file:
-        for index, entry in enumerate(malformed, start=1):
-            query = cast("dict[str, object]", entry["query"])
-            wire = _wire_to_json(query.get("wire"))
-            fixture = {
+        for index, (record, query) in enumerate(malformed, start=1):
+            wire = _wire_to_json(query["wire"])
+            fixture: MalformedFixture = {
                 "schema_version": SCHEMA_VERSION,
-                "game": entry.get("game"),
-                "game_name": entry.get("game_name"),
-                "dialect": entry.get("dialect"),
-                "server_id": entry.get("server_id"),
-                "server_name": entry.get("server_name"),
+                "game": record["game"],
+                "game_name": record["game_name"],
+                "dialect": record["dialect"],
+                "server_id": record["server_id"],
+                "server_name": record["server_name"],
                 "address": {
-                    "ip": entry.get("ip"),
-                    "port": entry.get("port"),
-                    "game_port": entry.get("game_port"),
+                    "ip": record["ip"],
+                    "port": record["port"],
+                    "game_port": record["game_port"],
                 },
-                "request": query.get("request"),
-                "error_stage": query.get("error_stage"),
-                "error_type": query.get("error_type"),
-                "error_message": query.get("error_message"),
-                "error_details": query.get("error_details"),
+                "request": query["request"],
+                "error_stage": query["error_stage"],
+                "error_type": query["error_type"],
+                "error_message": query["error_message"],
+                "error_details": query["error_details"],
                 "wire": wire,
             }
             file.write(json.dumps(fixture, ensure_ascii=False) + "\n")
