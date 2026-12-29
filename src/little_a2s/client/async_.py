@@ -5,14 +5,21 @@ from __future__ import annotations
 import asyncio
 import logging
 import socket
+from collections import deque
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from enum import Enum, auto
 from functools import partial
 from types import TracebackType
 from typing import TYPE_CHECKING, Self, cast
 
-from little_a2s.client.types import Address, ClientEventT
-from little_a2s.errors import ChallengeError
+from little_a2s.client.types import (
+    Address,
+    AddressIdentity,
+    ClientEventT,
+    normalize_address,
+)
+from little_a2s.errors import ChallengeError, PayloadError
 from little_a2s.events import (
     ClientEvent,
     ClientEventChallenge,
@@ -35,6 +42,34 @@ if not TYPE_CHECKING:
 
 if TYPE_CHECKING:
     from typing_extensions import override
+
+
+RequestKey = tuple[AddressIdentity, type[ClientEvent]]
+
+
+class _State(Enum):
+    UNSTARTED = auto()
+    STARTING = auto()
+    STARTED = auto()
+    CLOSING = auto()
+    RETIRED = auto()
+
+
+class _RequestSlot:
+    granted: asyncio.Future[None]
+    result: asyncio.Future[ClientEvent | None] | None
+    fail_exc: BaseException | None
+    buffered_event: ClientEvent | None
+    active: bool
+
+    __slots__ = ("active", "buffered_event", "fail_exc", "granted", "result")
+
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+        self.granted = loop.create_future()
+        self.result = None
+        self.fail_exc = None
+        self.buffered_event = None
+        self.active = False
 
 
 class AsyncA2S(asyncio.DatagramProtocol):
@@ -73,12 +108,9 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     _remote_addr: Address | None = None
     _transport: asyncio.DatagramTransport | None = None
-    _protocols: dict[Address, A2SClientProtocol]
-    _requests: dict[
-        tuple[Address, type[ClientEvent]],
-        asyncio.Future[ClientEvent | None],
-    ]
-    _close_fut: asyncio.Future[None]
+    _protocols: dict[AddressIdentity, A2SClientProtocol]
+    _requests: dict[RequestKey, asyncio.Future[ClientEvent | None]]
+    _queues: dict[RequestKey, deque[_RequestSlot]]
 
     def __init__(
         self,
@@ -86,17 +118,42 @@ class AsyncA2S(asyncio.DatagramProtocol):
     ) -> None:
         """Initialize the client with the given transport connector."""
         self.connector = connector
-
-        self._lock = asyncio.Lock()
-        self._request_cond = asyncio.Condition(self._lock)
-        self._reset()
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._state = _State.UNSTARTED
+        self._remote_addr = None
+        self._transport = None
+        self._protocols = {}
+        self._requests = {}
+        self._queues = {}
+        self._teardown_fut: asyncio.Future[None] | None = None
+        self._start_done: asyncio.Future[None] | None = None
+        self._loss_exc: BaseException | None = None
 
     def _reset(self) -> None:
         self._protocols = {}
         self._requests = {}
+        self._queues = {}
+        self._transport = None
+        self._remote_addr = None
+        self._teardown_fut = None
+        self._start_done = None
+        self._loss_exc = None
+        self._state = _State.RETIRED
 
+    def _operation_loop(self) -> asyncio.AbstractEventLoop:
         loop = asyncio.get_running_loop()
-        self._close_fut = loop.create_future()
+        if self._loop is not None and loop is not self._loop:
+            raise RuntimeError("Client is bound to a different event loop")
+
+        return loop
+
+    def _callback_loop_is_current(self) -> bool:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return True
+
+        return self._loop is None or loop is self._loop
 
     # Connection methods
 
@@ -110,8 +167,10 @@ class AsyncA2S(asyncio.DatagramProtocol):
         exc_val: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
-        await self.close()
-        self._reset()
+        try:
+            await self.close()
+        finally:
+            self._reset()
 
     async def start(self) -> None:
         """Call the connector function to create the datagram transport.
@@ -120,14 +179,50 @@ class AsyncA2S(asyncio.DatagramProtocol):
         :raises RuntimeError: The transport is already connected.
 
         """
-        async with self._lock:
-            if self._transport is not None:
-                raise RuntimeError("Transport already connected")
+        loop = self._operation_loop()
+        if self._state is not _State.UNSTARTED:
+            raise RuntimeError("Transport is not unstarted")
 
-            self._remote_addr = await self.connector(self)
+        self._loop = loop
+        self._state = _State.STARTING
+        self._teardown_fut = loop.create_future()
+        start_done = self._start_done = loop.create_future()
+        try:
+            remote_addr = await self.connector(self)
+        except BaseException:
+            self._rollback_start(start_done)
+            raise
 
-            if self._transport is None:
-                raise RuntimeError("Connector failed to call connection_made()")
+        if self._transport is None:
+            self._rollback_start(start_done)
+            raise RuntimeError("Connector failed to call connection_made()")
+
+        self._remote_addr = remote_addr
+        self._state = _State.STARTED
+        self._start_done = None
+        if not start_done.done():
+            start_done.set_result(None)
+
+    def _rollback_start(self, start_done: asyncio.Future[None]) -> None:
+        transport = self._transport
+        self._remote_addr = None
+        self._transport = None
+        self._protocols = {}
+        self._requests = {}
+        self._queues = {}
+        self._teardown_fut = None
+        self._loss_exc = None
+        self._loop = None
+        self._state = _State.UNSTARTED
+        self._start_done = None
+        if not start_done.done():
+            start_done.set_result(None)
+
+        if transport is not None:
+            try:
+                transport.close()
+            except Exception:
+                log.debug("Failed to close rolled-back transport", exc_info=True)
 
     async def close(self) -> None:
         """Close the current datagram transport.
@@ -137,8 +232,57 @@ class AsyncA2S(asyncio.DatagramProtocol):
         :raises RuntimeError: The transport is not connected.
 
         """
-        self.transport.close()
-        return await asyncio.shield(self._close_fut)
+        self._operation_loop()
+        if self._state in (_State.UNSTARTED, _State.RETIRED):
+            return
+
+        if self._state is _State.STARTING and not await self._wait_for_start():
+            return
+
+        if self._state is _State.CLOSING:
+            await self._wait_for_teardown()
+            return
+
+        self._state = _State.CLOSING
+        self._close_transport()
+        await self._wait_for_teardown()
+        self._finish_close()
+
+    async def _wait_for_start(self) -> bool:
+        start_done = self._start_done
+        if start_done is not None:
+            await asyncio.shield(start_done)
+
+        return self._state not in (_State.UNSTARTED, _State.RETIRED)
+
+    async def _wait_for_teardown(self) -> None:
+        teardown = self._teardown_fut
+        if teardown is not None:
+            await asyncio.shield(teardown)
+
+    def _close_transport(self) -> None:
+        transport = self._transport
+        if transport is None:
+            return
+
+        try:
+            transport.close()
+        except Exception as exc:  # noqa: BLE001
+            self._transport = None
+            self._loss_exc = exc
+            self._fail_all_requests(exc)
+            self._resolve_teardown()
+
+    def _finish_close(self) -> None:
+        self._state = _State.RETIRED
+        self._transport = None
+        self._remote_addr = None
+        self._protocols = {}
+        self._teardown_fut = None
+        loss = self._loss_exc
+        self._loss_exc = None
+        if loss is not None:
+            raise loss
 
     @property
     def transport(self) -> asyncio.DatagramTransport:
@@ -149,6 +293,8 @@ class AsyncA2S(asyncio.DatagramProtocol):
         """
         if self._transport is None:
             raise RuntimeError("Transport not connected")
+
+        self._operation_loop()
         return self._transport
 
     # Constructor methods
@@ -209,13 +355,14 @@ class AsyncA2S(asyncio.DatagramProtocol):
         # exclude tuple[int, bytes] from inferred type
         addr = cast(tuple[str, int] | tuple[str, int, int, int], addr)
 
+        identity, destination = normalize_address(addr)
         await loop.create_datagram_endpoint(
             lambda: self,
-            remote_addr=addr[:2],
+            remote_addr=identity,
             family=family,
             proto=proto,
         )
-        return addr
+        return destination
 
     @classmethod
     def from_ipv4(cls) -> Self:
@@ -269,9 +416,9 @@ class AsyncA2S(asyncio.DatagramProtocol):
         :raises TypeError: The addr argument was required or forbidden.
 
         """
-        addr = self._get_addr(addr)
-        proto = self._get_protocol(addr)
-        return await self._send(ClientEventInfo, addr, proto.info)
+        identity, destination = self._prepare_request(addr)
+        proto = self._get_protocol(identity)
+        return await self._send(ClientEventInfo, identity, destination, proto.info)
 
     async def players(self, addr: Address | None = None) -> ClientEventPlayers:
         """Send an A2S_PLAYER request and wait for a response.
@@ -286,9 +433,9 @@ class AsyncA2S(asyncio.DatagramProtocol):
         :raises TypeError: The addr argument was required or forbidden.
 
         """
-        addr = self._get_addr(addr)
-        proto = self._get_protocol(addr)
-        return await self._send(ClientEventPlayers, addr, proto.players)
+        identity, destination = self._prepare_request(addr)
+        proto = self._get_protocol(identity)
+        return await self._send(ClientEventPlayers, identity, destination, proto.players)
 
     async def rules(self, addr: Address | None = None) -> ClientEventRules:
         """Send an A2S_RULES request and wait for a response.
@@ -303,31 +450,45 @@ class AsyncA2S(asyncio.DatagramProtocol):
         :raises TypeError: The addr argument was required or forbidden.
 
         """
-        addr = self._get_addr(addr)
-        proto = self._get_protocol(addr)
-        return await self._send(ClientEventRules, addr, proto.rules)
+        identity, destination = self._prepare_request(addr)
+        proto = self._get_protocol(identity)
+        return await self._send(ClientEventRules, identity, destination, proto.rules)
 
-    def _get_addr(self, addr: Address | None) -> Address:
-        if self._remote_addr and addr:
-            raise TypeError("Transport has remote address, addr= is disallowed")
-        if not self._remote_addr and not addr:
-            raise TypeError("Transport has no remote address, addr= is required")
-        return addr or self._remote_addr  # ty: ignore[invalid-explicit-return]
+    def _prepare_request(
+        self,
+        addr: Address | None,
+    ) -> tuple[AddressIdentity, Address]:
+        self._operation_loop()
+        if self._state is not _State.STARTED or self._transport is None:
+            raise RuntimeError("Transport not connected")
 
-    def _get_protocol(self, addr: Address) -> A2SClientProtocol:
+        if self._remote_addr is not None:
+            if addr is not None:
+                raise TypeError("Transport has remote address, addr= is disallowed")
+
+            raw_addr = self._remote_addr
+        else:
+            if addr is None:
+                raise TypeError("Transport has no remote address, addr= is required")
+
+            raw_addr = addr
+
+        return normalize_address(raw_addr)
+
+    def _get_protocol(self, identity: AddressIdentity) -> A2SClientProtocol:
         """Get the A2S protocol for the given address.
 
         Creates a new protocol if one doesn't already exist.
 
-        :param addr: The address to bind to.
+        :param identity: The normalized address identity.
 
         """
-        proto = self._protocols.get(addr)
+        proto = self._protocols.get(identity)
         if proto is not None:
             return proto
 
         proto = self._create_protocol()
-        self._protocols[addr] = proto
+        self._protocols[identity] = proto
         return proto
 
     def _create_protocol(self) -> A2SClientProtocol:
@@ -342,90 +503,212 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     @override
     def connection_made(self, transport: asyncio.DatagramTransport) -> None:
+        if not self._callback_loop_is_current():
+            return
+
+        if self._state is not _State.STARTING or self._transport is not None:
+            raise RuntimeError("Transport already connected")
+
         self._transport = transport
 
     @override
     def connection_lost(self, exc: Exception | None) -> None:
-        if exc is None:
-            self._close_fut.set_result(None)
-        else:
-            self._close_fut.set_exception(exc)
+        if not self._callback_loop_is_current():
+            return
+
+        if self._state in (_State.UNSTARTED, _State.RETIRED):
+            return
+
+        self._transport = None
+        self._loss_exc = exc
+        error = exc if exc is not None else ConnectionError("Connection closed")
+        self._fail_all_requests(error)
+        self._resolve_teardown()
+
+    def _resolve_teardown(self) -> None:
+        teardown = self._teardown_fut
+        if teardown is not None and not teardown.done():
+            teardown.set_result(None)
 
     @override
     def datagram_received(self, data: bytes, addr: Address) -> None:
-        proto = self._protocols.get(addr)
+        if not self._callback_loop_is_current():
+            return
+        if self._state is not _State.STARTED or self._transport is None:
+            return
+
+        identity = self._normalize_rx_address(addr)
+        if identity is None:
+            return
+
+        proto = self._protocols.get(identity)
         if proto is None:
-            return log.debug("Ignoring unexpected address %r", addr)
+            log.debug("Ignoring unexpected address %r", addr)
+            return
 
         try:
             proto.receive_datagram(data)
-        except Exception as e:  # noqa: BLE001 should be PayloadError, but we'll pass any exception
-            return self._set_addr_exception(addr, e)
+        except PayloadError as exc:
+            self._set_addr_exception(identity, exc)
+            return
 
-        events = proto.events_received()
-        challenge = None
+        challenge = False
+        for event in proto.events_received():
+            if isinstance(event, ClientEventChallenge):
+                challenge = True
+            else:
+                self._route_event(identity, event)
 
-        for e in events:
-            if isinstance(e, ClientEventChallenge):
-                challenge = e
-                continue
+        if challenge:
+            self._notify_challenge(identity)
 
-            key = (addr, type(e))
-            fut = self._requests.get(key)
-            if fut is None or fut.done():
-                log.debug("Ignoring unexpected %s", type(e).__name__)
-                continue
-
-            fut.set_result(e)
-
-        if challenge is None:
+    def _normalize_rx_address(self, addr: Address) -> AddressIdentity | None:
+        try:
+            identity, _ = normalize_address(addr)
+        except (TypeError, ValueError):
+            log.debug("Ignoring datagram with invalid address %r", addr)
             return None
 
-        for (fut_addr, _), fut in self._requests.items():
-            if addr == fut_addr and not fut.done():
-                fut.set_result(None)
-        return None
+        return identity
 
-    def _set_addr_exception(self, addr: Address, e: BaseException) -> None:
-        for (fut_addr, _), fut in self._requests.items():
-            if addr == fut_addr and not fut.done():
-                fut.set_exception(e)
+    def _route_event(self, identity: AddressIdentity, event: ClientEvent) -> None:
+        key = (identity, type(event))
+        fut = self._requests.get(key)
+        if fut is None:
+            log.debug("Ignoring unexpected %s", type(event).__name__)
+            return
+
+        if fut.done():
+            self._buffer_event(key, fut, event)
+            return
+
+        fut.set_result(event)
+
+    def _buffer_event(
+        self,
+        key: RequestKey,
+        fut: asyncio.Future[ClientEvent | None],
+        event: ClientEvent,
+    ) -> None:
+        if fut.cancelled() or fut.result() is not None:
+            return
+
+        queue = self._queues.get(key)
+        if not queue:
+            return
+
+        slot = queue[0]
+        if slot.active and slot.result is fut:
+            slot.buffered_event = event
+
+    def _notify_challenge(self, identity: AddressIdentity) -> None:
+        for (fut_addr, _), fut in list(self._requests.items()):
+            if identity == fut_addr and not fut.done():
+                fut.set_result(None)
+
+    def _set_addr_exception(
+        self,
+        identity: AddressIdentity,
+        exc: BaseException,
+    ) -> None:
+        for (addr, _), queue in list(self._queues.items()):
+            if addr != identity:
+                continue
+
+            for slot in list(queue):
+                if slot.active:
+                    self._fail_active_slot(slot, exc)
+
+    def _fail_all_requests(self, exc: BaseException) -> None:
+        for queue in list(self._queues.values()):
+            for slot in list(queue):
+                if slot.active:
+                    self._fail_active_slot(slot, exc)
+                else:
+                    if slot.fail_exc is None:
+                        slot.fail_exc = exc
+                    if not slot.granted.done():
+                        slot.granted.set_result(None)
+
+    def _fail_active_slot(self, slot: _RequestSlot, exc: BaseException) -> None:
+        if slot.result is None:
+            return
+
+        if not slot.result.done():
+            slot.result.set_exception(exc)
+        elif not slot.result.cancelled() and slot.result.result() is None:
+            slot.fail_exc = exc
 
     async def _send(
         self,
         t: type[ClientEventT],
-        addr: Address,
+        identity: AddressIdentity,
+        destination: Address,
         payload: Callable[[], ClientPacket],
     ) -> ClientEventT:
-        key = (addr, t)
+        key = (identity, t)
 
-        for _ in range(3):
-            async with self._claim_request(key) as fut:
-                self.transport.sendto(bytes(payload()), addr)
-                event = await fut
+        async with self._claim_request(key) as slot:
+            for _ in range(3):
+                loop = self._loop or asyncio.get_running_loop()
+                fut: asyncio.Future[ClientEvent | None] = loop.create_future()
+                slot.result = fut
+                self._requests[key] = fut
+                try:
+                    transport = self._transport
+                    if transport is None:
+                        raise RuntimeError("Transport not connected")
 
-            if event is not None:
-                return event
+                    transport.sendto(bytes(payload()), destination)
+                    event = await fut
+                finally:
+                    if self._requests.get(key) is fut:
+                        del self._requests[key]
 
-        raise ChallengeError("Server responded with too many challenges")
+                    slot.result = None
+
+                if slot.fail_exc is not None:
+                    raise slot.fail_exc
+
+                if event is None and slot.buffered_event is not None:
+                    event = slot.buffered_event
+                    slot.buffered_event = None
+
+                if event is not None:
+                    return cast(ClientEventT, event)
+
+            raise ChallengeError("Server responded with too many challenges")
 
     @asynccontextmanager
     async def _claim_request(
         self,
-        key: tuple[Address, type[ClientEvent]],
-    ) -> AsyncGenerator[asyncio.Future]:
-        loop = asyncio.get_running_loop()
-
-        async with self._request_cond:
-            await self._request_cond.wait_for(lambda: key not in self._requests)
-            self._requests[key] = fut = loop.create_future()
+        key: RequestKey,
+    ) -> AsyncGenerator[_RequestSlot]:
+        loop = self._loop or asyncio.get_running_loop()
+        slot = _RequestSlot(loop)
+        queue = self._queues.setdefault(key, deque())
+        queue.append(slot)
+        if len(queue) == 1:
+            slot.granted.set_result(None)
 
         try:
-            yield fut
+            await slot.granted
+            if slot.fail_exc is not None:
+                raise slot.fail_exc
+
+            slot.active = True
+            yield slot
         finally:
-            async with self._request_cond:
-                self._requests.pop(key, None)
-                self._request_cond.notify_all()
+            slot.active = False
+            slot.buffered_event = None
+            if slot in queue:
+                queue.remove(slot)
+
+            if queue:
+                if not queue[0].granted.done():
+                    queue[0].granted.set_result(None)
+            else:
+                self._queues.pop(key, None)
 
 
 class AsyncA2SGoldsource(AsyncA2S):
@@ -433,9 +716,9 @@ class AsyncA2SGoldsource(AsyncA2S):
 
     @override
     async def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
-        addr = self._get_addr(addr)
-        proto = self._get_protocol(addr)
-        return await self._send(ClientEventGoldsourceInfo, addr, proto.info)
+        identity, destination = self._prepare_request(addr)
+        proto = self._get_protocol(identity)
+        return await self._send(ClientEventGoldsourceInfo, identity, destination, proto.info)
 
     def _create_protocol(self) -> A2SGoldsourceClientProtocol:
         return A2SGoldsourceClientProtocol()
