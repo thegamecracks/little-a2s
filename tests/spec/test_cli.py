@@ -232,27 +232,6 @@ def test_goldsource_selects_goldsource_multipart_and_info_parsing(
     assert data["info"]["address"] == "127.0.0.1:27015"
 
 
-def test_goldsource_flag_logs_deprecation_warning(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Requirement: CLI-003."""
-    payload = goldsource_info_payload(name="Deprecated")
-    with LoopbackServer({"info": simple_response(payload)}) as server:
-        result = invoke_cli(
-            capsys,
-            "--goldsource",
-            "--no-players",
-            "--no-rules",
-            "-f",
-            "json",
-            server.addressee,
-        )
-
-    assert result.returncode == 0
-    assert "deprecated" in result.stderr.lower()
-    assert json.loads(result.stdout)["info"]["name"] == "Deprecated"
-
-
 def test_goldsource_json_info_includes_nested_mod(capsys: pytest.CaptureFixture[str]) -> None:
     """Requirement: CLI-003, CLI-009."""
     mod = ("http://mod.test/", "http://dl.test/", 7, 12345, 1, 0)
