@@ -14,8 +14,9 @@ all are disabled, the CLI short-circuits before host resolution or socket setup:
 no client is created, no request is made, text/none stdout is empty, JSON prints
 all three sections as `null`, and the exit status is `0`.
 
-**CLI-003:** `--goldsource` selects `A2SGoldsource` and Goldsource INFO parsing
-instead of `A2S`. `--strict` aborts on the first selected request failure.
+**CLI-003:** `--goldsource` is deprecated; it still selects `A2SGoldsource` and
+Goldsource INFO parsing instead of `A2S`, and logs a deprecation warning to
+stderr when used. `--strict` aborts on the first selected request failure.
 `--timeout FLOAT` defaults to `1.0` and MUST be finite and greater than zero;
 otherwise it is an argparse usage error with status `2`. `-v`/`--verbose`
 increases logging verbosity.

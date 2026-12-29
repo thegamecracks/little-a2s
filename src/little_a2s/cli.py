@@ -134,7 +134,7 @@ def main(
     parser.add_argument(
         "--goldsource",
         action="store_true",
-        help="[EXPERIMENTAL] Parse Goldsource A2S_INFO responses instead of Source",
+        help="[DEPRECATED] Parse Goldsource A2S_INFO responses instead of Source",
     )
     # TODO: is there a better name for this flag?
     parser.add_argument(
@@ -180,6 +180,9 @@ def main(
     verbose: int = args.verbose
 
     with _setup_logging(verbose=verbose):
+        if goldsource:
+            log.warning("--goldsource is deprecated and will be removed in a future release")
+
         try:
             results = _query_addr(
                 addr,
