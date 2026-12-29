@@ -14,15 +14,13 @@ import math
 import unicodedata
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from datetime import timedelta
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Any, Protocol, assert_never
+from typing import Any, assert_never
 
 from little_a2s import (
-    A2S,
-    A2SGoldsource,
     ClientEventGoldsourceInfo,
     ClientEventInfo,
     ClientEventPlayers,
@@ -30,7 +28,7 @@ from little_a2s import (
     Error,
 )
 
-_Address = tuple[str, int]
+from ._query import Address, ClientFactory, QueryFlags, QueryOutcome, query
 
 log = logging.getLogger(__name__)
 
@@ -76,26 +74,10 @@ class _InvalidTimeoutError(ValueError, Error):
         super().__init__(message)
 
 
-class _ClientFactory(Protocol):
-    """Create a client for the CLI to query."""
-
-    def __call__(
-        self,
-        host: str,
-        port: int,
-        *,
-        timeout: float,
-        prefer_ipv4: bool,
-        goldsource: bool,
-    ) -> A2S | A2SGoldsource:
-        """Create a connected client for the given address options."""
-        ...
-
-
 def main(
     argv: Sequence[str] | None = None,
     *,
-    client_factory: _ClientFactory | None = None,
+    client_factory: ClientFactory | None = None,
 ) -> int:
     """Run the little-a2s command-line interface."""
     formats = [e.value for e in _OutputFormat]
@@ -169,7 +151,7 @@ def main(
             return e.code
         return 0 if e.code is None else 1  # pragma: no cover - argparse uses int codes
 
-    addr: _Address = args.addr
+    addr: Address = args.addr
     info: bool = args.info
     players: bool = args.players
     rules: bool = args.rules
@@ -180,30 +162,26 @@ def main(
     verbose: int = args.verbose
 
     with _setup_logging(verbose=verbose):
-        try:
-            results = _query_addr(
-                addr,
-                query_flags=_QueryFlags(info=info, players=players, rules=rules),
-                goldsource=goldsource,
-                strict=strict,
-                timeout=timeout,
-                client_factory=client_factory,
-            )
-        except (Error, TimeoutError, OSError) as e:
-            log.error("Failed to query server: %s", e)  # noqa: TRY400
-            return 1 if strict else 0
+        outcome = query(
+            addr,
+            flags=QueryFlags(info=info, players=players, rules=rules),
+            goldsource=goldsource,
+            timeout=timeout,
+            abort_on_failure=strict,
+            client_factory=client_factory,
+        )
+        if strict and outcome.failures:
+            log.error("Failed to query server: %s", outcome.failures[0].error)
+            return 1
 
-        _print_query_results(results, fmt=fmt)
+        for failure in outcome.failures:
+            if failure.section is None:
+                log.warning("Failed to query server: %s", failure.error)
+            else:
+                log.warning("%s", failure.error)
+
+        _print_query_results(outcome, fmt=fmt)
         return 0
-
-
-@dataclass
-class _QueryFlags:
-    """Flags indicating which A2S queries to perform."""
-
-    info: bool
-    players: bool
-    rules: bool
 
 
 class _OutputFormat(StrEnum):
@@ -214,7 +192,7 @@ class _OutputFormat(StrEnum):
     TEXT = "text"
 
 
-def _parse_address(addr: str) -> _Address:
+def _parse_address(addr: str) -> Address:
     """Split a host:port string into a host and integer port."""
     host, _, port_text = addr.rpartition(":")
     if not host:
@@ -262,103 +240,7 @@ def _setup_logging(*, verbose: int) -> Generator[None]:
         root.setLevel(previous_level)
 
 
-@dataclass(kw_only=True)
-class _QueryResults:
-    """Results collected from the requested A2S queries."""
-
-    info: ClientEventInfo | ClientEventGoldsourceInfo | None
-    players: ClientEventPlayers | None
-    rules: ClientEventRules | None
-
-
-def _create_client(
-    host: str,
-    port: int,
-    *,
-    timeout: float,
-    prefer_ipv4: bool,
-    goldsource: bool,
-) -> A2S | A2SGoldsource:
-    """Create a connected client using the appropriate dialect adapter."""
-    client_cls = A2SGoldsource if goldsource else A2S
-    return client_cls.from_addr(
-        host,
-        port,
-        timeout=timeout,
-        prefer_ipv4=prefer_ipv4,
-    )
-
-
-def _query_addr(  # noqa: PLR0913
-    addr: _Address,
-    *,
-    query_flags: _QueryFlags,
-    goldsource: bool,
-    strict: bool,
-    timeout: float,
-    client_factory: _ClientFactory | None = None,
-) -> _QueryResults:
-    """Query a server at the given address and return the results."""
-    if not (query_flags.info or query_flags.players or query_flags.rules):
-        return _QueryResults(info=None, players=None, rules=None)
-
-    host, port = addr
-    host = str(host)
-    create_client = client_factory or _create_client
-    results = _QueryResults(info=None, players=None, rules=None)
-    try:
-        a2s = create_client(
-            host,
-            port,
-            timeout=timeout,
-            prefer_ipv4=True,
-            goldsource=goldsource,
-        )
-        with a2s:
-            results = _query_client(a2s, query_flags=query_flags, strict=strict)
-    except (Error, TimeoutError, OSError) as e:
-        if strict:
-            raise
-
-        log.warning("Failed to query server: %s", e)
-
-    return results
-
-
-def _query_client(
-    a2s: A2S | A2SGoldsource,
-    *,
-    query_flags: _QueryFlags,
-    strict: bool,
-) -> _QueryResults:
-    @contextmanager
-    def maybe_query(name: str) -> Generator[None]:
-        log.info("Querying %s...", name)
-        try:
-            yield
-        except (Error, TimeoutError, OSError) as e:
-            if not strict:
-                return log.warning("%s", e)
-            raise
-
-    results = _QueryResults(info=None, players=None, rules=None)
-
-    if query_flags.info:
-        with maybe_query("A2S_INFO"):
-            results.info = a2s.info()
-
-    if query_flags.players:
-        with maybe_query("A2S_PLAYER"):
-            results.players = a2s.players()
-
-    if query_flags.rules:
-        with maybe_query("A2S_RULES"):
-            results.rules = a2s.rules()
-
-    return results
-
-
-def _print_query_results(results: _QueryResults, *, fmt: _OutputFormat) -> None:
+def _print_query_results(results: QueryOutcome, *, fmt: _OutputFormat) -> None:
     """Print query results in the requested output format."""
     if fmt == _OutputFormat.JSON:
         _print_query_results_json(results)
@@ -370,7 +252,7 @@ def _print_query_results(results: _QueryResults, *, fmt: _OutputFormat) -> None:
         assert_never(fmt)
 
 
-def _print_query_results_json(results: _QueryResults) -> None:
+def _print_query_results_json(results: QueryOutcome) -> None:
     data: dict[str, Any] = {"info": None, "players": None, "rules": None}
 
     if results.info is not None:
@@ -390,7 +272,7 @@ def _print_query_results_json(results: _QueryResults) -> None:
     print(json.dumps(data, ensure_ascii=False, indent=4))
 
 
-def _print_query_results_text(results: _QueryResults) -> None:
+def _print_query_results_text(results: QueryOutcome) -> None:
     if results.info is not None:
         _print_info_text(results.info)
     if results.players is not None:
