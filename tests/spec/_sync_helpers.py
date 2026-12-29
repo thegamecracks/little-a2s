@@ -69,7 +69,6 @@ def goldsource_info_payload(*, name: str = "Goldsource Server") -> bytes:
         + b"\x00"
         + b"\x00"
         + b"\x00"
-        + b"\x00"
     )
 
 
