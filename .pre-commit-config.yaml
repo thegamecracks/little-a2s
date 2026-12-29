@@ -51,6 +51,15 @@ repos:
         stages: [commit-msg]
         args: []  # allow scopes using [--scopes, "api,backend,cli,frontend"]
 
+  - repo: local
+    hooks:
+      - id: sphinx-docs
+        name: Build docs with warnings as errors
+        language: system
+        entry: uv run --locked sphinx-build -E -W --keep-going -b html docs docs/_build/html
+        pass_filenames: false
+        files: ^(docs/|src/little_a2s/)
+
 update:
   cooldown_days: 7
   freeze: true
