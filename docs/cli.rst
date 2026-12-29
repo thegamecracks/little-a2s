@@ -1,6 +1,8 @@
 Command-line interface
 ======================
 
+.. currentmodule:: little_a2s
+
 .. versionadded:: 1.0.0
 
 You can run the CLI with ``python -m little_a2s HOST:PORT``. The same behavior
@@ -95,3 +97,8 @@ name or value is invalid UTF-8, every rule name and value in that section uses
 byte escaping. Newlines and control characters are escaped in all displayed
 text fields so each player and rule stays on one line. Long rule values may be
 truncated after escaping.
+
+Python API
+----------
+
+.. autofunction:: little_a2s.cli.main

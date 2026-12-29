@@ -1,6 +1,8 @@
 Exceptions
 ==========
 
+.. currentmodule:: little_a2s
+
 This page covers the exception classes provided by little-a2s.
 
 Every library-defined exception derives from :class:`Error`. Payload parsing
@@ -36,6 +38,7 @@ Base classes
 ------------
 
 .. autoclass:: little_a2s.Error
+   :special-members: __reduce__
 .. autoclass:: little_a2s.PayloadError
 .. autoclass:: little_a2s.ChallengeError
 

@@ -904,8 +904,8 @@ class AsyncA2SGoldsource(AsyncA2S):
     """An asynchronous client for A2S Goldsource queries.
 
     This has the same contract as :class:`AsyncA2S`, except that it uses
-    Goldsource multipart framing and :meth:`info()` waits for and returns
-    :class:`~little_a2s.ClientEventGoldsourceInfo`.
+    Goldsource multipart framing and :meth:`~little_a2s.AsyncA2S.info` waits for
+    and returns :class:`~little_a2s.ClientEventGoldsourceInfo`.
 
     .. versionchanged:: 1.0.0
 

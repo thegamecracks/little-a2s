@@ -73,8 +73,8 @@ def main(
     reports empty output (JSON includes all three keys as ``null``) and returns
     0.
 
-    ``--goldsource`` uses :class:`A2SGoldsource` and Goldsource INFO parsing
-    instead of :class:`A2S`. Hosts are resolved through the client
+    ``--goldsource`` uses :class:`~little_a2s.A2SGoldsource` and Goldsource
+    INFO parsing instead of :class:`~little_a2s.A2S`. Hosts are resolved through the client
     ``from_addr()`` with ``prefer_ipv4=True`` and the requested timeout
     (default 1.0 second). ``-f``/``--format`` selects ``text`` (default),
     ``json``, or ``none``. ``none`` writes nothing to stdout. ``-v`` and

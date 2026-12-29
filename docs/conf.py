@@ -37,6 +37,22 @@ autodoc_default_options = {
     "members": True,
 }
 autodoc_member_order = "groupwise"
+# Inherited stdlib methods like Sequence.count have old-style docstrings that
+# look like signatures to autodoc. Prefer the actual signatures instead.
+autodoc_docstring_signature = False
+
+# Warn about all missing cross-references so broken links are caught.
+nitpicky = True
+nitpick_ignore = [
+    # Private mixin and protocol appear in annotations or inheritance lines,
+    # but are not part of the public API.
+    ("py:class", "little_a2s.enums._EnumReprMixin"),
+    ("py:class", "little_a2s.cli._query.ClientFactory"),
+    # autodoc resolves these to their runtime modules, but Python's inventory
+    # exports them under the public asyncio aliases.
+    ("py:class", "asyncio.protocols.DatagramProtocol"),
+    ("py:class", "asyncio.transports.DatagramTransport"),
+]
 
 # https://www.sphinx-doc.org/en/master/usage/extensions/intersphinx.html
 intersphinx_mapping = {

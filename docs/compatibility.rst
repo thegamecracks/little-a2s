@@ -1,6 +1,8 @@
 Game compatibility
 ==================
 
+.. currentmodule:: little_a2s
+
 little-a2s implements Valve's Source Query (A2S) protocol for Source and
 Goldsource games. It also handles the documented game-specific response
 variations below, and rejects malformed or unsupported responses with a

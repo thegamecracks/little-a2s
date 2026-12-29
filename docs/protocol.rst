@@ -1,6 +1,8 @@
 Protocol Classes
 ================
 
+.. currentmodule:: little_a2s
+
 This covers the Sans-I/O interface provided by little-a2s.
 
 Wire format
@@ -100,6 +102,7 @@ Protocols
 ---------
 
 .. autoclass:: little_a2s.Dialect
+   :no-inherited-members:
 .. autoclass:: little_a2s.A2SClientProtocol
 .. autoclass:: little_a2s.A2SGoldsourceClientProtocol
 
