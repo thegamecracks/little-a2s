@@ -258,6 +258,9 @@ def _query_addr(  # noqa: PLR0913
     client_factory: _ClientFactory | None = None,
 ) -> _QueryResults:
     """Query a server at the given address and return the results."""
+    if not (query_flags.info or query_flags.players or query_flags.rules):
+        return _QueryResults(info=None, players=None, rules=None)
+
     host, port = addr
     host = str(host)
     create_client = client_factory or _create_client
