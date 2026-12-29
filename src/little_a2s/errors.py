@@ -72,6 +72,7 @@ an exception is pickled.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from enum import Enum
 from typing import Self
 
@@ -556,7 +557,7 @@ class UnsupportedArma3VersionError(ValueError, Error):
 
     def __init__(self, version: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Unsupported Arma 3 rules version: {version}")
+        super().__init__(f"Invalid Arma 3 rules version {version}; expected 2 or 3")
         self.version = version
 
 
@@ -574,7 +575,9 @@ class ChunkTotalMismatchError(ValueError, Error):
 
     def __init__(self, expected_total: int, actual_total: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected total {expected_total}, got {actual_total}")
+        super().__init__(
+            f"Arma 3 rule chunks disagree on total: expected {expected_total}, got {actual_total}",
+        )
         self.expected_total = expected_total
         self.actual_total = actual_total
 
@@ -591,7 +594,7 @@ class DuplicateChunkError(ValueError, Error):
 
     def __init__(self, index: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Duplicate chunk index {index}")
+        super().__init__(f"Duplicate Arma 3 rule chunk index {index}")
         self.index = index
 
 
@@ -602,24 +605,49 @@ class NoArma3ChunksError(ValueError, Error):
 
     """
 
-    def __init__(self, message: str = "Rules contain no valid Arma 3 chunks") -> None:
+    def __init__(
+        self,
+        message: str = "Arma 3 rules contain no two-byte chunk entries",
+    ) -> None:
         """Initialize the exception."""
         super().__init__(message)
 
 
 class MissingArma3ChunksError(ValueError, Error):
-    """Arma 3 rules were missing one or more expected chunk indices.
+    """Arma 3 rules were missing expected chunk indices or had unexpected ones.
 
     .. versionadded:: 1.0.0
 
     """
 
+    total: int
+    """The final chunk index declared by the payload."""
+    missing: tuple[int, ...]
+    """Expected chunk indices that were not present."""
+    unexpected: tuple[int, ...]
+    """Present chunk indices outside the expected one-based range."""
+
     def __init__(
         self,
-        message: str = "Chunk indices must contain every value from 1 through final",
+        total: int,
+        missing: Sequence[int],
+        unexpected: Sequence[int] = (),
     ) -> None:
         """Initialize the exception."""
-        super().__init__(message)
+        self.total = total
+        self.missing = tuple(missing)
+        self.unexpected = tuple(unexpected)
+
+        details = []
+        if self.missing:
+            details.append("missing " + ", ".join(map(str, self.missing)))
+        if self.unexpected:
+            details.append("unexpected " + ", ".join(map(str, self.unexpected)))
+        suffix = f"; {'; '.join(details)}" if details else ""
+
+        super().__init__(
+            f"Missing Arma 3 rule chunks: expected indices 1 through {total}{suffix}",
+        )
 
 
 class IncompleteEscapeSequenceError(ValueError, Error):
@@ -629,9 +657,13 @@ class IncompleteEscapeSequenceError(ValueError, Error):
 
     """
 
-    def __init__(self, message: str = "Incomplete escape sequence") -> None:
+    offset: int
+    """The byte offset where the escape sequence starts."""
+
+    def __init__(self, offset: int) -> None:
         """Initialize the exception."""
-        super().__init__(message)
+        super().__init__(f"Incomplete Arma 3 escape sequence at byte offset {offset}")
+        self.offset = offset
 
 
 class UnknownEscapeSequenceError(ValueError, Error):
@@ -643,11 +675,16 @@ class UnknownEscapeSequenceError(ValueError, Error):
 
     escaped: int
     """The unknown escaped byte."""
+    offset: int
+    """The byte offset where the escape sequence starts."""
 
-    def __init__(self, escaped: int) -> None:
+    def __init__(self, escaped: int, offset: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Unknown escape sequence: {escaped:#x}")
+        super().__init__(
+            f"Unknown Arma 3 escape sequence byte {_format_byte(escaped)} at byte offset {offset}",
+        )
         self.escaped = escaped
+        self.offset = offset
 
 
 class DifficultyRangeError(ValueError, Error):
@@ -662,7 +699,7 @@ class DifficultyRangeError(ValueError, Error):
 
     def __init__(self, value: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected difficulty in range [0, 0xFFFF], got {value!r}")
+        super().__init__(f"Expected difficulty in range [0, 65535], got {value!r}")
         self.value = value
 
 
@@ -678,7 +715,9 @@ class SteamIDLengthError(ValueError, Error):
 
     def __init__(self, length: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected Steam ID length in range [1, 8], got {length}")
+        super().__init__(
+            f"Expected Arma 3 mod Steam ID length in range [1, 8], got {length}",
+        )
         self.length = length
 
 

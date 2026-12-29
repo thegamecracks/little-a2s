@@ -14,8 +14,16 @@ from little_a2s import (
     Arma3DLC,
     Arma3Mod,
     Arma3Rules,
+    ChunkTotalMismatchError,
     ClientEventRules,
+    DuplicateChunkError,
+    IncompleteEscapeSequenceError,
+    MissingArma3ChunksError,
+    NoArma3ChunksError,
     Reader,
+    UnexpectedTrailingDataError,
+    UnknownEscapeSequenceError,
+    UnsupportedArma3VersionError,
 )
 from tests._arma3_helpers import (
     build_payload,
@@ -81,8 +89,9 @@ def test_from_rules_rejects_trailing_bytes() -> None:
         trailing=b"x",
     )
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(UnexpectedTrailingDataError) as exc_info:
         Arma3Rules.from_rules(rules_for_payload(payload))
+    assert exc_info.value.data == b"x"
 
 
 @pytest.mark.parametrize("chunk_data", [b"", b"\x03\x00"])
@@ -168,42 +177,51 @@ def test_chunk_assembly_rejects_disagreeing_final_bytes() -> None:
     """All chunk entries must agree on the final index byte."""
     rules = {b"\x01\x02": b"\x03", b"\x02\x03": b"\x00"}
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ChunkTotalMismatchError) as exc_info:
         Arma3Rules.from_rules(rules)
+    assert exc_info.value.expected_total == 2
+    assert exc_info.value.actual_total == 3
 
 
 def test_chunk_assembly_rejects_zero_final_index() -> None:
     """The final index byte must be at least one."""
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(NoArma3ChunksError):
         Arma3Rules.from_rules({b"\x01\x00": MINIMAL_VERSION_3})
 
 
 @pytest.mark.parametrize(
-    "rules",
+    ("rules", "missing"),
     [
-        {b"\x01\x02": MINIMAL_VERSION_3},
-        {b"\x01\x03": MINIMAL_VERSION_3, b"\x03\x03": b""},
+        ({b"\x01\x02": MINIMAL_VERSION_3}, (2,)),
+        ({b"\x01\x03": MINIMAL_VERSION_3, b"\x03\x03": b""}, (2,)),
     ],
 )
-def test_chunk_assembly_rejects_missing_indices(rules: dict[bytes, bytes]) -> None:
+def test_chunk_assembly_rejects_missing_indices(
+    rules: dict[bytes, bytes],
+    missing: tuple[int, ...],
+) -> None:
     """Every index from one through N must be present."""
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(MissingArma3ChunksError) as exc_info:
         Arma3Rules.from_rules(rules)
+    assert exc_info.value.missing == missing
 
 
 @pytest.mark.parametrize(
-    "rules",
+    ("rules", "unexpected"),
     [
-        {b"\x00\x02": b"", b"\x01\x02": MINIMAL_VERSION_3, b"\x02\x02": b""},
-        {b"\x01\x02": MINIMAL_VERSION_3, b"\x02\x02": b"", b"\x03\x02": b""},
+        ({b"\x00\x02": b"", b"\x01\x02": MINIMAL_VERSION_3, b"\x02\x02": b""}, (0,)),
+        ({b"\x01\x02": MINIMAL_VERSION_3, b"\x02\x02": b"", b"\x03\x02": b""}, (3,)),
     ],
 )
 def test_chunk_assembly_rejects_indices_outside_range(
     rules: dict[bytes, bytes],
+    unexpected: tuple[int, ...],
 ) -> None:
     """Indices zero and N+1 are outside the required 1..N set."""
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(MissingArma3ChunksError) as exc_info:
         Arma3Rules.from_rules(rules)
+    assert exc_info.value.unexpected == unexpected
+    assert exc_info.value.missing == ()
 
 
 def test_chunk_assembly_rejects_duplicate_chunk_indices() -> None:
@@ -215,8 +233,9 @@ def test_chunk_assembly_rejects_duplicate_chunk_indices() -> None:
         ],
     )
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(DuplicateChunkError) as exc_info:
         Arma3Rules.from_rules(rules)
+    assert exc_info.value.index == 1
 
 
 def test_escape_sequences_translate_in_one_left_to_right_pass() -> None:
@@ -250,13 +269,27 @@ def test_escape_translation_passes_other_bytes_through_unchanged() -> None:
     assert parsed.dlc_hashes == [int.from_bytes(hash_bytes, "little")]
 
 
-@pytest.mark.parametrize("suffix", [b"\x01", b"\x01\x00", b"\x01\x04", b"\x01\xff"])
+@pytest.mark.parametrize(
+    ("suffix", "exc_type", "escaped"),
+    [
+        (b"\x01", IncompleteEscapeSequenceError, None),
+        (b"\x01\x00", UnknownEscapeSequenceError, 0),
+        (b"\x01\x04", UnknownEscapeSequenceError, 4),
+        (b"\x01\xff", UnknownEscapeSequenceError, 0xFF),
+    ],
+)
 def test_escape_translation_rejects_incomplete_or_unknown_sequences(
     suffix: bytes,
+    exc_type: type[IncompleteEscapeSequenceError | UnknownEscapeSequenceError],
+    escaped: int | None,
 ) -> None:
     """An escape byte followed by an unknown byte or end of data is malformed."""
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(exc_type) as exc_info:
         Arma3Rules.from_rules(chunk_rules(MINIMAL_VERSION_3 + suffix))
+    assert exc_info.value.offset == len(MINIMAL_VERSION_3)
+    if escaped is not None:
+        assert isinstance(exc_info.value, UnknownEscapeSequenceError)
+        assert exc_info.value.escaped == escaped
 
 
 @pytest.mark.parametrize("version", [0, 1, 4, 255])
@@ -270,8 +303,9 @@ def test_unsupported_payload_versions_raise_value_error(version: int) -> None:
         signature_payloads=(),
     )
 
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(UnsupportedArma3VersionError) as exc_info:
         Arma3Rules.from_rules(rules_for_payload(payload))
+    assert exc_info.value.version == version
 
 
 @pytest.mark.parametrize("payload", [b"", b"\x02", b"\x03"])

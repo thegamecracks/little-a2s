@@ -227,8 +227,14 @@ class Arma3Rules:
 
         if final is None or final < 1:
             raise NoArma3ChunksError
-        if set(chunks) != set(range(1, final + 1)):
-            raise MissingArma3ChunksError
+        expected = set(range(1, final + 1))
+        actual = set(chunks)
+        if actual != expected:
+            raise MissingArma3ChunksError(
+                final,
+                sorted(expected - actual),
+                sorted(actual - expected),
+            )
 
         return b"".join(chunks[index] for index in range(1, final + 1))
 
@@ -246,7 +252,7 @@ class Arma3Rules:
                 continue
 
             if index + 1 >= length:
-                raise IncompleteEscapeSequenceError
+                raise IncompleteEscapeSequenceError(index)
 
             escaped = data[index + 1]
             if escaped == 0x01:
@@ -256,7 +262,7 @@ class Arma3Rules:
             elif escaped == 0x03:
                 result.append(0xFF)
             else:
-                raise UnknownEscapeSequenceError(escaped)
+                raise UnknownEscapeSequenceError(escaped, index)
             index += 2
 
         return bytes(result)
