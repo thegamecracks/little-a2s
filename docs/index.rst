@@ -9,7 +9,7 @@ little-a2s documentation
 .. |readthedocs| image:: https://readthedocs.org/projects/little-a2s/badge/?style=flat-square
    :target: http://little-a2s.readthedocs.io/
 
-.. |publish| image:: https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/publish.yml?style=flat-square&logo=uv&label=build
+.. |publish| image:: https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/release.yml?style=flat-square&logo=uv&label=build
    :target: https://docs.astral.sh/uv/
 
 .. |pytest| image:: https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/pytest.yml?style=flat-square&logo=pytest&label=tests
@@ -74,3 +74,4 @@ API Reference
    protocol
    errors
    rules
+   cli

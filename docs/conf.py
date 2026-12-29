@@ -51,7 +51,6 @@ always_use_bars_union = True
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 html_theme = "sphinx_book_theme"
-html_static_path = ["_static"]
 html_theme_options = {
     "repository_url": "https://github.com/thegamecracks/little-a2s",
     "repository_branch": "main",

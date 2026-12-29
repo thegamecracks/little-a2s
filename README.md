@@ -2,7 +2,7 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/little-a2s?style=flat-square&logo=pypi)](https://pypi.org/project/little-a2s/)
 [![Read the Docs status](https://readthedocs.org/projects/little-a2s/badge/?style=flat-square)](http://little-a2s.readthedocs.io/)
-[![Publish workflow status](https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/publish.yml?style=flat-square&logo=uv&label=build)](https://docs.astral.sh/uv/)
+[![Release workflow status](https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/release.yml?style=flat-square&logo=uv&label=release)](https://docs.astral.sh/uv/)
 [![pytest workflow status](https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/pytest.yml?style=flat-square&logo=pytest&label=tests)](https://docs.pytest.org/)
 [![Pyright lint workflow status](https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/pyright-lint.yml?style=flat-square&label=pyright)](https://microsoft.github.io/pyright/#/)
 [![Ruff check workflow status](https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/ruff-check.yml?style=flat-square&logo=ruff&label=lints)](https://docs.astral.sh/ruff/)
@@ -29,6 +29,21 @@ Read the [documentation] or see the [examples] directory to get started!
 
 [documentation]: https://little-a2s.rtfd.io/
 [examples]: https://github.com/thegamecracks/little-a2s/tree/main/examples
+
+## Command-line interface
+
+Query a server directly from the shell:
+
+```sh
+python -m little_a2s 127.0.0.1:27015
+python -m little_a2s --players --no-rules --format json example.com:27015
+```
+
+Use `--goldsource` for Goldsource servers, `--strict` to fail on query errors,
+and `-t`/`--timeout` to change the 1.0 second timeout. See the
+[CLI documentation] for output formats, JSON fields, and exit codes.
+
+[CLI documentation]: https://little-a2s.rtfd.io/en/latest/cli.html
 
 ## Installation
 
