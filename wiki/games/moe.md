@@ -7,20 +7,26 @@ one wire pattern: after an `A2S_PLAYER` (`0x55`) or `A2S_RULES` (`0x56`) request
 with the initial `0xFFFFFFFF` challenge, the server replies with a single byte
 `0x07`. That datagram has no `0xFFFFFFFF` header and no A2S response selector,
 so little-a2s raises `IncompletePayloadError` while parsing the truncated
-payload.
+payload. Both clusters are classified as `malformed` / subclass
+`single-byte-0x07-response` with medium confidence and resolved with strict
+rejection pinned by a protocol-seam test.
 
-Both clusters are classified as `malformed` / subclass
-`single-byte-0x07-response` with medium confidence. The observed bytes are
-direct and consistently non-A2S; external sources confirm that MoE is known to
-be non-standard for Valve queries and that game and query ports are configured
-separately, but no source explains `0x07` as a documented MoE protocol message.
-All 78 MoE servers in the local artifact also timed out on `A2S_INFO`.
+The evidence points to querying MoE's game port instead of its Valve query port.
+node-gamedig's MoE support PR documents game port `11888` with query port
+`12888`, and a 2026-12-29 live re-query of artifact server `41520321` on
+`91.233.168.157:12888` returned standard `A2S_INFO`, `A2S_PLAYER`, and
+`A2S_RULES` responses. Its artifact port was game port `11888`. A second `11888`
+server timed out on `12888`, and re-querying representative `43.135.13.208:7721`
+on its artifact game port still produced the bare `0x07` on players. All 78 MoE
+servers in the local artifact have `portQuery` equal to the game port, and all
+timed out on `A2S_INFO`. No source documents `0x07` itself as an A2S or MoE
+protocol message.
 
 ## Clusters
 
 ### moe/players/001 (36 cases)
 
-**Status:** Unresolved.
+**Status:** Resolved (strict rejection).
 
 - Representative: server `26653504`, `moegame-hk-world-18-815`.
   `uv run python -m utils.battlemetrics_a2s export-fixture moe/players/001` or
@@ -48,14 +54,20 @@ All 78 MoE servers in the local artifact also timed out on `A2S_INFO`.
   default query one" and that servers responded on the query port with the Valve
   protocol (<https://github.com/gamedig/node-gamedig/pull/557>). This makes a
   wrong-port or custom-error reply plausible, but no source documents `0x07`, so
-  this is not promoted to `game-specific`.
+  this is not promoted to `game-specific`. A 2026-12-29 live re-query of
+  artifact server `41520321` (`91.233.168.157`) on port `12888`, the query port
+  documented by the node-gamedig PR for game port `11888`, returned standard
+  `A2S_INFO`, `A2S_PLAYER` (`ffffffff 44 00`), and `A2S_RULES` (8 rules)
+  responses. The other artifact server with game port `11888` (`176.9.20.73`)
+  timed out on `12888`; re-querying representative `43.135.13.208:7721` on its
+  artifact game port still returned bare `0x07` for players and timed out for
+  info/rules. This supports the game-port versus query-port mismatch explanation
+  while leaving `0x07` itself undocumented.
 - Fixer guidance: Keep strict rejection of short/non-A2S framing; do not add a
-  special case that accepts bare `0x07` as an empty player list or challenge. If
-  a future fixture captures a longer MoE response, re-diagnose from the raw
-  bytes. A useful follow-up check (offline/approved only) is whether querying
-  the configured query port rather than the BattleMetrics `portQuery` (which
-  equals the game port for every MoE record in the artifact) returns a standard
-  challenge/response instead of `0x07`.
+  special case that accepts bare `0x07` as an empty player list or challenge. A
+  protocol-seam test pins a bare `0x07` datagram raising
+  `IncompletePayloadError` with no event emitted. If a future fixture captures a
+  longer MoE response, re-diagnose from the raw bytes.
 - Member cases: 36 servers, all with the identical signature
   `short(len=1,hex=07)`. 33 of them also appear in `moe/rules/001`; three are
   players-only (`28099024`, `38430708`, `33157539`, whose rules requests timed
@@ -63,7 +75,7 @@ All 78 MoE servers in the local artifact also timed out on `A2S_INFO`.
 
 ### moe/rules/001 (33 cases)
 
-**Status:** Unresolved.
+**Status:** Resolved (strict rejection).
 
 - Representative: server `26653504`, `moegame-hk-world-18-815`.
   `uv run python -m utils.battlemetrics_a2s export-fixture moe/rules/001` or
@@ -78,13 +90,12 @@ All 78 MoE servers in the local artifact also timed out on `A2S_INFO`.
   `A2S_RULES` response is framed with `0xFFFFFFFF` and type `0x45`; a bare
   `0x07` matches no documented A2S framing
   (<https://developer.valvesoftware.com/wiki/Server_queries>). The MoE
-  non-standard/port caveats from node-gamedig issue #542 and PR #557 apply
-  equally here. No source found that documents `0x07` as a MoE rules response,
-  error code, or challenge.
+  non-standard/port caveats and the 2026-12-29 live re-query results from
+  `moe/players/001` apply equally here. No source found that documents `0x07` as
+  a MoE rules response, error code, or challenge.
 - Fixer guidance: Same as `moe/players/001`: strict rejection is correct; no
-  game-specific rules parser change is warranted from this wire data. Document
-  the failure and optionally add a strict-rejection regression test covering a
-  bare `0x07` datagram for both parser/protocol seams.
+  game-specific rules parser change is warranted from this wire data. The
+  protocol-seam bare-`0x07` regression test covers the shared framing failure.
 - Member cases: 33 servers, all with signature `short(len=1,hex=07)`. All 33
   also appear in `moe/players/001`; there are no rules-only cases or wire
   outliers. The remaining MoE servers in the artifact timed out on rules.
@@ -92,16 +103,5 @@ All 78 MoE servers in the local artifact also timed out on `A2S_INFO`.
 ## Dispositions
 
 ```json
-{"clusters": {"moe/players/001": {"taxonomy": "malformed", "subclass": "single-byte-0x07-response", "confidence": "medium", "notes": "A2S_PLAYER with -1 challenge receives a bare 0x07 datagram (no 0xFFFFFFFF header or 0x44 selector), causing IncompletePayloadError. Not a valid or documented A2S/MoE extension; MoE is known to be non-standard and separate query ports exist, but no source explains 0x07. Keep strict rejection; optional recheck on configured query port (BattleMetrics portQuery equals game port for all MoE records)."}, "moe/rules/001": {"taxonomy": "malformed", "subclass": "single-byte-0x07-response", "confidence": "medium", "notes": "A2S_RULES with -1 challenge receives the same bare 0x07 datagram, no 0xFFFFFFFF/0x45 framing. Same diagnosis and strict-rejection guidance as players; all 33 servers overlap the players cluster."}}}
+{"clusters": {"moe/players/001": {"taxonomy": "malformed", "subclass": "single-byte-0x07-response", "confidence": "medium", "notes": "A2S_PLAYER with -1 challenge receives a bare 0x07 datagram (no 0xFFFFFFFF header or 0x44 selector), causing IncompletePayloadError. Evidence points to querying the game port instead of the query port: node-gamedig PR #557 documents game 11888/query 12888, and a 2026-12-29 live re-query of server 41520321 on port 12888 returned standard A2S info/players/rules while representative 43.135.13.208:7721 still returned bare 0x07 on its game port. 0x07 remains undocumented; keep strict rejection, pinned by a protocol-seam test."}, "moe/rules/001": {"taxonomy": "malformed", "subclass": "single-byte-0x07-response", "confidence": "medium", "notes": "A2S_RULES with -1 challenge receives the same bare 0x07 datagram, no 0xFFFFFFFF/0x45 framing. Same game-port versus query-port evidence and strict-rejection guidance as players; all 33 servers overlap the players cluster, pinned by the shared protocol-seam bare-0x07 test."}}}
 ```
-
-## Open questions
-
-- What produces the single `0x07` byte? It may be a custom application error
-  from the game/query service or a response from querying the game port instead
-  of MoE's configured query port. The artifact has `port == game_port` for all
-  78 MoE servers, while community sources describe separate game/query ports.
-- A future offline-approved re-query of a known MoE server on its configured
-  query port (and/or game port) would confirm whether standard A2S challenge and
-  responses appear there and whether `0x07` is port-specific. No live game
-  queries were sent for this diagnosis.

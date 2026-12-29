@@ -86,8 +86,8 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
 | `gmod/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 31 | high | Fixed in `994e7a8` |
 | `gmod/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 85 | high | Fixed in `994e7a8` |
 | `insurgency/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 1 | high | Fixed in `994e7a8` |
-| `moe/players/001` | `malformed` | `single-byte-0x07-response` | 36 | medium | Unresolved |
-| `moe/rules/001` | `malformed` | `single-byte-0x07-response` | 33 | medium | Unresolved |
+| `moe/players/001` | `malformed` | `single-byte-0x07-response` | 36 | medium | Resolved (strict rejection) |
+| `moe/rules/001` | `malformed` | `single-byte-0x07-response` | 33 | medium | Resolved (strict rejection) |
 | `reforger/players/001` | `game-specific` | `player-record-extra-field` | 1 | medium | Unresolved |
 | `reforger/players/002` | `game-specific` | `big-endian-split-header` | 9 | high | Unresolved |
 | `reforger/rules/001` | `game-specific` | `big-endian-split-header` | 9 | high | Unresolved |
@@ -110,11 +110,15 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
   complete records. A 2026-12-29 live re-query of the representative server
   returned a consistent 39/39 response, confirming the original 55/54 mismatch
   was not persistent.
-- **Unresolved next:** `moe/players/001`, `moe/rules/001`,
-  `reforger/players/001`, `reforger/players/002`, `reforger/rules/001`,
-  `rust/players/001`, and `rust/players/002`. Their game pages still carry the
-  fixer guidance and open questions; no implementation or strict-rejection test
-  changes have been made for them yet.
+- **Resolved (strict rejection):** `moe/players/001` and `moe/rules/001` keep
+  strict rejection, pinned by a protocol-seam test for the bare `0x07` datagram.
+  A 2026-12-29 live re-query of an artifact server on its query port `12888`
+  returned standard A2S info/players/rules, supporting the game-port versus
+  query-port mismatch explanation.
+- **Unresolved next:** `reforger/players/001`, `reforger/players/002`,
+  `reforger/rules/001`, `rust/players/001`, and `rust/players/002`. Their game
+  pages still carry the fixer guidance and open questions; no implementation or
+  strict-rejection test changes have been made for them yet.
 
 ## Fixer starting points
 
@@ -136,4 +140,4 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
   validation strict, especially for `reforger/rules/001`.
 - `malformed` clusters should stay strictly rejected. Add parser-seam fixtures
   asserting the documented rejection behavior and predictable exceptions;
-  `ark/players/001` now has parser- and protocol-seam coverage.
+  `ark/players/001` and the MoE clusters now have parser/protocol seam coverage.

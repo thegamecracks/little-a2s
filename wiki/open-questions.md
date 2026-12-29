@@ -10,8 +10,6 @@ None.
 
 ## Games
 
-- **MoE `0x07` source:** what produces the single `0x07` byte, and would a
-  configured query port return standard A2S? → [Myth of Empires](games/moe.md)
 - **Reforger extra player field:** what do the four extra bytes per player
   record mean, and what is the `0x72` rules body? →
   [Arma Reforger](games/reforger.md)

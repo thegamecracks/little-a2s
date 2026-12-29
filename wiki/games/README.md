@@ -14,7 +14,7 @@ that game's clusters, taxonomy assignments, evidence, and fixer guidance.
 - [Insurgency](insurgency.md): nested multipart simple header in players,
   `little-a2s-gap`.
 - [Myth of Empires](moe.md): bare `0x07` responses to players and rules,
-  `malformed`.
+  `malformed` and strictly rejected; likely game-port vs query-port mismatch.
 - [Arma Reforger](reforger.md): big-endian split framing and 20-byte player
   records, `game-specific`.
 - [Rust](rust.md): over-255 player lists, `game-specific`, and padded
