@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import importlib
 import json
+import runpy
 import socket
 import struct
+import sys
 import time
 
 import pytest
@@ -786,6 +789,37 @@ def test_text_rules_invalid_utf8_escapes_all_names_and_values(
     rule_lines = [line for line in result.stdout.splitlines() if "caf\\xc3\\xa9" in line]
     assert len(rule_lines) == 1
     assert "na\\xc3\\xafve" in rule_lines[0]
+
+
+def test_module_entrypoint_wiring_in_process(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The module entrypoint imports and invokes main() when run as __main__.
+
+    Requirement: CLI-001, CLI-002
+    """
+    module = importlib.import_module("little_a2s.__main__")
+    assert callable(module.main)
+    monkeypatch.delitem(sys.modules, "little_a2s.__main__")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "little_a2s",
+            "--no-info",
+            "--no-players",
+            "--no-rules",
+            "-f",
+            "json",
+            "127.0.0.1:27015",
+        ],
+    )
+    with pytest.raises(SystemExit) as exc_info:
+        runpy.run_module("little_a2s.__main__", run_name="__main__")
+    assert exc_info.value.code == 0
+    assert json.loads(capsys.readouterr().out) == NULL_JSON
 
 
 def test_module_entrypoint_no_request_short_circuit() -> None:
