@@ -59,7 +59,17 @@ class VAC(_EnumReprMixin, IntEnum):
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class ExtraInfo:
-    """Extra data included with an A2S_INFO response."""
+    """Extra data included with an A2S_INFO response.
+
+    Keyword-only, slotted, and frozen. Fields not selected by the EDF flag are
+    ``None``.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen. Unknown EDF flags now raise
+        ``UnknownExtraDataFlagError``.
+
+    """
 
     port: int | None = None
     """The server's game port number."""
@@ -78,8 +88,19 @@ class ExtraInfo:
     def from_reader(cls, reader: Reader, flag: int) -> Self:
         """Parse this class from a reader.
 
+        Reads the fields selected by the EDF flag in order: ``port``,
+        ``steam_id``, ``spectator_port`` and ``spectator_name``, ``keywords``,
+        then ``game_id``. Bits outside ``0xF1`` are malformed. This nested
+        helper consumes only its own fields and does not reject trailing data.
+
+        .. versionchanged:: 1.0.0
+
+            Unknown EDF bits now raise ``UnknownExtraDataFlagError``.
+
         :param reader: The reader to consume.
         :param flag: The Extra Data Flag (EDF) indicating which fields are included.
+        :raises EOFError: The record is truncated.
+        :raises UnknownExtraDataFlagError: The flag contains unknown bits.
 
         """
         if flag & ~0xF1:
@@ -127,7 +148,15 @@ class GoldsourceModDLL(_EnumReprMixin, IntEnum):
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class GoldsourceMod:
-    """Information about the Goldsource mod, if the game is a mod."""
+    """Information about the Goldsource mod, if the game is a mod.
+
+    Keyword-only, slotted, and frozen.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen.
+
+    """
 
     link: str
     """URL to mod website. May be empty."""
@@ -144,7 +173,15 @@ class GoldsourceMod:
 
     @classmethod
     def from_reader(cls, reader: Reader) -> Self:
-        """Parse this class from a reader."""
+        """Parse this class from a reader.
+
+        Consumes the mod record fields, leaving any enclosing fields for the
+        caller; trailing data is not checked here.
+
+        :raises EOFError: The record is truncated.
+        :raises ValueError: An enum value is unknown.
+
+        """
         link = reader.read_null_utf8()
         download_link = reader.read_null_utf8()
         reader.read_null()
@@ -166,7 +203,15 @@ class GoldsourceMod:
 # ClientEventPlayer types
 @dataclass(kw_only=True, slots=True, frozen=True)
 class Player:
-    """A player returned in the A2S_PLAYER response."""
+    """A player returned in the A2S_PLAYER response.
+
+    Keyword-only, slotted, and frozen.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen.
+
+    """
 
     index: int
     """Index of player."""
@@ -180,13 +225,30 @@ class Player:
 
 # Event types
 class Event:
-    """The base class for all A2S protocol events."""
+    """The base class for all A2S protocol events.
+
+    A slotted marker base class, not a dataclass.
+
+    .. versionchanged:: 1.0.0
+
+        Changed from a dataclass to a plain slotted marker base class.
+
+    """
 
     __slots__ = ()
 
 
 class ClientEvent(Event):
-    """An A2S client protocol event."""
+    """An A2S client protocol event.
+
+    A slotted marker base class, not a dataclass. Concrete client events provide
+    ``from_reader()`` classmethods; this base class has none.
+
+    .. versionchanged:: 1.0.0
+
+        Changed from a dataclass to a plain slotted marker base class.
+
+    """
 
     __slots__ = ()
 
@@ -197,6 +259,14 @@ class ClientEventInfo(ClientEvent):
 
     This follows the Source format. For the Goldsource equivalent,
     see :class:`ClientEventGoldsourceInfo`.
+
+    Keyword-only, slotted, and frozen. Manual construction performs no extra
+    domain validation.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen. Wire parsing now rejects unknown EDF flags,
+        enum values, and trailing bytes.
 
     """
 
@@ -233,7 +303,17 @@ class ClientEventInfo(ClientEvent):
 
     @classmethod
     def from_reader(cls, reader: Reader) -> Self:
-        """Parse this class from a reader."""
+        """Parse this class from a reader.
+
+        Consumes a complete Source INFO payload after the selector byte. If no
+        bytes remain after ``version``, ``extra`` is ``None``; otherwise one EDF
+        flag byte and its selected fields are read. The reader must be at EOF
+        afterward; trailing bytes are rejected.
+
+        :raises EOFError: The payload is truncated.
+        :raises ValueError: An enum value, EDF flag, or trailing byte is invalid.
+
+        """
         protocol = reader.read_byte()
         name = reader.read_null_utf8()
         map_name = reader.read_null_utf8()
@@ -280,7 +360,17 @@ class ClientEventInfo(ClientEvent):
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class ClientEventGoldsourceInfo(ClientEvent):
-    """An A2S_INFO Goldsource client protocol event."""
+    """An A2S_INFO Goldsource client protocol event.
+
+    Keyword-only, slotted, and frozen. Manual construction performs no extra
+    domain validation.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen. Wire parsing now rejects unknown enum values,
+        mod presence values other than 0 or 1, and trailing bytes.
+
+    """
 
     address: str
     """IP address and port of the server."""
@@ -313,7 +403,17 @@ class ClientEventGoldsourceInfo(ClientEvent):
 
     @classmethod
     def from_reader(cls, reader: Reader) -> Self:
-        """Parse this class from a reader."""
+        """Parse this class from a reader.
+
+        Consumes a complete Goldsource INFO payload after the selector byte,
+        including an optional mod record. The reader must be at EOF afterward;
+        trailing bytes are rejected.
+
+        :raises EOFError: The payload is truncated.
+        :raises ValueError: An enum value, mod presence byte, or trailing byte
+            is invalid.
+
+        """
         address = reader.read_null_utf8()
         name = reader.read_null_utf8()
         map_name = reader.read_null_utf8()
@@ -359,6 +459,13 @@ class ClientEventGoldsourceInfo(ClientEvent):
 class ClientEventPlayers(ClientEvent, Sequence[Player]):
     """An A2S_PLAYER client protocol event.
 
+    Implements :class:`~collections.abc.Sequence` over its ``players`` field.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and mutable. The ``players`` field is annotated as a
+        sequence and retains the caller's backing collection without copying.
+
     .. versionchanged:: 0.5.1
 
         Added support for the sequence protocol to interact with
@@ -367,11 +474,21 @@ class ClientEventPlayers(ClientEvent, Sequence[Player]):
     """
 
     players: Sequence[Player]
-    """List of players whose information was gathered."""
+    """Sequence of players whose information was gathered."""
 
     @classmethod
     def from_reader(cls, reader: Reader) -> Self:
-        """Parse this class from a reader."""
+        """Parse this class from a reader.
+
+        Consumes a complete players payload after the selector byte. Zero
+        records is valid, and repeated player indices are preserved
+        independently. The reader must be at EOF afterward; trailing bytes are
+        rejected.
+
+        :raises EOFError: The payload is truncated.
+        :raises ValueError: A trailing byte is present.
+
+        """
         players = []
         for _ in range(reader.read_byte()):
             index = reader.read_byte()
@@ -407,6 +524,13 @@ class ClientEventPlayers(ClientEvent, Sequence[Player]):
 class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
     """An A2S_RULES client protocol event.
 
+    Implements :class:`~collections.abc.Mapping` over its ``rules`` field.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and mutable. The ``rules`` field is annotated as a mapping
+        and retains the caller's backing mapping without copying.
+
     .. versionchanged:: 0.5.1
 
         Added support for the mapping protocol to interact with
@@ -425,12 +549,26 @@ class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
     """
 
     def decode(self) -> dict[str, str]:
-        """Return all rules decoded with UTF-8."""
+        """Return all rules decoded with strict UTF-8.
+
+        :raises UnicodeDecodeError: A rule name or value is not valid UTF-8.
+
+        """
         return {k.decode(): v.decode() for k, v in self.rules.items()}
 
     @classmethod
     def from_reader(cls, reader: Reader) -> Self:
-        """Parse this class from a reader."""
+        """Parse this class from a reader.
+
+        Consumes a complete rules payload after the selector byte. Each name and
+        value is returned as raw bytes; empty strings are valid, and a repeated
+        name keeps the last value. The reader must be at EOF afterward; trailing
+        bytes are rejected.
+
+        :raises EOFError: The payload is truncated.
+        :raises ValueError: A trailing byte is present.
+
+        """
         rules = {}
         for _ in range(reader.read_ushort()):
             name = reader.read_null_string()
@@ -468,14 +606,30 @@ class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class ClientEventChallenge(ClientEvent):
-    """An S2C_CHALLENGE client protocol event."""
+    """An S2C_CHALLENGE client protocol event.
+
+    Keyword-only, slotted, and frozen.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen.
+
+    """
 
     challenge: int
     """The challenge number to append to subsequent requests."""
 
     @classmethod
     def from_reader(cls, reader: Reader) -> Self:
-        """Parse this class from a reader."""
+        """Parse this class from a reader.
+
+        Consumes a complete challenge payload after the selector byte. The
+        reader must be at EOF afterward; trailing bytes are rejected.
+
+        :raises EOFError: The payload is truncated.
+        :raises ValueError: A trailing byte is present.
+
+        """
         challenge = reader.read_long()
         _ensure_eof(reader)
 

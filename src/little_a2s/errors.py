@@ -1,15 +1,104 @@
-"""Exceptions raised by little-a2s."""
+"""Exceptions raised by little-a2s.
+
+All library-defined exceptions inherit from :class:`Error`, which subclasses
+:class:`Exception`. Concrete exceptions also inherit from the standard
+exception they refine, so handlers for :class:`ValueError`, :class:`TypeError`,
+:class:`RuntimeError`, or :class:`OSError` remain compatible.
+
+The public exception hierarchy is:
+
+* :class:`Error`
+
+  * :class:`PayloadError` (also a :class:`ValueError`)
+
+    * :class:`NonPositiveResponseTotalError`
+    * :class:`ResponseIDMismatchError`
+    * :class:`ResponseTotalMismatchError`
+    * :class:`ResponsePartIndexRangeError`
+    * :class:`DuplicateResponsePartError`
+    * :class:`CompressionMismatchError`
+    * :class:`PayloadIndicesOutOfRangeError`
+    * :class:`DecompressionError`
+    * :class:`PayloadSizeMismatchError`
+    * :class:`PayloadChecksumMismatchError`
+    * :class:`IncompletePayloadError`
+    * :class:`MalformedPayloadError`
+    * :class:`PacketSizeMismatchError`
+    * :class:`UnknownPayloadHeaderError`
+
+  * :class:`ChallengeError`
+  * :class:`UnknownExtraDataFlagError` (also a :class:`ValueError`)
+  * :class:`UnknownModPresenceError` (also a :class:`ValueError`)
+  * :class:`InvalidReaderInputError` (also a :class:`TypeError`)
+  * :class:`ExpectedNullByteError` (also a :class:`ValueError`)
+  * :class:`SeparatorTypeError` (also a :class:`TypeError`)
+  * :class:`SeparatorRangeError` (also a :class:`ValueError`)
+  * :class:`UnexpectedTrailingDataError` (also a :class:`ValueError`)
+  * :class:`UnsupportedArma3VersionError` (also a :class:`ValueError`)
+  * :class:`ChunkTotalMismatchError` (also a :class:`ValueError`)
+  * :class:`DuplicateChunkError` (also a :class:`ValueError`)
+  * :class:`NoArma3ChunksError` (also a :class:`ValueError`)
+  * :class:`MissingArma3ChunksError` (also a :class:`ValueError`)
+  * :class:`IncompleteEscapeSequenceError` (also a :class:`ValueError`)
+  * :class:`UnknownEscapeSequenceError` (also a :class:`ValueError`)
+  * :class:`DifficultyRangeError` (also a :class:`ValueError`)
+  * :class:`SteamIDLengthError` (also a :class:`ValueError`)
+  * :class:`AddressTupleTypeError` (also a :class:`TypeError`)
+  * :class:`AddressLengthError` (also a :class:`TypeError`)
+  * :class:`AddressFieldTypeError` (also a :class:`TypeError`)
+  * :class:`AddressFieldRangeError` (also a :class:`ValueError`)
+  * :class:`AddressHostTypeError` (also a :class:`TypeError`)
+  * :class:`AddressPortTypeError` (also a :class:`TypeError`)
+  * :class:`AddressPortRangeError` (also a :class:`ValueError`)
+  * :class:`AddressHostFormatError` (also a :class:`ValueError`)
+  * :class:`NonIPv6TupleError` (also a :class:`TypeError`)
+  * :class:`InvalidSocketTypeError` (also a :class:`TypeError`)
+  * :class:`AddressResolutionError` (also an :class:`OSError`)
+  * :class:`RemoteAddressDisallowedError` (also a :class:`TypeError`)
+  * :class:`MissingRemoteAddressError` (also a :class:`TypeError`)
+  * :class:`EventLoopMismatchError` (also a :class:`RuntimeError`)
+  * :class:`ClientAlreadyStartedError` (also a :class:`RuntimeError`)
+  * :class:`ConnectorDidNotConnectError` (also a :class:`RuntimeError`)
+  * :class:`TransportNotConnectedError` (also a :class:`RuntimeError`)
+  * :class:`TransportAlreadyConnectedError` (also a :class:`RuntimeError`)
+
+Concrete exceptions format their message as ``str(exc)`` and as the sole item
+in ``exc.args``. Contextual values are exposed as public attributes, and
+:meth:`Error.__reduce__` preserves both the message and public attributes when
+an exception is pickled.
+
+"""
 
 
 class Error(Exception):
     """The base class for A2S exceptions.
 
+    All library-defined exceptions inherit from this class. Concrete
+    exceptions format their message as ``str(exc)`` and as the sole item in
+    :attr:`BaseException.args`, and expose contextual values as public
+    attributes.
+
     .. versionadded:: 0.6.0
+
+    .. versionchanged:: 1.0.0
+
+        Added the concrete exception hierarchy and pickle support through
+        :meth:`__reduce__`.
 
     """
 
     def __reduce__(self) -> str | tuple[object, ...]:
-        """Rebuild exceptions with public fields from those field values."""
+        """Rebuild exceptions with public fields from those field values.
+
+        Exceptions that declare public fields in their class annotations are
+        reconstructed by passing those field values back to the exception type,
+        preserving both the message and contextual attributes when unpickled.
+        Exceptions without public fields use the default exception pickling
+        behavior.
+
+        .. versionadded:: 1.0.0
+
+        """
         fields = type(self).__annotations__
         if not fields:
             return super().__reduce__()
@@ -20,9 +109,14 @@ class PayloadError(ValueError, Error):
     """A malformed A2S packet was received.
 
     This is raised by :class:`A2SClientProtocol` and propagated up to
-    the :class:`A2S` and :class:`AsyncA2S` clients.
+    the :class:`A2S` and :class:`AsyncA2S` clients. Concrete subclasses
+    identify specific malformed-data failures.
 
     .. versionadded:: 0.6.0
+
+    .. versionchanged:: 1.0.0
+
+        Added concrete subclasses for specific malformed-data failures.
 
     """
 
@@ -45,7 +139,11 @@ class ChallengeError(Error):
 
 
 class NonPositiveResponseTotalError(PayloadError):
-    """A multi-part response declared a non-positive total."""
+    """A multi-part response declared a non-positive total.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     total: int
     """The invalid total."""
@@ -57,7 +155,11 @@ class NonPositiveResponseTotalError(PayloadError):
 
 
 class ResponseIDMismatchError(PayloadError):
-    """A multi-part payload carried a different response ID."""
+    """A multi-part payload carried a different response ID.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     expected_id: int
     """The expected response ID."""
@@ -72,7 +174,11 @@ class ResponseIDMismatchError(PayloadError):
 
 
 class ResponseTotalMismatchError(PayloadError):
-    """A multi-part payload declared a different total part count."""
+    """A multi-part payload declared a different total part count.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     expected_total: int
     """The expected total part count."""
@@ -87,7 +193,11 @@ class ResponseTotalMismatchError(PayloadError):
 
 
 class ResponsePartIndexRangeError(PayloadError):
-    """A multi-part payload carried an out-of-range part index."""
+    """A multi-part payload carried an out-of-range part index.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     total: int
     """The total number of parts."""
@@ -102,7 +212,11 @@ class ResponsePartIndexRangeError(PayloadError):
 
 
 class DuplicateResponsePartError(PayloadError):
-    """A multi-part response received the same part index twice."""
+    """A multi-part response received the same part index twice.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     current: int
     """The duplicated part index."""
@@ -114,7 +228,11 @@ class DuplicateResponsePartError(PayloadError):
 
 
 class CompressionMismatchError(PayloadError):
-    """A multi-part payload declared unexpected compression metadata."""
+    """A multi-part payload declared unexpected compression metadata.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     expected: object
     """The expected compression metadata."""
@@ -129,7 +247,11 @@ class CompressionMismatchError(PayloadError):
 
 
 class PayloadIndicesOutOfRangeError(PayloadError):
-    """A multi-part response contains out-of-range payload indices."""
+    """A multi-part response contains out-of-range payload indices.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Payload indices out of range") -> None:
         """Initialize the exception."""
@@ -137,7 +259,11 @@ class PayloadIndicesOutOfRangeError(PayloadError):
 
 
 class DecompressionError(PayloadError):
-    """A compressed multi-part payload could not be decompressed."""
+    """A compressed multi-part payload could not be decompressed.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Failed to decompress bz2 payload") -> None:
         """Initialize the exception."""
@@ -145,7 +271,11 @@ class DecompressionError(PayloadError):
 
 
 class PayloadSizeMismatchError(PayloadError):
-    """A decompressed payload did not match its declared size."""
+    """A decompressed payload did not match its declared size.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     expected_size: int
     """The declared payload size."""
@@ -160,7 +290,11 @@ class PayloadSizeMismatchError(PayloadError):
 
 
 class PayloadChecksumMismatchError(PayloadError):
-    """A decompressed payload did not match its declared checksum."""
+    """A decompressed payload did not match its declared checksum.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     expected: int
     """The declared payload checksum."""
@@ -175,7 +309,11 @@ class PayloadChecksumMismatchError(PayloadError):
 
 
 class IncompletePayloadError(PayloadError):
-    """A payload ended before all expected data was read."""
+    """A payload ended before all expected data was read.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Received incomplete data") -> None:
         """Initialize the exception."""
@@ -183,7 +321,11 @@ class IncompletePayloadError(PayloadError):
 
 
 class MalformedPayloadError(PayloadError):
-    """A payload contained malformed data."""
+    """A payload contained malformed data.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Received malformed data") -> None:
         """Initialize the exception."""
@@ -191,7 +333,11 @@ class MalformedPayloadError(PayloadError):
 
 
 class PacketSizeMismatchError(PayloadError):
-    """A multi-part packet size did not match the first packet."""
+    """A multi-part packet size did not match the first packet.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     expected_size: int | None
     """The expected packet size."""
@@ -206,7 +352,11 @@ class PacketSizeMismatchError(PayloadError):
 
 
 class UnknownPayloadHeaderError(PayloadError):
-    """A payload started with an unknown header byte."""
+    """A payload started with an unknown header byte.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     header: int
     """The unknown payload header byte."""
@@ -221,7 +371,11 @@ class UnknownPayloadHeaderError(PayloadError):
 
 
 class UnknownExtraDataFlagError(ValueError, Error):
-    """An A2S_INFO response contained unknown extra data flag bits."""
+    """An A2S_INFO response contained unknown extra data flag bits.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     flag: int
     """The invalid extra data flag bits."""
@@ -233,7 +387,11 @@ class UnknownExtraDataFlagError(ValueError, Error):
 
 
 class UnknownModPresenceError(ValueError, Error):
-    """A Goldsource A2S_INFO response contained an unknown mod presence value."""
+    """A Goldsource A2S_INFO response contained an unknown mod presence value.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     value: int
     """The unknown mod presence value."""
@@ -248,7 +406,11 @@ class UnknownModPresenceError(ValueError, Error):
 
 
 class InvalidReaderInputError(TypeError, Error):
-    """A Reader was given something that is not bytes-like or Readable."""
+    """A Reader was given something that is not bytes-like or Readable.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     input_type: str
     """The type name of the invalid input."""
@@ -260,7 +422,11 @@ class InvalidReaderInputError(TypeError, Error):
 
 
 class ExpectedNullByteError(ValueError, Error):
-    """A Reader expected a null byte but read another value."""
+    """A Reader expected a null byte but read another value.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     value: int
     """The unexpected byte value."""
@@ -272,7 +438,11 @@ class ExpectedNullByteError(ValueError, Error):
 
 
 class SeparatorTypeError(TypeError, Error):
-    """A Reader separator was not an integer."""
+    """A Reader separator was not an integer.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     sep_type: str
     """The type name of the invalid separator."""
@@ -284,7 +454,11 @@ class SeparatorTypeError(TypeError, Error):
 
 
 class SeparatorRangeError(ValueError, Error):
-    """A Reader separator was outside the byte range."""
+    """A Reader separator was outside the byte range.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     sep: int
     """The invalid separator value."""
@@ -296,7 +470,11 @@ class SeparatorRangeError(ValueError, Error):
 
 
 class UnexpectedTrailingDataError(ValueError, Error):
-    """A terminal parser found unread bytes."""
+    """A terminal parser found unread bytes.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Unexpected trailing data") -> None:
         """Initialize the exception."""
@@ -307,7 +485,11 @@ class UnexpectedTrailingDataError(ValueError, Error):
 
 
 class UnsupportedArma3VersionError(ValueError, Error):
-    """An Arma 3 rules payload used an unsupported version."""
+    """An Arma 3 rules payload used an unsupported version.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     version: int
     """The unsupported rules version."""
@@ -319,7 +501,11 @@ class UnsupportedArma3VersionError(ValueError, Error):
 
 
 class ChunkTotalMismatchError(ValueError, Error):
-    """Arma 3 rules chunks disagreed on their total chunk count."""
+    """Arma 3 rules chunks disagreed on their total chunk count.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     expected_total: int
     """The expected total chunk count."""
@@ -334,7 +520,11 @@ class ChunkTotalMismatchError(ValueError, Error):
 
 
 class DuplicateChunkError(ValueError, Error):
-    """Arma 3 rules contained a duplicate chunk index."""
+    """Arma 3 rules contained a duplicate chunk index.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     index: int
     """The duplicated chunk index."""
@@ -346,7 +536,11 @@ class DuplicateChunkError(ValueError, Error):
 
 
 class NoArma3ChunksError(ValueError, Error):
-    """Arma 3 rules contained no valid chunks."""
+    """Arma 3 rules contained no valid chunks.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Rules contain no valid Arma 3 chunks") -> None:
         """Initialize the exception."""
@@ -354,7 +548,11 @@ class NoArma3ChunksError(ValueError, Error):
 
 
 class MissingArma3ChunksError(ValueError, Error):
-    """Arma 3 rules were missing one or more expected chunk indices."""
+    """Arma 3 rules were missing one or more expected chunk indices.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(
         self,
@@ -365,7 +563,11 @@ class MissingArma3ChunksError(ValueError, Error):
 
 
 class IncompleteEscapeSequenceError(ValueError, Error):
-    """Arma 3 rules ended in the middle of an escape sequence."""
+    """Arma 3 rules ended in the middle of an escape sequence.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Incomplete escape sequence") -> None:
         """Initialize the exception."""
@@ -373,7 +575,11 @@ class IncompleteEscapeSequenceError(ValueError, Error):
 
 
 class UnknownEscapeSequenceError(ValueError, Error):
-    """Arma 3 rules contained an unknown escape sequence."""
+    """Arma 3 rules contained an unknown escape sequence.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     escaped: int
     """The unknown escaped byte."""
@@ -385,7 +591,11 @@ class UnknownEscapeSequenceError(ValueError, Error):
 
 
 class DifficultyRangeError(ValueError, Error):
-    """An Arma 3 difficulty value was outside the 16-bit range."""
+    """An Arma 3 difficulty value was outside the 16-bit range.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     value: int
     """The invalid difficulty value."""
@@ -397,7 +607,11 @@ class DifficultyRangeError(ValueError, Error):
 
 
 class SteamIDLengthError(ValueError, Error):
-    """An Arma 3 mod Steam ID length was outside the valid range."""
+    """An Arma 3 mod Steam ID length was outside the valid range.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     length: int
     """The invalid Steam ID length."""
@@ -412,7 +626,11 @@ class SteamIDLengthError(ValueError, Error):
 
 
 class AddressTupleTypeError(TypeError, Error):
-    """An address was not provided as a tuple."""
+    """An address was not provided as a tuple.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     got_type: str
     """The type name of the invalid address."""
@@ -424,7 +642,11 @@ class AddressTupleTypeError(TypeError, Error):
 
 
 class AddressLengthError(TypeError, Error):
-    """An address tuple did not have two or four items."""
+    """An address tuple did not have two or four items.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     length: int
     """The invalid address tuple length."""
@@ -436,7 +658,11 @@ class AddressLengthError(TypeError, Error):
 
 
 class AddressFieldTypeError(TypeError, Error):
-    """An IPv6 address extension field was not an integer."""
+    """An IPv6 address extension field was not an integer.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     field: str
     """The invalid address field name."""
@@ -451,7 +677,11 @@ class AddressFieldTypeError(TypeError, Error):
 
 
 class AddressFieldRangeError(ValueError, Error):
-    """An IPv6 address extension field was outside the 32-bit range."""
+    """An IPv6 address extension field was outside the 32-bit range.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     field: str
     """The invalid address field name."""
@@ -466,7 +696,11 @@ class AddressFieldRangeError(ValueError, Error):
 
 
 class AddressHostTypeError(TypeError, Error):
-    """An address host was not a string."""
+    """An address host was not a string.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Address host must be a string") -> None:
         """Initialize the exception."""
@@ -474,7 +708,11 @@ class AddressHostTypeError(TypeError, Error):
 
 
 class AddressPortTypeError(TypeError, Error):
-    """An address port was not an integer."""
+    """An address port was not an integer.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Address port must be an integer") -> None:
         """Initialize the exception."""
@@ -482,7 +720,11 @@ class AddressPortTypeError(TypeError, Error):
 
 
 class AddressPortRangeError(ValueError, Error):
-    """An address port was outside the valid UDP port range."""
+    """An address port was outside the valid UDP port range.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     port: int
     """The invalid port."""
@@ -494,7 +736,11 @@ class AddressPortRangeError(ValueError, Error):
 
 
 class AddressHostFormatError(ValueError, Error):
-    """An address host was not a numeric IP address."""
+    """An address host was not a numeric IP address.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     host: str
     """The invalid host."""
@@ -506,7 +752,11 @@ class AddressHostFormatError(ValueError, Error):
 
 
 class NonIPv6TupleError(TypeError, Error):
-    """A non-IPv6 address was provided in four-tuple form."""
+    """A non-IPv6 address was provided in four-tuple form.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Only IPv6 addresses may use 4-tuple form") -> None:
         """Initialize the exception."""
@@ -517,7 +767,11 @@ class NonIPv6TupleError(TypeError, Error):
 
 
 class InvalidSocketTypeError(TypeError, Error):
-    """A client was given a socket that is not a datagram socket."""
+    """A client was given a socket that is not a datagram socket.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Socket type must be SOCK_DGRAM") -> None:
         """Initialize the exception."""
@@ -525,7 +779,11 @@ class InvalidSocketTypeError(TypeError, Error):
 
 
 class AddressResolutionError(OSError, Error):
-    """An address could not be resolved to any socket address."""
+    """An address could not be resolved to any socket address.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Address could not be resolved") -> None:
         """Initialize the exception."""
@@ -533,7 +791,11 @@ class AddressResolutionError(OSError, Error):
 
 
 class RemoteAddressDisallowedError(TypeError, Error):
-    """An address was passed to a client or socket with a remote address."""
+    """An address was passed to a client or socket with a remote address.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     subject: str
     """The client or socket subject name."""
@@ -545,7 +807,11 @@ class RemoteAddressDisallowedError(TypeError, Error):
 
 
 class MissingRemoteAddressError(TypeError, Error):
-    """No address was passed to a client or socket without a remote address."""
+    """No address was passed to a client or socket without a remote address.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     subject: str
     """The client or socket subject name."""
@@ -557,7 +823,11 @@ class MissingRemoteAddressError(TypeError, Error):
 
 
 class EventLoopMismatchError(RuntimeError, Error):
-    """An async client operation ran on a different event loop than its own."""
+    """An async client operation ran on a different event loop than its own.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Client is bound to a different event loop") -> None:
         """Initialize the exception."""
@@ -565,7 +835,11 @@ class EventLoopMismatchError(RuntimeError, Error):
 
 
 class ClientAlreadyStartedError(RuntimeError, Error):
-    """An async client was started when it was not unstarted."""
+    """An async client was started when it was not unstarted.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Transport is not unstarted") -> None:
         """Initialize the exception."""
@@ -573,7 +847,11 @@ class ClientAlreadyStartedError(RuntimeError, Error):
 
 
 class ConnectorDidNotConnectError(RuntimeError, Error):
-    """An async connector completed without calling connection_made()."""
+    """An async connector completed without calling connection_made().
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Connector failed to call connection_made()") -> None:
         """Initialize the exception."""
@@ -581,7 +859,11 @@ class ConnectorDidNotConnectError(RuntimeError, Error):
 
 
 class TransportNotConnectedError(RuntimeError, Error):
-    """An async client operation required a connected transport."""
+    """An async client operation required a connected transport.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Transport not connected") -> None:
         """Initialize the exception."""
@@ -589,7 +871,11 @@ class TransportNotConnectedError(RuntimeError, Error):
 
 
 class TransportAlreadyConnectedError(RuntimeError, Error):
-    """connection_made() was called while a transport was already recorded."""
+    """connection_made() was called while a transport was already recorded.
+
+    .. versionadded:: 1.0.0
+
+    """
 
     def __init__(self, message: str = "Transport already connected") -> None:
         """Initialize the exception."""

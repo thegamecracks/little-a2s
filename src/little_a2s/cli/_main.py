@@ -58,7 +58,59 @@ def main(
     *,
     client_factory: ClientFactory | None = None,
 ) -> int:
-    """Run the little-a2s command-line interface."""
+    r"""Run the little-a2s command-line interface.
+
+    Queries the positional ``HOST:PORT`` address and prints the selected A2S
+    sections. The address is split at the last colon so IPv6 literals work;
+    the host must be non-empty and the port a decimal integer from 1 through
+    65535. Invalid arguments, including a non-finite or non-positive timeout,
+    are reported as usage errors with return code 2.
+
+    ``--info``/``--no-info``, ``--players``/``--no-players``, and
+    ``--rules``/``--no-rules`` select sections and all default to enabled.
+    Enabled sections are queried sequentially in INFO, PLAYER, RULES order.
+    If all sections are disabled, no client is created and the command
+    reports empty output (JSON includes all three keys as ``null``) with
+    return code 0.
+
+    ``--goldsource`` uses :class:`A2SGoldsource` and Goldsource INFO parsing
+    instead of :class:`A2S`. Hosts are resolved through the client
+    ``from_addr()`` with ``prefer_ipv4=True`` and the requested timeout
+    (default 1.0 second). ``-f``/``--format`` selects ``text`` (default),
+    ``json``, or ``none``. ``none`` writes nothing to stdout. ``-v`` and
+    ``--verbose`` increase logging verbosity; logs and diagnostics go to
+    stderr.
+
+    In non-strict mode, query, resolution, or socket setup failures are
+    logged to stderr and the next enabled section proceeds. Results from
+    successful sections are still printed, and the return code is 0 even if
+    every request failed. ``--strict`` stops at the first failure, logs it to
+    stderr, and returns 1 without writing any results to stdout.
+
+    JSON output is an object containing exactly the keys ``info``,
+    ``players``, and ``rules``, with disabled or failed sections set to
+    ``null``. Info and player objects mirror the public event fields, and
+    rules are an object of strings. Rules decode as strict UTF-8 only when
+    every name and value is valid; otherwise every byte is rendered as its
+    printable ASCII character or lowercase ``\xNN`` escape. Text output uses
+    ``A2S_INFO:``, ``A2S_PLAYER:``, and ``A2S_RULES:`` headings, escapes
+    newlines and control characters, and may truncate long rule values after
+    escaping.
+
+    :param argv:
+        Command-line arguments excluding the program name. Defaults to
+        :data:`sys.argv` when ``None``.
+    :param client_factory:
+        Optional callable used instead of the default client adapter. It is
+        called with the host and port plus keyword arguments ``timeout``,
+        ``prefer_ipv4=True``, and ``goldsource``.
+    :return:
+        The process exit code: 0 on success, 1 for a strict-mode failure, or
+        2 for an argument usage error.
+
+    .. versionadded:: 1.0.0
+
+    """
     formats = [e.value for e in OutputFormat]
     formats_str = ", ".join(formats)
     parser = argparse.ArgumentParser(

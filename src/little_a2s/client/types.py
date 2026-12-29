@@ -7,6 +7,7 @@ from little_a2s.events import ClientEvent
 
 Address = tuple[str, int] | tuple[str, int, int, int] | tuple[int, bytes]
 AddressIdentity = tuple[str, int]
+"""The canonical numeric host and port used to identify per-address state."""
 T = TypeVar("T")
 ClientEventT = TypeVar("ClientEventT", bound=ClientEvent)
 
@@ -16,7 +17,10 @@ def filter_type(
     it: Iterable[object],
     /,
 ) -> Iterator[T]:
-    """Filter through an iterable for elements of the given type.
+    """Yield elements of an iterable that are instances of the given type.
+
+    :param t: A type or tuple of types to match with :func:`isinstance`.
+    :param it: The iterable to filter lazily.
 
     .. versionadded:: 0.2.0
 
@@ -29,6 +33,11 @@ def filter_type(
 def first(t: type[T] | tuple[type[T], ...], it: Iterable[object], /) -> T | None:
     """Return the first element of the given type in an iterable.
 
+    Returns ``None`` if no element matches, stopping at the first match.
+
+    :param t: A type or tuple of types to match with :func:`isinstance`.
+    :param it: The iterable to search lazily.
+
     .. versionadded:: 0.2.0
 
     """
@@ -37,6 +46,11 @@ def first(t: type[T] | tuple[type[T], ...], it: Iterable[object], /) -> T | None
 
 def last(t: type[T] | tuple[type[T], ...], it: Iterable[object], /) -> T | None:
     """Return the last element of the given type in an iterable.
+
+    Consumes the iterable and returns ``None`` if no element matches.
+
+    :param t: A type or tuple of types to match with :func:`isinstance`.
+    :param it: The iterable to search.
 
     .. versionadded:: 0.2.0
 

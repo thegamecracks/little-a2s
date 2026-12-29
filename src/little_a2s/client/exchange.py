@@ -1,4 +1,4 @@
-"""Transport-independent client request policy."""
+"""Transport-independent client address, protocol-state, and request policy."""
 
 import logging
 import socket
@@ -55,11 +55,21 @@ def _validate_ipv6_extra(extra: tuple[object, object]) -> tuple[int, int]:
 def normalize_address(addr: object) -> tuple[AddressIdentity, Address]:
     """Validate a numeric UDP address for canonical identity and sending.
 
-    Returns the canonical ``(host, port)`` identity and the normalized
-    destination address, preserving IPv6 flow-info and scope-id for sending.
+    Accepts IPv4 ``(host, port)`` and IPv6 ``(host, port)`` or OS-style
+    ``(host, port, flowinfo, scopeid)`` tuples. Hosts must be numeric IP
+    addresses, not hostnames, and ports must be integers in ``0..65535``. The
+    canonical identity is ``(str(ip), port)`` with IPv6 flow-info and scope-id
+    excluded, so the same link-local host and port on different interfaces
+    shares protocol state and response matching. The returned destination
+    preserves IPv6 flow-info and scope-id for sending.
 
-    :raises TypeError: The address has an invalid shape or field type.
-    :raises ValueError: The address has an invalid host or port value.
+    :raises TypeError: The address has an invalid shape or field type
+        (``AddressTupleTypeError``, ``AddressLengthError``,
+        ``AddressHostTypeError``, ``AddressPortTypeError``, or
+        ``NonIPv6TupleError``).
+    :raises ValueError: The address has an invalid host or port value
+        (``AddressHostFormatError``, ``AddressPortRangeError``, or
+        ``AddressFieldRangeError``).
 
     """
     host, port, extra = _unpack_address(addr)
@@ -75,7 +85,7 @@ def normalize_address(addr: object) -> tuple[AddressIdentity, Address]:
     except ValueError as exc:
         raise AddressHostFormatError(host) from exc
 
-    # CLIENT-007 excludes scope-id from identity. The tradeoff is that the
+    # Address identity excludes scope-id. The tradeoff is that the
     # same link-local host:port on different interfaces shares protocol state
     # and response matching, so those destinations cannot be distinguished.
     identity = (str(ip), port)
@@ -94,7 +104,18 @@ def select_addrinfo(
     *,
     prefer_ipv4: bool,
 ) -> tuple[socket.AddressFamily, socket.SocketKind, int, AddressIdentity, Address]:
-    """Choose one UDP getaddrinfo result and canonicalize its address."""
+    """Choose one UDP ``getaddrinfo`` result and canonicalize its address.
+
+    When ``prefer_ipv4`` is true, the first IPv4 result is chosen if any
+    exists, otherwise the first result is used. Otherwise the first result is
+    always used. The selected address is normalized with
+    :func:`normalize_address`.
+
+    :raises AddressResolutionError: No address results were provided.
+    :raises TypeError: The selected address has an invalid shape or field type.
+    :raises ValueError: The selected address has an invalid host or port value.
+
+    """
     if not addresses:
         raise AddressResolutionError
 
@@ -111,7 +132,13 @@ def select_addrinfo(
 
 
 class ClientCore:
-    """Own per-client address rules and per-address protocol state."""
+    """Own per-client address rules and per-address protocol state.
+
+    This shared core enforces connected/unconnected request address rules,
+    maps canonical address identities to independent protocol instances, and
+    feeds known-address datagrams to their protocols.
+
+    """
 
     def __init__(
         self,
@@ -125,7 +152,7 @@ class ClientCore:
         self._protocols: dict[AddressIdentity, A2SClientProtocol] = {}
 
     def reset(self) -> None:
-        """Discard all per-address protocol state."""
+        """Discard all per-address protocol state and stored challenges."""
         self._protocols = {}
 
     def normalize_request_address(
@@ -133,7 +160,21 @@ class ClientCore:
         default_remote_addr: Address | None,
         addr: Address | None,
     ) -> tuple[AddressIdentity, Address]:
-        """Resolve the request address against the default remote address."""
+        """Resolve and validate a request address against the default remote.
+
+        A connected client (one with a default remote address) forbids an
+        explicit ``addr`` and uses the default; an unconnected client requires
+        ``addr``. The chosen address is validated and canonicalized with
+        :func:`normalize_address`.
+
+        :raises RemoteAddressDisallowedError:
+            A default remote address exists and ``addr`` was passed.
+        :raises MissingRemoteAddressError:
+            No default remote address exists and ``addr`` was omitted.
+        :raises TypeError: The address has an invalid shape or field type.
+        :raises ValueError: The address has an invalid host or port value.
+
+        """
         if default_remote_addr is not None:
             if addr is not None:
                 raise RemoteAddressDisallowedError(self._subject)
@@ -148,7 +189,12 @@ class ClientCore:
         return normalize_address(raw_addr)
 
     def protocol_for(self, identity: AddressIdentity) -> A2SClientProtocol:
-        """Return the protocol for an address identity, creating it if needed."""
+        """Return the protocol for an address identity, creating it if needed.
+
+        Each address identity gets its own protocol instance with independent
+        challenge and multipart state.
+
+        """
         proto = self._protocols.get(identity)
         if proto is None:
             proto = self._protocol_factory()
@@ -161,7 +207,15 @@ class ClientCore:
         identity: AddressIdentity,
         data: bytes,
     ) -> list[ClientEvent]:
-        """Feed a datagram from a known address to its protocol and drain events."""
+        """Feed a datagram from an address to its protocol and drain events.
+
+        Unknown addresses are ignored and return an empty list. Protocol
+        parsing is atomic, so a malformed datagram raises :exc:`PayloadError`
+        without corrupting the address's state.
+
+        :raises PayloadError: The datagram was malformed.
+
+        """
         proto = self._protocols.get(identity)
         if proto is None:
             log.debug("Ignoring data from unknown address %s", identity)
@@ -172,9 +226,16 @@ class ClientCore:
 
 
 class RequestExchange(Generic[ClientEventT]):
-    """Transport-independent state of one request exchange."""
+    """Transport-independent state of one request exchange.
+
+    Tracks the send count for a single request, enforces the three-send retry
+    cap, and classifies parsed events into the target event and whether a
+    challenge was received.
+
+    """
 
     max_attempts = 3
+    """Maximum total sends, including the initial send and retries."""
 
     def __init__(self, target: type[ClientEventT]) -> None:
         """Initialize an exchange waiting for the given target event."""
@@ -182,7 +243,11 @@ class RequestExchange(Generic[ClientEventT]):
         self._sends = 0
 
     def begin_send(self) -> None:
-        """Count one outbound send, raising after the retry budget."""
+        """Count one outbound send, raising after the retry budget.
+
+        :raises ChallengeError: Three sends have already been used.
+
+        """
         if self._sends >= self.max_attempts:
             raise ChallengeError
         self._sends += 1
@@ -191,7 +256,13 @@ class RequestExchange(Generic[ClientEventT]):
         self,
         events: Iterable[ClientEvent],
     ) -> tuple[ClientEventT | None, bool]:
-        """Return the target event and whether a challenge was received."""
+        """Return the target event and whether a challenge was received.
+
+        The target event is taken from the parsed events if present. Any
+        challenge event sets the challenge flag even when a target event is
+        also present.
+
+        """
         event_list = list(events)
         target = first(self._target, event_list)
         challenge = any(isinstance(event, ClientEventChallenge) for event in event_list)

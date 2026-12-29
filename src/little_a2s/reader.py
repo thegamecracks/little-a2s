@@ -15,7 +15,12 @@ from little_a2s.errors import (
 
 @runtime_checkable
 class Readable(Protocol):
-    """A readable binary stream accepted by :class:`Reader`."""
+    """A readable binary stream accepted by :class:`Reader`.
+
+    A conforming stream implements ``read(n: int = -1, /) -> bytes``, returning
+    up to ``n`` requested bytes (or all remaining bytes when ``n`` is negative)
+    and returning ``b""`` only at EOF. It may return short chunks before EOF.
+    """
 
     def read(self, n: int = -1, /) -> bytes:
         """Read up to n bytes, or the entire stream if n is negative."""
@@ -23,10 +28,27 @@ class Readable(Protocol):
 
 
 class Reader:
-    """A simple reader for parsing serialized data."""
+    """A sequential binary reader for parsing serialized A2S data.
+
+    The reader accepts ``bytes``, ``bytearray``, ``memoryview``, or any object
+    implementing :class:`Readable`. Other inputs raise
+    :class:`~little_a2s.errors.InvalidReaderInputError` (a :class:`TypeError`).
+    It consumes the supplied stream sequentially and owns its current position,
+    not the stream's lifetime.
+
+    .. versionchanged:: 1.0.0
+
+        Added support for ``bytearray`` and ``memoryview`` inputs and raised
+        ``InvalidReaderInputError`` for unsupported input types.
+
+    """
 
     def __init__(self, data: bytes | Readable) -> None:
-        """Initialize the reader from bytes or a readable binary stream."""
+        """Initialize the reader from bytes or a readable binary stream.
+
+        :raises InvalidReaderInputError: The input is not bytes-like or readable.
+
+        """
         if isinstance(data, (bytes, bytearray, memoryview)):
             data = BytesIO(data)
         elif not isinstance(data, Readable):
@@ -35,7 +57,17 @@ class Reader:
         self._file = data
 
     def read(self, n: int = -1, /) -> bytes:
-        """Read exactly n bytes, or the entire stream if n is negative.
+        """Read exactly n bytes, or all remaining bytes if n is negative.
+
+        For non-negative n, repeatedly reads until exactly n bytes are collected
+        or the underlying stream returns ``b""`` at EOF. Short chunks before EOF
+        are allowed. If EOF is reached before n bytes, raises :class:`EOFError`;
+        all bytes collected before EOF have been consumed.
+
+        .. versionchanged:: 1.0.0
+
+            Short reads from the underlying stream are now collected across
+            multiple read calls.
 
         :raises EOFError: Not enough bytes could be read.
 
@@ -64,18 +96,23 @@ class Reader:
         return self.read(1)[0]
 
     def read_char(self) -> str:
-        """Read a single ASCII character.
+        """Read a single byte decoded as strict ASCII.
 
         :raises EOFError: Not enough bytes could be read.
+        :raises UnicodeDecodeError: The byte is not valid ASCII.
 
         """
         return self.read(1).decode("ascii")
 
     def read_null(self) -> int:
-        """Read a null byte.
+        """Read a single null byte and return 0.
+
+        .. versionchanged:: 1.0.0
+
+            A nonzero byte now raises ``ExpectedNullByteError``.
 
         :raises EOFError: Not enough bytes could be read.
-        :raises ValueError: A non-null byte was read.
+        :raises ExpectedNullByteError: A non-null byte was read (a ValueError).
 
         """
         n = self.read_byte()
@@ -132,7 +169,7 @@ class Reader:
         return int.from_bytes(self.read(8), "little")
 
     def read_null_string(self) -> bytes:
-        """Read a null-terminated byte string.
+        """Read a null-terminated byte string, consuming the terminator.
 
         :raises EOFError: Not enough bytes could be read.
 
@@ -140,7 +177,7 @@ class Reader:
         return self.read_until(0)
 
     def read_null_utf8(self) -> str:
-        """Read a null-terminated, UTF-8 decoded string.
+        """Read a null-terminated string decoded as UTF-8 with replacement.
 
         :raises EOFError: Not enough bytes could be read.
 
@@ -149,9 +186,20 @@ class Reader:
         return s.decode(errors="replace")
 
     def read_until(self, sep: int) -> bytes:
-        """Read until the sep character is found and return all bytes before sep.
+        """Read until sep is found and return all bytes before sep.
 
-        :raises EOFError: Not enough bytes could be read.
+        The separator is consumed. ``sep`` must be an integer in ``0..255``
+        inclusive.
+
+        .. versionchanged:: 1.0.0
+
+            ``sep`` is now validated as an integer in the inclusive range
+            ``0..255`` and invalid separators raise ``SeparatorTypeError`` or
+            ``SeparatorRangeError``.
+
+        :raises EOFError: Not enough bytes could be read before sep was found.
+        :raises SeparatorTypeError: sep is not an integer (a TypeError).
+        :raises SeparatorRangeError: sep is outside 0..255 (a ValueError).
 
         """
         if not isinstance(sep, int):

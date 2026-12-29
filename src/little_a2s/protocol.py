@@ -54,6 +54,10 @@ log = logging.getLogger(__name__)
 class Dialect(_EnumReprMixin, StrEnum):
     """The multipart framing dialect used by a protocol.
 
+    Select ``Dialect.SOURCE`` for Source multipart headers (ID, total, current,
+    size, and optional compression metadata) or ``Dialect.GOLDSOURCE`` for the
+    Goldsource header with packed packet-number nibbles.
+
     .. versionadded:: 1.0.0
 
     """
@@ -68,6 +72,18 @@ class Dialect(_EnumReprMixin, StrEnum):
 class MultiPartResponse:
     """A multi-part response waiting to be assembled.
 
+    Keyword-only and slotted, with mutable public state. This stateful utility
+    is excluded from the frozen value-object contract. ``id`` and ``compressed``
+    retain the full raw response ID including the Source compression bit and
+    the compression metadata from the response. ``payloads`` is a public dict
+    that callers may mutate; :meth:`add` and :meth:`assemble` validate its
+    contents and leave it unchanged when they fail.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted. :meth:`add` and :meth:`assemble` now validate response
+        metadata, packet indices, compression, decompressed size, and checksum.
+
     .. versionchanged:: 0.2.0
 
         Removed the ``current`` attribute.
@@ -75,18 +91,37 @@ class MultiPartResponse:
     """
 
     id: int
-    """Unique number assigned by server per answer."""
+    """Unique raw response ID assigned by the server per answer, including the compression bit."""
     total: int
     """The total number of packets in the response."""
     compressed: Compression | None
     """An optional compression header. Mostly present in ~2006-era engines."""
     payloads: dict[int, bytes] = field(default_factory=dict)
-    """A sequenced mapping of payloads to be assembled."""
+    """A mapping of zero-based packet indices to payload bytes to be assembled."""
 
     def add(self, header: MultiAnyHeader, payload: bytes) -> None:
         """Add a payload with the given header to the response.
 
-        :raises PayloadError: The data is malformed.
+        Validates that ``total > 0``, ``header.id == self.id``,
+        ``header.total == self.total``, and ``0 <= header.current < self.total``.
+        Also requires that ``header.current`` is not already in ``payloads``
+        and, when ``header`` is a :class:`MultiHeader`, that
+        ``header.compressed == self.compressed``. On success, stores the
+        payload under ``header.current``. If any check fails, raises a
+        :class:`PayloadError` subclass and leaves ``payloads`` unchanged.
+
+        .. versionchanged:: 1.0.0
+
+            Added validation of nonpositive totals, duplicate or out-of-range
+            indices, and Source compression metadata, raising specific
+            ``PayloadError`` subclasses without mutating ``payloads`` on failure.
+
+        :raises NonPositiveResponseTotalError: ``total`` is not positive.
+        :raises ResponseIDMismatchError: The header ID does not match ``id``.
+        :raises ResponseTotalMismatchError: The header total does not match ``total``.
+        :raises ResponsePartIndexRangeError: ``header.current`` is out of range.
+        :raises DuplicateResponsePartError: The packet index was already received.
+        :raises CompressionMismatchError: Source compression metadata differs.
 
         """
         if self.total <= 0:
@@ -107,7 +142,26 @@ class MultiPartResponse:
     def assemble(self) -> bytes | None:
         """Assemble the payload together if all parts have been received.
 
-        :raises PayloadError: The data is malformed.
+        Raises :class:`NonPositiveResponseTotalError` when ``total <= 0`` and
+        :class:`PayloadIndicesOutOfRangeError` if any stored key is not an
+        integer in ``0..total - 1``. Returns ``None`` while the stored keys are
+        a proper subset of ``0..total - 1``. When all indices are present,
+        concatenates payloads in ascending index order. Compressed responses are
+        decompressed with bz2 and validated against ``compressed.size`` and the
+        unsigned CRC32 ``compressed.checksum``. Repeated calls on a complete
+        response are idempotent and return the same bytes without mutating
+        parts; failed calls leave parts unchanged.
+
+        .. versionchanged:: 1.0.0
+
+            Added total and index validation, bz2 decompression validation,
+            and specific ``PayloadError`` subclasses.
+
+        :raises NonPositiveResponseTotalError: ``total`` is not positive.
+        :raises PayloadIndicesOutOfRangeError: A stored index is out of range.
+        :raises DecompressionError: The compressed payload could not be decompressed.
+        :raises PayloadSizeMismatchError: The decompressed size does not match.
+        :raises PayloadChecksumMismatchError: The decompressed CRC32 does not match.
 
         """
         if self.total <= 0:
@@ -152,10 +206,16 @@ class A2SClientProtocol:
     """Implements the client-side protocol for A2S.
 
     This follows the Source format. For the Goldsource equivalent,
-    see :class:`A2SGoldsourceClientProtocol`.
+    see :class:`A2SGoldsourceClientProtocol`. Both variants recognize every
+    payload type; only multipart header decoding differs by dialect.
+
+    The public ``challenge`` attribute starts at ``-1`` and controls the
+    challenge field of every subsequent packet created by this protocol. The
+    public ``dialect`` attribute defaults to :attr:`Dialect.SOURCE`. Neither
+    attribute is filtered or validated against incoming payload types.
 
     :param challenge:
-        The challenge sequence to use for requests.
+        The initial challenge sequence to use for requests.
         This can change dynamically when receiving S2C_CHALLENGE responses.
     :param dialect:
         The multipart framing dialect to decode.
@@ -197,7 +257,37 @@ class A2SClientProtocol:
     def receive_datagram(self, data: bytes) -> None:
         """Process a packet from the server.
 
-        :raises PayloadError: The data is malformed.
+        Processes one received datagram atomically and emits at most one event.
+        On success, it may update ``challenge``, buffered multipart responses,
+        and the event queue. A complete multipart response emits its event only
+        after all parts are assembled and the payload is parsed successfully;
+        the buffered response is removed before its event is queued. Partial
+        parts do not produce events. Incoming payloads are not filtered by which
+        request method created the last packet.
+
+        On failure, ``challenge``, every buffered multipart response, and the
+        event queue are identical to their state before the call. Malformed
+        framing, metadata, payloads, compression, or trailing bytes raise a
+        :class:`PayloadError` subclass, never a raw :class:`EOFError` or
+        :class:`ValueError`.
+
+        .. versionchanged:: 1.0.0
+
+            Reception is now atomic and raises specific ``PayloadError``
+            subclasses. A failed datagram no longer modifies ``challenge``,
+            multipart state, or the event queue.
+
+        :raises IncompletePayloadError: The datagram or payload is truncated.
+        :raises MalformedPayloadError: A payload is malformed or has trailing bytes.
+        :raises UnknownPayloadHeaderError: The payload selector byte is unknown.
+        :raises PayloadError: A multipart response fails validation with a
+            specific subclass such as :class:`NonPositiveResponseTotalError`,
+            :class:`ResponseIDMismatchError`, :class:`ResponseTotalMismatchError`,
+            :class:`ResponsePartIndexRangeError`, :class:`DuplicateResponsePartError`,
+            :class:`CompressionMismatchError`, :class:`PacketSizeMismatchError`,
+            :class:`PayloadIndicesOutOfRangeError`, :class:`DecompressionError`,
+            :class:`PayloadSizeMismatchError`, or
+            :class:`PayloadChecksumMismatchError`.
 
         """
         log.debug("Receiving datagram: %r", data)
@@ -242,26 +332,53 @@ class A2SClientProtocol:
             raise MalformedPayloadError from e
 
     def events_received(self) -> list[ClientEvent]:
-        """Return a list of events received since this last call."""
+        """Return and clear all events queued since the previous call.
+
+        Events are returned in the order they were emitted. Calling this again
+        without receiving new datagrams returns an empty list.
+        """
         current_events, self._events = self._events, []
         return current_events
 
     def info(self) -> ClientPacketInfo:
-        """Create an A2S_INFO packet to send to the server."""
+        """Create an A2S_INFO packet to send to the server.
+
+        Returns a new :class:`ClientPacketInfo` carrying the protocol's current
+        ``challenge`` without altering protocol state.
+        """
         return ClientPacketInfo(challenge=self.challenge)
 
     def players(self) -> ClientPacketPlayers:
-        """Create an A2S_PLAYER packet to send to the server."""
+        """Create an A2S_PLAYER packet to send to the server.
+
+        Returns a new :class:`ClientPacketPlayers` carrying the protocol's
+        current ``challenge`` without altering protocol state.
+        """
         return ClientPacketPlayers(challenge=self.challenge)
 
     def rules(self) -> ClientPacketRules:
-        """Create an A2S_RULES packet to send to the server."""
+        """Create an A2S_RULES packet to send to the server.
+
+        Returns a new :class:`ClientPacketRules` carrying the protocol's current
+        ``challenge`` without altering protocol state.
+        """
         return ClientPacketRules(challenge=self.challenge)
 
     def invalidate_response(self, response_id: int) -> MultiPartResponse | None:
         """Invalidate an incomplete multi-part response with the given ID.
 
-        This should be invoked after some sort of timeout.
+        Removes and returns the buffered :class:`MultiPartResponse` for the
+        exact ``response_id``, or returns ``None`` when none is stored. Other
+        response IDs are unaffected. This should be invoked after some sort of
+        timeout.
+
+        .. versionchanged:: 1.0.0
+
+            Renamed the ``id`` parameter to ``response_id``; positional calls
+            are unchanged. Also clears any associated Source metadata.
+
+        :param response_id: The exact raw response ID to discard.
+        :returns: The removed response, or ``None`` if none was buffered.
 
         """
         response = self._responses.pop(response_id, None)
@@ -376,9 +493,16 @@ class A2SClientProtocol:
 class A2SGoldsourceClientProtocol(A2SClientProtocol):
     """The Goldsource variant of the A2S client protocol used by older games.
 
+    Pins ``dialect=Dialect.GOLDSOURCE``, decoding Goldsource multipart headers
+    where the high nibble is the zero-based current index and the low nibble is
+    the total. It otherwise shares the Source protocol's payload parsing,
+    validation, atomic reception, and event queue semantics.
+
     .. versionchanged:: 1.0.0
 
         Pins the ``GOLDSOURCE`` dialect instead of overriding multipart decoding.
+        Goldsource multipart indices are now decoded from the high and low
+        nibbles.
 
     .. versionchanged:: 0.2.0
 

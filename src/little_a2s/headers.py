@@ -18,32 +18,66 @@ class HeaderType(_EnumReprMixin, IntEnum):
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class Compression:
-    """The compression header for Source games. Mostly present in ~2006-era engines."""
+    """The compression header for Source games. Mostly present in ~2006-era engines.
+
+    Keyword-only, slotted, and frozen.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen.
+
+    """
 
     size: int
     """Size of the whole response once it is decompressed."""
     checksum: int
-    """CRC32 checksum of uncompressed response."""
+    """Unsigned CRC32 checksum of the uncompressed response."""
 
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class Header:
-    """An A2S response header."""
+    """An A2S response header.
+
+    Keyword-only, slotted, and frozen marker base class.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen.
+
+    """
 
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class SimpleHeader(Header):
-    """An single-packet A2S response header."""
+    """A single-packet A2S response header.
+
+    Keyword-only, slotted, and frozen.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen.
+
+    """
 
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class MultiHeader(Header):
-    """A multi-packet A2S response header for Source games."""
+    """A multi-packet A2S response header for Source games.
+
+    Keyword-only, slotted, and frozen. ``id`` retains the full raw response ID,
+    including the compression bit; an uncompressed header has
+    ``compressed=None``.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen.
+
+    """
 
     id: int
-    """Unique number assigned by server per answer."""
+    """Unique raw response ID assigned by the server per answer."""
     current: int
-    """The number of the packet."""
+    """The zero-based number of the packet."""
     total: int
     """The total number of packets in the response."""
     size: int  # Some games omit this field!
@@ -54,11 +88,20 @@ class MultiHeader(Header):
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class MultiGoldsourceHeader(Header):
-    """A multi-packet A2S response header for Goldsource games."""
+    """A multi-packet A2S response header for Goldsource games.
+
+    Keyword-only, slotted, and frozen. ``current`` and ``total`` are the decoded
+    high and low nibbles of the wire packet-number byte, not the packed byte.
+
+    .. versionchanged:: 1.0.0
+
+        Made slotted and frozen.
+
+    """
 
     id: int
-    """Unique number assigned by server per answer."""
+    """Unique raw response ID assigned by the server per answer."""
     current: int
-    """The number of the packet."""
+    """The zero-based number of the packet."""
     total: int
     """The total number of packets in the response."""

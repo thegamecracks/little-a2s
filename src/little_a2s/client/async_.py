@@ -54,6 +54,8 @@ if TYPE_CHECKING:
 
 
 class _State(Enum):
+    """Lifecycle phases of an asynchronous client connection."""
+
     UNSTARTED = auto()
     STARTING = auto()
     STARTED = auto()
@@ -75,14 +77,70 @@ class AsyncA2S(asyncio.DatagramProtocol):
     This follows the Source format. For the Goldsource equivalent,
     see :class:`AsyncA2SGoldsource`.
 
-    This class supports the asynchronous context manager protocol which calls
-    the connector function to set the transport + remote address, and closes
-    the transport upon exit.
+    The client supports the asynchronous context manager protocol, which calls
+    :meth:`start` on entry and :meth:`close` on exit.
 
     :param connector:
-        The function to call and await to create a datagram transport
-        and return the remote address, if any.
-        See also :meth:`from_addr()`, :meth:`from_ipv4()`, and :meth:`from_ipv6()`.
+        A callable taking this client and returning an awaitable that resolves
+        to a remote address or ``None``. It must call :meth:`connection_made`
+        with a usable datagram transport before returning. See also
+        :meth:`from_addr()`, :meth:`from_ipv4()`, and :meth:`from_ipv6()`.
+
+    Construction may occur outside a running event loop. A successful
+    :meth:`start` binds the client to the current running loop; subsequent
+    :meth:`start`, :meth:`close`, request calls, and access to
+    :attr:`transport` must run on that loop or raise
+    :exc:`EventLoopMismatchError` (a :exc:`RuntimeError` subclass). Datagram
+    callbacks invoked from a different running loop are ignored.
+
+    A client has one connection lifecycle: unstarted, starting, started,
+    closing, and retired. Starting an already-started or otherwise invalid
+    client raises :exc:`ClientAlreadyStartedError`. If the connector raises or
+    returns without establishing a transport, :meth:`start` rolls back to the
+    unstarted state, closes any transport created during the attempt, clears
+    stored state and loop binding, and re-raises the connector error or
+    :exc:`ConnectorDidNotConnectError` as appropriate; a later start is
+    allowed. Explicit :meth:`close` or exiting the context manager retires the
+    client, clears per-connection state, and makes it non-reusable; later
+    starts raise :exc:`ClientAlreadyStartedError`, requests raise
+    :exc:`TransportNotConnectedError`, and :meth:`close` returns ``None``.
+
+    :meth:`close` is idempotent and waits for teardown without an internal
+    timeout. Concurrent closes share the same teardown; only the first call
+    observes and re-raises a transport-loss exception. A clean close or
+    ``connection_lost(None)`` fails all active and queued requests with
+    :exc:`ConnectionError`, while a loss exception fails them with that
+    original exception and is re-raised by the first close. If
+    ``transport.close()`` raises synchronously, the client retires, fails all
+    pending requests with that exception, and the first close propagates it.
+    Datagrams arriving after close begins are ignored.
+
+    An address becomes known once a request uses it. Datagrams from unknown
+    addresses are ignored; datagrams from known addresses are parsed even when
+    idle, and any successfully parsed challenge updates that address's stored
+    latest challenge for future requests. Every address has its own protocol
+    instance, challenge state, and multipart state.
+
+    Requests have no internal timeout. Multiple requests may be in flight
+    concurrently across different addresses or target event types. At most
+    one active request may exist for each ``(address, target event type)`` key,
+    including all retries; additional requests for that key are queued in FIFO
+    order until the active request succeeds, fails, or is canceled. Canceling
+    a request releases its slot and wakes the next queued request without
+    affecting other requests or protocol state. A challenge for an address
+    makes every active request for that address retry with the updated
+    challenge, with at most three sends total per request before raising
+    :exc:`ChallengeError`. If a target event and a challenge are both present
+    in one event queue, the target request succeeds and the challenge still
+    updates protocol state.
+
+    A malformed datagram from a known address raises :exc:`PayloadError` in
+    every active request for that address using the same exception instance,
+    releases their slots, and leaves queued requests and other addresses
+    unaffected. Protocol parsing is atomic so state is not corrupted and later
+    requests proceed normally. If no active request exists for the address,
+    the malformed datagram is ignored. Non-challenge late responses with no
+    matching pending request are also ignored.
 
     .. versionadded:: 0.5.0
 
@@ -92,6 +150,15 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         Concurrent, pending requests to one address can raise the same PayloadError
         if any received packet is malformed.
+
+    .. versionchanged:: 1.0.0
+
+        Enforces the single-loop lifecycle with start rollback, idempotent
+        close and shared teardown, retirement after close, per-key FIFO request
+        scheduling with cancellation, challenge fanout, and shared
+        malformed-datagram failure for active same-address requests. Raises
+        specific exception subclasses that remain compatible with previous
+        standard types.
 
     """
 
@@ -105,7 +172,12 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self,
         connector: Callable[[Self], Awaitable[Address | None]],
     ) -> None:
-        """Initialize the client with the given transport connector."""
+        """Initialize the client with the given transport connector.
+
+        Construction does not bind an event loop or create a transport; call
+        :meth:`start` inside the loop that will own the connection.
+
+        """
         self.connector = connector
         self._loop: asyncio.AbstractEventLoop | None = None
         self._state = _State.UNSTARTED
@@ -145,6 +217,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
     # Connection methods
 
     async def __aenter__(self) -> Self:
+        """Call :meth:`start` and return this client."""
         await self.start()
         return self
 
@@ -154,6 +227,18 @@ class AsyncA2S(asyncio.DatagramProtocol):
         exc_val: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
+        """Call :meth:`close` and reset per-connection state.
+
+        Per-connection state is reset in a ``finally`` path even if
+        :meth:`close` re-raises a transport-loss exception. The client is not
+        reusable after context exit.
+
+        .. versionchanged:: 1.0.0
+
+            Resets per-connection state in a ``finally`` path and retires the
+            client after exit.
+
+        """
         try:
             await self.close()
         finally:
@@ -162,8 +247,38 @@ class AsyncA2S(asyncio.DatagramProtocol):
     async def start(self) -> None:
         """Call the connector function to create the datagram transport.
 
-        :raises OSError: The address could not be resolved.
-        :raises RuntimeError: The transport is already connected.
+        The connector is awaited exactly once and must call
+        :meth:`connection_made` with a usable datagram transport before it
+        returns. Its return value becomes the default remote address, or
+        ``None`` for an unconnected client. On success the client binds to the
+        current running event loop and commits the started state.
+
+        If the connector raises, that exception propagates and the client rolls
+        back to the unstarted state: any transport established during the
+        attempt is closed, stored transport and remote state are cleared, loop
+        binding is removed, and a later :meth:`start` is allowed on any running
+        loop. If the connector returns without establishing a transport,
+        partial state is cleared and :exc:`ConnectorDidNotConnectError` is
+        raised.
+
+        Starting on a different loop than the bound one raises
+        :exc:`EventLoopMismatchError`. Starting an already-started, starting,
+        closing, or retired client raises :exc:`ClientAlreadyStartedError`. A
+        successful start is committed for one connection only; explicit
+        :meth:`close` retires the client so a later start raises.
+
+        :raises OSError: The connector could not resolve the address.
+        :raises ClientAlreadyStartedError: The client is not in the unstarted state.
+        :raises ConnectorDidNotConnectError:
+            The connector returned without establishing a transport.
+        :raises EventLoopMismatchError:
+            Called on a different running event loop.
+
+        .. versionchanged:: 1.0.0
+
+            Added loop binding, explicit lifecycle phases, rollback and retry
+            after failed start, single-use connections, and specific
+            exceptions.
 
         """
         loop = self._operation_loop()
@@ -212,11 +327,36 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 log.debug("Failed to close rolled-back transport", exc_info=True)
 
     async def close(self) -> None:
-        """Close the current datagram transport.
+        """Close the current datagram transport and wait for teardown.
 
-        Raises any exception if the connection improperly closed.
+        This method is idempotent: calling it before :meth:`start` or on an
+        already-closed/retired client returns ``None``. Closing during the
+        starting phase waits for :meth:`start` to settle, then closes the
+        client if it started or returns ``None`` if starting failed.
+        Concurrent calls await the same teardown. There is no internal timeout.
 
-        :raises RuntimeError: The transport is not connected.
+        Closing a connected client closes its transport. On a clean close or
+        ``connection_lost(None)``, all active and queued requests fail with
+        :exc:`ConnectionError`. If transport loss reported an exception, all
+        active and queued requests fail with that original exception and the
+        first :meth:`close` re-raises it after teardown; later and concurrent
+        calls return ``None``. If ``transport.close()`` raises synchronously,
+        the client retires, clears the transport, fails all pending requests
+        with that exception, and the first close propagates it. Datagrams
+        arriving after close begins are ignored; pending requests fail only
+        when :meth:`connection_lost` reports the outcome.
+
+        :raises EventLoopMismatchError:
+            Called on a different running event loop.
+        :raises BaseException:
+            Re-raises the transport-loss exception on the first close after an
+            improper connection close.
+
+        .. versionchanged:: 1.0.0
+
+            Made close idempotent, shared teardown among concurrent calls,
+            retired the client after close, and propagated transport-loss
+            exceptions only from the first close.
 
         """
         self._operation_loop()
@@ -277,7 +417,18 @@ class AsyncA2S(asyncio.DatagramProtocol):
     def transport(self) -> asyncio.DatagramTransport:
         """The current datagram transport.
 
-        :raises RuntimeError: The transport is not connected.
+        After a clean :meth:`close` or :meth:`connection_lost`, the transport
+        reference is cleared and this property raises
+        :exc:`TransportNotConnectedError`.
+
+        :raises TransportNotConnectedError: No transport is connected.
+        :raises EventLoopMismatchError:
+            Accessed from a different running event loop.
+
+        .. versionchanged:: 1.0.0
+
+            Clears the transport on close or loss, checks loop affinity, and
+            raises :exc:`TransportNotConnectedError`.
 
         """
         if self._transport is None:
@@ -296,7 +447,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         *,
         prefer_ipv4: bool = True,
     ) -> Self:
-        """Resolve the given host and create an A2S query.
+        """Resolve the given host and create a connected A2S query.
 
         ::
 
@@ -305,9 +456,23 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 print(await a2s.players())
                 print(await a2s.rules())
 
+        The hostname is resolved for UDP and a connected datagram endpoint is
+        created with the resolved address as the default remote address. With
+        ``prefer_ipv4=True`` the first IPv4 result is chosen when present,
+        otherwise the first result; with ``False`` the first result is used.
+        If resolution returns no addresses, ``AddressResolutionError`` (an
+        :exc:`OSError` subclass) is raised. There is no internal request
+        timeout.
+
         :param host: The IPv4 address, IPv6 address, or domain name to query.
         :param port: The port to query.
         :param prefer_ipv4: If True, prefer to resolve hostnames to IPv4 addresses.
+        :raises AddressResolutionError: No address was returned for the host.
+
+        .. versionchanged:: 1.0.0
+
+            Canonicalizes the resolved address identity and raises
+            ``AddressResolutionError`` when resolution returns no results.
 
         """
         connector = partial(
@@ -325,6 +490,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         port: int,
         prefer_ipv4: bool = True,
     ) -> Address:
+        """Resolve ``host`` and create a connected datagram endpoint."""
         loop = asyncio.get_running_loop()
         addresses = await loop.getaddrinfo(
             host,
@@ -346,13 +512,21 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     @classmethod
     def from_ipv4(cls) -> Self:
-        """Create an A2S query with a UDP IPv4 socket not connected to any address.
+        """Create an unconnected A2S query with a UDP IPv4 datagram endpoint.
 
-        This allows you to use the same socket with ``addr`` arguments::
+        This allows you to use the same endpoint with ``addr`` arguments::
 
             async with AsyncA2S.from_ipv4() as a2s, asyncio.timeout(1):
                 info = await a2s.info(("127.0.0.1", 2303))
                 info = await a2s.info(("127.0.0.1", 27015))
+
+        The endpoint is bound to an ephemeral local port of the selected
+        family, has no default remote address, and applies no internal
+        timeout. Request addresses must be numeric IP addresses.
+
+        .. versionchanged:: 1.0.0
+
+            Request addresses are validated and canonicalized.
 
         """
         connector = partial(cls._connect_from_family, family=socket.AF_INET)
@@ -360,19 +534,30 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     @classmethod
     def from_ipv6(cls) -> Self:
-        """Create an A2S query with a UDP IPv6 socket not connected to any address.
+        """Create an unconnected A2S query with a UDP IPv6 datagram endpoint.
 
-        This allows you to use the same socket with ``addr`` arguments::
+        This allows you to use the same endpoint with ``addr`` arguments::
 
             async with AsyncA2S.from_ipv6() as a2s, asyncio.timeout(1):
                 info = await a2s.info(("::1", 2303))
                 info = await a2s.info(("::1", 27015))
+
+        The endpoint is bound to an ephemeral local port of the selected
+        family, has no default remote address, and applies no internal
+        timeout. Request addresses must be numeric IPv6 addresses, in either
+        two-element or OS-style four-element tuple form; identity uses
+        canonical host plus port and ignores flow-info and scope-id.
+
+        .. versionchanged:: 1.0.0
+
+            Request addresses are validated and canonicalized.
 
         """
         connector = partial(cls._connect_from_family, family=socket.AF_INET6)
         return cls(connector)
 
     async def _connect_from_family(self, *, family: socket.AddressFamily) -> None:
+        """Create an unconnected datagram endpoint for the given family."""
         loop = asyncio.get_running_loop()
         await loop.create_datagram_endpoint(
             lambda: self,
@@ -398,14 +583,39 @@ class AsyncA2S(asyncio.DatagramProtocol):
     ) -> ClientEventInfo | ClientEventGoldsourceInfo:
         """Send an A2S_INFO request and wait for a response.
 
+        There is no internal timeout; the request waits until a response,
+        challenge retries, cancellation, or transport closure. The client must
+        be started on the current running loop. Same-key requests queue FIFO
+        behind an active request. A challenge updates protocol state and
+        retries all active requests for the address, with at most three sends
+        total per request before :exc:`ChallengeError`. Malformed datagrams
+        from the request address raise the same :exc:`PayloadError` instance
+        in all active requests for that address; queued requests and other
+        addresses remain unaffected.
+
+        .. versionchanged:: 1.0.0
+
+            Added lifecycle and loop checks, per-key FIFO request queueing,
+            challenge fanout, cancellation slot release, and shared
+            malformed-datagram :exc:`PayloadError` delivery.
+
         :param addr:
             The address to send the request to.
-            Does not apply if socket is already connected to an address,
+            Does not apply if the client is already connected to an address,
             such as from :meth:`from_addr()`.
 
-        :raises ChallengeError: The server sent too many challenges.
+        :raises ChallengeError: All three sends received only challenges.
         :raises PayloadError: The server sent a malformed packet.
-        :raises TypeError: The addr argument was required or forbidden.
+        :raises ConnectionError: The transport closed cleanly while pending.
+        :raises TransportNotConnectedError:
+            The client is not in the started state or has no transport.
+        :raises EventLoopMismatchError: Called on a different running event loop.
+        :raises RemoteAddressDisallowedError:
+            The client is connected and ``addr`` was passed.
+        :raises MissingRemoteAddressError:
+            The client is unconnected and ``addr`` was omitted.
+        :raises TypeError: ``addr`` has an invalid shape or field type.
+        :raises ValueError: ``addr`` has an invalid host, port, or IPv6 field value.
 
         """
         identity, destination = self._prepare_request(addr)
@@ -418,14 +628,33 @@ class AsyncA2S(asyncio.DatagramProtocol):
     async def players(self, addr: Address | None = None) -> ClientEventPlayers:
         """Send an A2S_PLAYER request and wait for a response.
 
+        Shares the lifecycle, loop affinity, FIFO queueing, challenge retry,
+        cancellation, and malformed-datagram behavior described for
+        :meth:`info`.
+
+        .. versionchanged:: 1.0.0
+
+            Added lifecycle and loop checks, per-key FIFO request queueing,
+            challenge fanout, cancellation slot release, and shared
+            malformed-datagram :exc:`PayloadError` delivery.
+
         :param addr:
             The address to send the request to.
-            Does not apply if socket is already connected to an address,
+            Does not apply if the client is already connected to an address,
             such as from :meth:`from_addr()`.
 
-        :raises ChallengeError: The server sent too many challenges.
+        :raises ChallengeError: All three sends received only challenges.
         :raises PayloadError: The server sent a malformed packet.
-        :raises TypeError: The addr argument was required or forbidden.
+        :raises ConnectionError: The transport closed cleanly while pending.
+        :raises TransportNotConnectedError:
+            The client is not in the started state or has no transport.
+        :raises EventLoopMismatchError: Called on a different running event loop.
+        :raises RemoteAddressDisallowedError:
+            The client is connected and ``addr`` was passed.
+        :raises MissingRemoteAddressError:
+            The client is unconnected and ``addr`` was omitted.
+        :raises TypeError: ``addr`` has an invalid shape or field type.
+        :raises ValueError: ``addr`` has an invalid host, port, or IPv6 field value.
 
         """
         identity, destination = self._prepare_request(addr)
@@ -435,14 +664,33 @@ class AsyncA2S(asyncio.DatagramProtocol):
     async def rules(self, addr: Address | None = None) -> ClientEventRules:
         """Send an A2S_RULES request and wait for a response.
 
+        Shares the lifecycle, loop affinity, FIFO queueing, challenge retry,
+        cancellation, and malformed-datagram behavior described for
+        :meth:`info`.
+
+        .. versionchanged:: 1.0.0
+
+            Added lifecycle and loop checks, per-key FIFO request queueing,
+            challenge fanout, cancellation slot release, and shared
+            malformed-datagram :exc:`PayloadError` delivery.
+
         :param addr:
             The address to send the request to.
-            Does not apply if socket is already connected to an address,
+            Does not apply if the client is already connected to an address,
             such as from :meth:`from_addr()`.
 
-        :raises ChallengeError: The server sent too many challenges.
+        :raises ChallengeError: All three sends received only challenges.
         :raises PayloadError: The server sent a malformed packet.
-        :raises TypeError: The addr argument was required or forbidden.
+        :raises ConnectionError: The transport closed cleanly while pending.
+        :raises TransportNotConnectedError:
+            The client is not in the started state or has no transport.
+        :raises EventLoopMismatchError: Called on a different running event loop.
+        :raises RemoteAddressDisallowedError:
+            The client is connected and ``addr`` was passed.
+        :raises MissingRemoteAddressError:
+            The client is unconnected and ``addr`` was omitted.
+        :raises TypeError: ``addr`` has an invalid shape or field type.
+        :raises ValueError: ``addr`` has an invalid host, port, or IPv6 field value.
 
         """
         identity, destination = self._prepare_request(addr)
@@ -453,6 +701,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self,
         addr: Address | None,
     ) -> tuple[AddressIdentity, Address]:
+        """Validate lifecycle, loop affinity, and address rules for a request."""
         self._operation_loop()
         if self._state is not _State.STARTED or self._transport is None:
             raise TransportNotConnectedError
@@ -467,6 +716,22 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     @override
     def connection_made(self, transport: asyncio.DatagramTransport) -> None:
+        """Record the datagram transport for this connection.
+
+        This callback is only valid while the client is in the starting phase
+        and no transport is already recorded. It is also ignored when invoked
+        from a different running event loop than the bound loop.
+
+        :raises TransportAlreadyConnectedError:
+            Called outside the starting phase or when a transport is already
+            recorded. Any recorded transport is left unchanged.
+
+        .. versionchanged:: 1.0.0
+
+            Enforced the starting-phase-only contract and loop affinity, and
+            raised :exc:`TransportAlreadyConnectedError` on misuse.
+
+        """
         if not self._callback_loop_is_current():
             return
 
@@ -477,6 +742,23 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     @override
     def connection_lost(self, exc: Exception | None) -> None:
+        """Complete teardown when the datagram transport is lost.
+
+        Clears the transport reference and ignores callbacks from a different
+        running event loop or while unstarted/retired. If ``exc`` is not
+        ``None``, all active and queued requests fail with that exception and
+        the first :meth:`close` re-raises it after teardown. If ``exc`` is
+        ``None``, all active and queued requests fail with
+        :exc:`ConnectionError` and a clean :meth:`close` returns ``None``.
+        Subsequent :meth:`close` calls return ``None``.
+
+        .. versionchanged:: 1.0.0
+
+            Clears the transport, fails active and queued requests with the
+            loss exception or :exc:`ConnectionError`, and enforces loop
+            affinity.
+
+        """
         if not self._callback_loop_is_current():
             return
 
@@ -497,6 +779,25 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     @override
     def datagram_received(self, data: bytes, addr: Address) -> None:
+        """Route a received datagram by canonical address identity.
+
+        Callbacks from a different running event loop, before the client is
+        fully started, or after close begins are ignored. Addresses are
+        normalized to canonical numeric host plus port; invalid receive
+        addresses and unknown addresses are ignored completely. Datagrams from
+        known addresses are parsed even when idle, updating challenge state on
+        success. A :exc:`PayloadError` from parsing fails every active request
+        for that address with the same exception instance while leaving queued
+        requests, other addresses, and protocol state untouched; other
+        exceptions propagate to the callback caller.
+
+        .. versionchanged:: 1.0.0
+
+            Added loop/state filtering, canonical address routing, idle
+            challenge updates, and shared malformed-datagram fanout to active
+            same-address requests.
+
+        """
         if not self._callback_loop_is_current():
             return
         if self._state is not _State.STARTED or self._transport is None:
@@ -517,6 +818,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._scheduler.deliver(identity, events)
 
     def _normalize_rx_address(self, addr: Address) -> AddressIdentity | None:
+        """Return the canonical identity for a received address, or ``None``."""
         try:
             identity, _ = normalize_address(addr)
         except (TypeError, ValueError):
@@ -532,6 +834,13 @@ class AsyncA2S(asyncio.DatagramProtocol):
         destination: Address,
         payload: Callable[[], ClientPacket],
     ) -> ClientEventT:
+        """Send a request through the scheduler and return its target event.
+
+        :raises ChallengeError: All three sends received only challenges.
+        :raises PayloadError: A malformed datagram failed this request.
+        :raises ConnectionError: The transport closed cleanly while pending.
+
+        """
         scheduler = self._scheduler
         assert scheduler is not None
 
@@ -546,7 +855,18 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
 
 class AsyncA2SGoldsource(AsyncA2S):
-    """A asynchronous client for A2S Goldsource queries."""
+    """An asynchronous client for A2S Goldsource queries.
+
+    This has the same contract as :class:`AsyncA2S`, except that it uses
+    Goldsource multipart framing and :meth:`info()` waits for and returns
+    :class:`~little_a2s.ClientEventGoldsourceInfo`.
+
+    .. versionchanged:: 1.0.0
+
+        Uses Goldsource framing through the shared client implementation and
+        follows the updated :class:`AsyncA2S` lifecycle and request behavior.
+
+    """
 
     _dialect = Dialect.GOLDSOURCE
     _info_event_type = ClientEventGoldsourceInfo

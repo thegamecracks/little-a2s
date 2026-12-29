@@ -15,6 +15,7 @@ from little_a2s.events import ClientEvent, ClientEventChallenge
 log = logging.getLogger(__name__)
 
 RequestKey = tuple[AddressIdentity, type[ClientEvent]]
+"""The canonical address identity and target event type for a request."""
 
 
 class _RequestSlot:
@@ -35,7 +36,15 @@ class _RequestSlot:
 
 
 class RequestScheduler:
-    """Grant request keys to active requests and queue the rest."""
+    """Grant request keys to active requests and queue the rest.
+
+    Requests are keyed by canonical address identity and target event type.
+    At most one request is active per key; additional requests wait in FIFO
+    order. The scheduler routes received events to the matching active
+    request, wakes active same-address requests on challenges, and fans
+    failures out to active or all pending requests.
+
+    """
 
     def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
         """Initialize the scheduler on its connection's event loop."""
@@ -49,7 +58,18 @@ class RequestScheduler:
         target: type[ClientEventT],
         send: Callable[[], None],
     ) -> ClientEventT:
-        """Run one request exchange and return its target event."""
+        """Run one request exchange and return its target event.
+
+        Holds the request's key for the entire exchange, including challenge
+        retries, and sends at most three times before raising
+        :exc:`ChallengeError`. Cancellation releases the slot and wakes the
+        next queued request.
+
+        :raises ChallengeError: All three sends received only challenges.
+        :raises PayloadError: A malformed datagram failed this request.
+        :raises ConnectionError: The transport closed cleanly while pending.
+
+        """
         key = (identity, target)
         exchange = RequestExchange(target)
 
@@ -86,7 +106,14 @@ class RequestScheduler:
         identity: AddressIdentity,
         events: Iterable[ClientEvent],
     ) -> None:
-        """Route received events and notify active requests of challenges."""
+        """Route received events and notify active requests of challenges.
+
+        Non-challenge events are matched to an active request by
+        ``(identity, type(event))``; unmatched events are ignored. If any
+        challenge was present, every active pending request for the address is
+        woken to retry.
+
+        """
         challenge = False
         for event in events:
             if isinstance(event, ClientEventChallenge):
@@ -102,7 +129,13 @@ class RequestScheduler:
         identity: AddressIdentity,
         exc: BaseException,
     ) -> None:
-        """Fail active requests for one address, leaving queued requests waiting."""
+        """Fail active requests for one address, leaving queued requests waiting.
+
+        Every active request for the address receives the same exception
+        instance. Queued requests for that address are untouched and proceed
+        when their slot opens.
+
+        """
         for (addr, _), queue in list(self._queues.items()):
             if addr != identity:
                 continue
@@ -112,7 +145,12 @@ class RequestScheduler:
                     self._fail_active_slot(slot, exc)
 
     def fail_all(self, exc: BaseException) -> None:
-        """Fail every active and queued request."""
+        """Fail every active and queued request with the given exception.
+
+        Active requests receive the exception and queued requests retain it
+        until they are granted their slot.
+
+        """
         for queue in list(self._queues.values()):
             for slot in list(queue):
                 if slot.active:
@@ -176,6 +214,12 @@ class RequestScheduler:
         self,
         key: RequestKey,
     ) -> AsyncGenerator[_RequestSlot]:
+        """Acquire the key's active slot or wait in FIFO order.
+
+        Yields an active slot after all earlier queued requests finish. On
+        exit, cancellation, or failure, removes the slot and grants the next
+        queued request.
+        """
         slot = _RequestSlot(self._loop)
         queue = self._queues.setdefault(key, deque())
         queue.append(slot)
