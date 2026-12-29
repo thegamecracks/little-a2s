@@ -50,6 +50,14 @@ MultiAnyHeader = MultiHeader | MultiGoldsourceHeader
 
 log = logging.getLogger(__name__)
 
+_INCOMPLETE_PAYLOAD_MESSAGE = "Server sent incomplete A2S payload"
+
+
+def _malformed_payload_message(cause: Exception) -> str:
+    detail = str(cause)
+    detail = type(cause).__name__ if not detail else detail[0].lower() + detail[1:]
+    return f"Server sent malformed A2S payload: {detail}"
+
 
 class Dialect(_EnumReprMixin, StrEnum):
     """The multipart framing dialect used by a protocol.
@@ -175,10 +183,13 @@ class MultiPartResponse:
         """
         if self.total <= 0:
             raise NonPositiveResponseTotalError(self.total)
-        if any(
-            not isinstance(index, int) or not 0 <= index < self.total for index in self.payloads
-        ):
-            raise PayloadIndicesOutOfRangeError
+        invalid_indices = tuple(
+            index
+            for index in self.payloads
+            if not isinstance(index, int) or not 0 <= index < self.total
+        )
+        if invalid_indices:
+            raise PayloadIndicesOutOfRangeError(self.total, invalid_indices)
         if len(self.payloads) < self.total:
             return None
 
@@ -338,9 +349,9 @@ class A2SClientProtocol:
         except PayloadError:
             raise
         except EOFError as e:
-            raise IncompletePayloadError from e
+            raise IncompletePayloadError(_INCOMPLETE_PAYLOAD_MESSAGE) from e
         except ValueError as e:
-            raise MalformedPayloadError from e
+            raise MalformedPayloadError(_malformed_payload_message(e)) from e
 
     def events_received(self) -> list[ClientEvent]:
         """Return and clear all events queued since the previous call.

@@ -172,7 +172,9 @@ class NonPositiveResponseTotalError(PayloadError):
 
     def __init__(self, total: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected positive total, got {total!r}")
+        super().__init__(
+            f"Server sent malformed multi-part response: expected a positive total, got {total!r}",
+        )
         self.total = total
 
 
@@ -190,7 +192,10 @@ class ResponseIDMismatchError(PayloadError):
 
     def __init__(self, expected_id: int, actual_id: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected ID {expected_id!r}, got {actual_id!r}")
+        super().__init__(
+            f"Server sent malformed multi-part response: expected ID {expected_id!r}, "
+            f"got {actual_id!r}",
+        )
         self.expected_id = expected_id
         self.actual_id = actual_id
 
@@ -209,7 +214,10 @@ class ResponseTotalMismatchError(PayloadError):
 
     def __init__(self, expected_total: int, actual_total: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected total {expected_total!r}, got {actual_total!r}")
+        super().__init__(
+            f"Server sent malformed multi-part response: expected total "
+            f"{expected_total!r}, got {actual_total!r}",
+        )
         self.expected_total = expected_total
         self.actual_total = actual_total
 
@@ -228,7 +236,10 @@ class ResponsePartIndexRangeError(PayloadError):
 
     def __init__(self, total: int, current: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected current in range [0, {total!r}), got {current!r}")
+        super().__init__(
+            f"Server sent malformed multi-part response: expected part index "
+            f"in range [0, {total!r}), got {current!r}",
+        )
         self.total = total
         self.current = current
 
@@ -245,7 +256,9 @@ class DuplicateResponsePartError(PayloadError):
 
     def __init__(self, current: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Duplicate current index {current!r}")
+        super().__init__(
+            f"Server sent malformed multi-part response: duplicate part index {current!r}",
+        )
         self.current = current
 
 
@@ -263,7 +276,10 @@ class CompressionMismatchError(PayloadError):
 
     def __init__(self, expected: object, actual: object) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected compression {expected!r}, got {actual!r}")
+        super().__init__(
+            f"Server sent malformed multi-part response: expected compression metadata "
+            f"{expected!r}, got {actual!r}",
+        )
         self.expected = expected
         self.actual = actual
 
@@ -275,9 +291,19 @@ class PayloadIndicesOutOfRangeError(PayloadError):
 
     """
 
-    def __init__(self, message: str = "Payload indices out of range") -> None:
+    total: int
+    """The total number of parts in the response."""
+    indices: tuple[object, ...]
+    """The stored payload indices that were out of range."""
+
+    def __init__(self, total: int, indices: Sequence[object]) -> None:
         """Initialize the exception."""
-        super().__init__(message)
+        self.total = total
+        self.indices = tuple(indices)
+        super().__init__(
+            f"Server sent malformed multi-part response: invalid payload indices "
+            f"for total {total}: {self.indices!r}",
+        )
 
 
 class DecompressionError(PayloadError):
@@ -287,7 +313,11 @@ class DecompressionError(PayloadError):
 
     """
 
-    def __init__(self, message: str = "Failed to decompress bz2 payload") -> None:
+    def __init__(
+        self,
+        message: str = "Server sent malformed multi-part response: "
+        "failed to decompress bz2 payload",
+    ) -> None:
         """Initialize the exception."""
         super().__init__(message)
 
@@ -306,7 +336,10 @@ class PayloadSizeMismatchError(PayloadError):
 
     def __init__(self, expected_size: int, actual_size: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected payload size {expected_size}, got {actual_size}")
+        super().__init__(
+            f"Server sent malformed multi-part response: expected decompressed "
+            f"payload size {expected_size}, got {actual_size}",
+        )
         self.expected_size = expected_size
         self.actual_size = actual_size
 
@@ -325,7 +358,10 @@ class PayloadChecksumMismatchError(PayloadError):
 
     def __init__(self, expected: int, actual: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected checksum {expected:X}, got {actual:X}")
+        super().__init__(
+            f"Server sent malformed multi-part response: expected decompressed "
+            f"payload checksum 0x{expected:08X}, got 0x{actual:08X}",
+        )
         self.expected = expected
         self.actual = actual
 
@@ -337,7 +373,7 @@ class IncompletePayloadError(PayloadError):
 
     """
 
-    def __init__(self, message: str = "Received incomplete data") -> None:
+    def __init__(self, message: str) -> None:
         """Initialize the exception."""
         super().__init__(message)
 
@@ -349,7 +385,7 @@ class MalformedPayloadError(PayloadError):
 
     """
 
-    def __init__(self, message: str = "Received malformed data") -> None:
+    def __init__(self, message: str) -> None:
         """Initialize the exception."""
         super().__init__(message)
 
@@ -368,7 +404,10 @@ class PacketSizeMismatchError(PayloadError):
 
     def __init__(self, expected_size: int | None, actual_size: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected packet size {expected_size!r}, got {actual_size!r}")
+        super().__init__(
+            f"Server sent malformed multi-part response: expected packet size "
+            f"{expected_size!r}, got {actual_size!r}",
+        )
         self.expected_size = expected_size
         self.actual_size = actual_size
 
@@ -385,7 +424,9 @@ class UnknownPayloadHeaderError(PayloadError):
 
     def __init__(self, header: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Unknown payload header type {header:X}")
+        super().__init__(
+            f"Server sent unknown payload header type {_format_byte(header)}",
+        )
         self.header = header
 
 
@@ -538,7 +579,8 @@ class UnexpectedTrailingDataError(ValueError, Error):
         """Initialize the exception."""
         if not data:
             raise ValueError(_EMPTY_TRAILING_DATA)
-        super().__init__(f"Unexpected trailing data: {len(data)} unread bytes")
+        unit = "byte" if len(data) == 1 else "bytes"
+        super().__init__(f"Unexpected trailing data: {len(data)} unread {unit}")
         self.data = data
 
 

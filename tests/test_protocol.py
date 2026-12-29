@@ -22,12 +22,16 @@ from little_a2s import (
     Compression,
     Dialect,
     Environment,
+    IncompletePayloadError,
+    MalformedPayloadError,
     MultiGoldsourceHeader,
     MultiHeader,
     MultiPartResponse,
     PayloadError,
+    PayloadIndicesOutOfRangeError,
     Player,
     ServerType,
+    UnexpectedTrailingDataError,
     Visibility,
 )
 from tests._protocol_helpers import (
@@ -153,8 +157,10 @@ def test_invalidate_response_removes_only_the_exact_id() -> None:
 def test_failed_datagram_leaves_challenge_and_events_unchanged() -> None:
     """Verify malformed datagrams raise PayloadError without updating state."""
     protocol = A2SClientProtocol(challenge=5)
-    with pytest.raises(PayloadError):
+    with pytest.raises(IncompletePayloadError) as exc_info:
         protocol.receive_datagram(simple_datagram(b"\x41\x01\x02"))
+    assert str(exc_info.value) == "Server sent incomplete A2S payload"
+    assert isinstance(exc_info.value.__cause__, EOFError)
     assert protocol.challenge == 5
     assert protocol.events_received() == []
 
@@ -470,20 +476,24 @@ def test_multipart_assemble_rejects_out_of_range_keys_atomically() -> None:
 
     response.payloads = {0: b"a", 2: b"x"}
     before = dict(response.payloads)
-    with pytest.raises(PayloadError):
+    with pytest.raises(PayloadIndicesOutOfRangeError) as exc_info:
         response.assemble()
+    assert exc_info.value.total == 2
+    assert exc_info.value.indices == (2,)
     assert response.payloads == before
 
     response.payloads = {0: b"a", 1: b"b", 2: b"x"}
     before = dict(response.payloads)
-    with pytest.raises(PayloadError):
+    with pytest.raises(PayloadIndicesOutOfRangeError) as exc_info:
         response.assemble()
+    assert exc_info.value.indices == (2,)
     assert response.payloads == before
 
     response.payloads = {-1: b"x", 0: b"a", 1: b"b"}
     before = dict(response.payloads)
-    with pytest.raises(PayloadError):
+    with pytest.raises(PayloadIndicesOutOfRangeError) as exc_info:
         response.assemble()
+    assert exc_info.value.indices == (-1,)
     assert response.payloads == before
 
 
@@ -1017,10 +1027,16 @@ def test_malformed_multipart_framing_is_rejected_atomically() -> None:
 def test_trailing_bytes_after_payload_are_rejected() -> None:
     """Verify extra bytes after a complete parsed payload are malformed."""
     protocol = A2SClientProtocol()
-    with pytest.raises(PayloadError):
+    with pytest.raises(MalformedPayloadError) as exc_info:
         protocol.receive_datagram(
             simple_datagram(challenge_payload(5) + b"\x00"),
         )
+    assert str(exc_info.value) == (
+        "Server sent malformed A2S payload: unexpected trailing data: 1 unread byte"
+    )
+    cause = exc_info.value.__cause__
+    assert isinstance(cause, UnexpectedTrailingDataError)
+    assert cause.data == b"\x00"
     assert protocol.challenge == -1
     assert protocol.events_received() == []
 
