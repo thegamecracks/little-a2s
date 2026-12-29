@@ -16,7 +16,7 @@ little-a2s documentation
    :target: https://docs.pytest.org/
 
 .. |pyright-lint| image:: https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/pyright-lint.yml?style=flat-square&label=pyright
-   :target: https://microsoft.github.io/pyright/#/
+   :target: https://docs.astral.sh/ty/
 
 .. |ruff-check| image:: https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/ruff-check.yml?style=flat-square&logo=ruff&label=lints
    :target: https://docs.astral.sh/ruff/

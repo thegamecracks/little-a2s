@@ -1,4 +1,4 @@
-name: Lint with Pyright
+name: Typecheck
 
 on:
   push:
