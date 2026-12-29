@@ -43,6 +43,20 @@ from tests.spec._async_helpers import (
 Address = tuple[str, int] | tuple[str, int, int, int]
 
 
+class _FailingCloseTransport(FakeDatagramTransport):
+    """Fake transport whose close() raises the configured exception."""
+
+    def __init__(self, exc: Exception) -> None:
+        super().__init__()
+        self.exc = exc
+
+    def close(self) -> None:
+        self.close_count += 1
+        self.closed = True
+        self.close_event.set()
+        raise self.exc
+
+
 @pytest.fixture(autouse=True)
 async def _cancel_lingering_tasks() -> AsyncIterator[None]:
     """Cancel tasks left pending by a failing assertion."""
@@ -1530,3 +1544,387 @@ async def test_connection_lost_exception_delivered_to_first_close() -> None:
         await asyncio.wait_for(client.close(), 1.0)
     assert excinfo.value is loss
     assert await client.close() is None
+
+
+# ASYNC-001
+
+
+async def test_transport_property_from_different_loop_raises_runtime_error() -> None:
+    """The transport property enforces event loop affinity.
+
+    Requirement: ASYNC-001
+    """
+    client, _ = await _connected_fake_client()
+
+    def access_in_other_loop() -> object:
+        other_loop = asyncio.new_event_loop()
+
+        async def access() -> object:
+            return client.transport
+
+        try:
+            return other_loop.run_until_complete(access())
+        finally:
+            other_loop.close()
+
+    with pytest.raises(RuntimeError):
+        await asyncio.to_thread(access_in_other_loop)
+    await client.close()
+
+
+async def test_datagram_callback_from_different_loop_is_ignored() -> None:
+    """Datagram callbacks invoked from another running loop are ignored.
+
+    Requirement: ASYNC-001, ASYNC-016
+    """
+    client, transport = await _connected_fake_client()
+    active = asyncio.create_task(client.info())
+    await wait_until(lambda: len(transport.sent) == 1)
+    packet = simple(source_info_payload(name="Foreign"))
+    addr = ("127.0.0.1", 27015)
+
+    def deliver_in_other_loop() -> None:
+        other_loop = asyncio.new_event_loop()
+
+        async def deliver() -> None:
+            client.datagram_received(packet, addr)
+
+        try:
+            other_loop.run_until_complete(deliver())
+        finally:
+            other_loop.close()
+
+    await asyncio.to_thread(deliver_in_other_loop)
+    await asyncio.sleep(0.02)
+    assert not active.done()
+
+    client.datagram_received(simple(source_info_payload(name="Local")), addr)
+    event = await asyncio.wait_for(active, 1.0)
+    assert isinstance(event, ClientEventInfo)
+    assert event.name == "Local"
+    await client.close()
+
+
+# ASYNC-002, ASYNC-017
+
+
+async def test_failed_start_rolls_back_loop_binding() -> None:
+    """A failed start restores an unbound unstarted client.
+
+    Requirement: ASYNC-002, ASYNC-017
+    """
+    transport = FakeDatagramTransport()
+    attempts = 0
+    client: AsyncA2S
+
+    async def connector(target: AsyncA2S) -> None:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise ValueError("failed")
+        target.connection_made(transport)
+
+    client = AsyncA2S(connector)
+    transport.on_close = lambda: client.connection_lost(None)
+
+    def start_on_other_loop() -> None:
+        other_loop = asyncio.new_event_loop()
+        try:
+            with pytest.raises(ValueError, match="failed"):
+                other_loop.run_until_complete(client.start())
+        finally:
+            other_loop.close()
+
+    await asyncio.to_thread(start_on_other_loop)
+    await client.start()
+    assert attempts == 2
+    assert client.transport is transport
+    await client.close()
+
+
+# ASYNC-007, ASYNC-017
+
+
+async def test_close_during_start_waits_for_start_to_settle() -> None:
+    """close() during start waits, then closes the client if start succeeds.
+
+    Requirement: ASYNC-007, ASYNC-017
+    """
+    transport = FakeDatagramTransport()
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    client: AsyncA2S
+
+    async def connector(target: AsyncA2S) -> None:
+        target.connection_made(transport)
+        entered.set()
+        await release.wait()
+
+    client = AsyncA2S(connector)
+    transport.on_close = lambda: client.connection_lost(None)
+    start_task = asyncio.create_task(client.start())
+    await asyncio.wait_for(entered.wait(), 1.0)
+    close_task = asyncio.create_task(client.close())
+    await asyncio.sleep(0.02)
+    assert not close_task.done()
+    assert not transport.closed
+
+    release.set()
+    await asyncio.wait_for(start_task, 1.0)
+    assert await asyncio.wait_for(close_task, 1.0) is None
+    assert transport.closed
+
+
+async def test_close_during_failed_start_returns_none() -> None:
+    """close() during a failing start waits and then returns None.
+
+    Requirement: ASYNC-007, ASYNC-017
+    """
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    client: AsyncA2S
+
+    async def connector(target: AsyncA2S) -> None:
+        entered.set()
+        await release.wait()
+        raise ValueError("failed")
+
+    client = AsyncA2S(connector)
+    start_task = asyncio.create_task(client.start())
+    await asyncio.wait_for(entered.wait(), 1.0)
+    close_task = asyncio.create_task(client.close())
+    await asyncio.sleep(0.02)
+    assert not close_task.done()
+
+    release.set()
+    with pytest.raises(ValueError, match="failed"):
+        await asyncio.wait_for(start_task, 1.0)
+    assert await asyncio.wait_for(close_task, 1.0) is None
+    with pytest.raises(RuntimeError):
+        _ = client.transport
+
+
+# ASYNC-008, ASYNC-017
+
+
+async def test_explicit_close_retires_client_and_forbids_restart() -> None:
+    """Explicit close retires the client for future operations.
+
+    Requirement: ASYNC-008, ASYNC-017
+    """
+    client, transport = await _connected_fake_client()
+    await client.close()
+    assert transport.closed
+    with pytest.raises(RuntimeError):
+        await client.start()
+    for method_name in ("info", "players", "rules"):
+        method = getattr(client, method_name)
+        with pytest.raises(RuntimeError):
+            await asyncio.wait_for(method(), 0.2)
+    assert await client.close() is None
+
+
+async def test_start_and_requests_while_starting_raise_runtime_error() -> None:
+    """Operations during an in-flight start are rejected.
+
+    Requirement: ASYNC-008, ASYNC-017
+    """
+    transport = FakeDatagramTransport()
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    client: AsyncA2S
+
+    async def connector(target: AsyncA2S) -> None:
+        target.connection_made(transport)
+        entered.set()
+        await release.wait()
+
+    client = AsyncA2S(connector)
+    transport.on_close = lambda: client.connection_lost(None)
+    start_task = asyncio.create_task(client.start())
+    await asyncio.wait_for(entered.wait(), 1.0)
+    with pytest.raises(RuntimeError):
+        await client.start()
+    for method_name in ("info", "players", "rules"):
+        method = getattr(client, method_name)
+        with pytest.raises(RuntimeError):
+            await asyncio.wait_for(method(("127.0.0.1", 27015)), 0.2)
+
+    release.set()
+    await asyncio.wait_for(start_task, 1.0)
+    await client.close()
+
+
+# ASYNC-012, ASYNC-019
+
+
+async def test_same_key_requests_are_granted_in_fifo_order() -> None:
+    """Queued same-key requests are served in FIFO order.
+
+    Requirement: ASYNC-012, ASYNC-019
+    """
+    client, transport = await _connected_fake_client()
+    addr = ("127.0.0.1", 27015)
+    try:
+        first = asyncio.create_task(client.info())
+        await wait_until(lambda: len(transport.sent) == 1)
+        second = asyncio.create_task(client.info())
+        third = asyncio.create_task(client.info())
+        await asyncio.sleep(0.02)
+        assert len(transport.sent) == 1
+
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        await wait_until(lambda: len(transport.sent) == 2)
+        assert not second.done()
+        assert not third.done()
+
+        client.datagram_received(simple(source_info_payload(name="Second")), addr)
+        event2 = await asyncio.wait_for(second, 1.0)
+        assert isinstance(event2, ClientEventInfo)
+        assert event2.name == "Second"
+
+        await wait_until(lambda: len(transport.sent) == 3)
+        assert not third.done()
+        client.datagram_received(simple(source_info_payload(name="Third")), addr)
+        event3 = await asyncio.wait_for(third, 1.0)
+        assert isinstance(event3, ClientEventInfo)
+        assert event3.name == "Third"
+    finally:
+        await client.close()
+
+
+async def test_canceling_queued_request_leaves_active_and_fifo_order() -> None:
+    """Canceling a queued request removes it without disturbing the queue.
+
+    Requirement: ASYNC-015, ASYNC-019
+    """
+    client, transport = await _connected_fake_client()
+    addr = ("127.0.0.1", 27015)
+    try:
+        first = asyncio.create_task(client.info())
+        await wait_until(lambda: len(transport.sent) == 1)
+        canceled = asyncio.create_task(client.info())
+        third = asyncio.create_task(client.info())
+        await asyncio.sleep(0.02)
+        canceled.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await canceled
+        assert len(transport.sent) == 1
+
+        client.datagram_received(simple(source_info_payload(name="First")), addr)
+        first_event = await asyncio.wait_for(first, 1.0)
+        assert isinstance(first_event, ClientEventInfo)
+        assert first_event.name == "First"
+
+        await wait_until(lambda: len(transport.sent) == 2)
+        assert not third.done()
+        client.datagram_received(simple(source_info_payload(name="Third")), addr)
+        third_event = await asyncio.wait_for(third, 1.0)
+        assert isinstance(third_event, ClientEventInfo)
+        assert third_event.name == "Third"
+    finally:
+        await client.close()
+
+
+# ASYNC-007, ASYNC-016
+
+
+async def test_concurrent_close_waits_for_same_teardown_and_reports_loss_once() -> None:
+    """Concurrent close calls wait for one teardown and only first sees loss.
+
+    Requirement: ASYNC-007, ASYNC-016
+    """
+    client, transport = await _connected_fake_client()
+    transport.on_close = None
+    loss = ConnectionResetError("lost")
+    active = asyncio.create_task(client.info())
+    await wait_until(lambda: len(transport.sent) == 1)
+    close1 = asyncio.create_task(client.close())
+    close2 = asyncio.create_task(client.close())
+    await asyncio.sleep(0.02)
+    assert not close1.done()
+    assert not close2.done()
+    assert transport.close_count == 1
+
+    client.connection_lost(loss)
+    with pytest.raises(ConnectionResetError) as excinfo:
+        await asyncio.wait_for(close1, 1.0)
+    assert excinfo.value is loss
+    assert await asyncio.wait_for(close2, 1.0) is None
+    with pytest.raises(ConnectionResetError) as active_exc:
+        await asyncio.wait_for(active, 1.0)
+    assert active_exc.value is loss
+    assert await client.close() is None
+
+
+async def test_datagrams_ignored_while_closing() -> None:
+    """Datagrams arriving during teardown do not complete pending requests.
+
+    Requirement: ASYNC-007, ASYNC-016
+    """
+    client, transport = await _connected_fake_client()
+    transport.on_close = None
+    active = asyncio.create_task(client.info())
+    await wait_until(lambda: len(transport.sent) == 1)
+    close_task = asyncio.create_task(client.close())
+    await wait_until(lambda: transport.closed)
+    client.datagram_received(
+        simple(source_info_payload(name="Late")),
+        ("127.0.0.1", 27015),
+    )
+    await asyncio.sleep(0.02)
+    assert not active.done()
+    assert not close_task.done()
+
+    client.connection_lost(None)
+    with pytest.raises(ConnectionError):
+        await asyncio.wait_for(active, 1.0)
+    assert await asyncio.wait_for(close_task, 1.0) is None
+
+
+async def test_synchronous_transport_close_exception_retires_and_fails_pending() -> None:
+    """A synchronous transport.close() failure retires client and fails pending.
+
+    Requirement: ASYNC-007, ASYNC-008
+    """
+    loss = ConnectionResetError("close failed")
+    transport = _FailingCloseTransport(loss)
+    client: AsyncA2S
+
+    async def connector(target: AsyncA2S) -> Address:
+        target.connection_made(transport)
+        return ("127.0.0.1", 27015)
+
+    client = AsyncA2S(connector)
+    await client.start()
+    active = asyncio.create_task(client.info())
+    await wait_until(lambda: len(transport.sent) == 1)
+    with pytest.raises(ConnectionResetError) as excinfo:
+        await asyncio.wait_for(client.close(), 1.0)
+    assert excinfo.value is loss
+    with pytest.raises(ConnectionResetError) as pending_info:
+        await asyncio.wait_for(active, 1.0)
+    assert pending_info.value is loss
+    with pytest.raises(RuntimeError):
+        _ = client.transport
+    assert await client.close() is None
+    with pytest.raises(RuntimeError):
+        await client.start()
+
+
+# ASYNC-016, ASYNC-018
+
+
+async def test_second_connection_made_raises_runtime_error() -> None:
+    """A second connection_made call is rejected without replacing transport.
+
+    Requirement: ASYNC-016, ASYNC-018
+    """
+    client, transport = await _connected_fake_client()
+    other = FakeDatagramTransport()
+    with pytest.raises(RuntimeError):
+        client.connection_made(other)
+    assert client.transport is transport
+    await client.close()

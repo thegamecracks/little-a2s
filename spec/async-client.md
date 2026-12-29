@@ -9,19 +9,21 @@ method waits for `ClientEventGoldsourceInfo` instead of `ClientEventInfo`.
 **ASYNC-001:** `AsyncA2S(connector)` accepts a connector callable taking the
 client instance and returning an awaitable that resolves to a remote address or
 `None`. Construction MAY occur outside a running event loop. The client binds to
-the running loop when `start()` is called; all later operations MUST occur on
-that same loop, and operations invoked from a different running loop raise
-`RuntimeError`.
+the running loop when a successful `start()` commits; all later calls to
+`start()`, `close()`, request methods, and the `transport` property MUST occur
+on that same loop, and invocations from a different running loop raise
+`RuntimeError`. Datagram callbacks invoked from a different running loop are
+ignored.
 
 **ASYNC-002:** `start()` awaits the connector exactly once. The connector MUST
 call `connection_made()` with a usable datagram transport before it returns. The
 connector's return value becomes the default remote address; `None` means
 unconnected. If the connector raises, that exception propagates and the client
 rolls back to the unstarted state: any transport established during the failed
-attempt is closed and discarded, stored transport/remote state is cleared, and a
-later `start()` is allowed. If the connector returns without establishing a
-transport, `start()` clears partial state and raises `RuntimeError`, also
-leaving the client unstarted.
+attempt is closed and discarded, stored transport/remote state is cleared, loop
+binding is removed, and a later `start()` is allowed on any running loop. If the
+connector returns without establishing a transport, `start()` clears partial
+state and raises `RuntimeError`, also leaving the client unstarted and unbound.
 
 **ASYNC-003:** Starting an already-started client raises `RuntimeError`. The
 async context manager calls `start()` on entry and returns the client.
@@ -47,21 +49,40 @@ flow-info and scope-id.
 
 **ASYNC-007:** `close()` is idempotent. Calling it before `start()` or on an
 already-closed client returns `None`. Closing a connected client closes its
-transport and waits for teardown. On a clean close or clean
-`connection_lost(None)`, all active and queued pending requests fail with
-`ConnectionError`. If transport loss reported an exception, all active and
-queued pending requests fail with that original exception and the first
-`close()` re-raises it after teardown; subsequent `close()` calls return `None`.
+transport and waits for teardown with no internal timeout. Concurrent `close()`
+calls await the same teardown; only the first call observes and re-raises a
+transport-loss exception, while later and concurrent calls return `None`. On a
+clean close or clean `connection_lost(None)`, all active and queued pending
+requests fail with `ConnectionError`. If transport loss reported an exception,
+all active and queued pending requests fail with that original exception and the
+first `close()` re-raises it after teardown; subsequent `close()` calls return
+`None`. Datagrams arriving after `close()` begins are ignored, and pending
+requests fail only when `connection_lost()` reports the outcome. If
+`transport.close()` raises synchronously, the client retires, clears the
+transport, fails all pending requests with that exception, and the first
+`close()` propagates it; later calls return `None`.
 
 **ASYNC-008:** Exiting the async context manager calls `close()` and resets
 per-connection state in a `finally` path even if `close()` re-raises a
-transport-loss exception. The client instance is not reusable after exit; a
-fresh `start()` raises `RuntimeError`, and request methods after reset raise
-`RuntimeError`. Request methods before `start()`, while closing, or after
-`close()` also raise `RuntimeError`. Calling `close()` after context reset
-returns `None`. A pending request canceled by its caller releases its request
-slot and sends no further retries; it must not fail or cancel unrelated
-requests.
+transport-loss exception. The client instance is not reusable after context exit
+or explicit `close()`; a fresh `start()` raises `RuntimeError`, and request
+methods after reset raise `RuntimeError`. Request methods before `start()`,
+during starting, while closing, or after `close()` also raise `RuntimeError`.
+Calling `close()` after context reset returns `None`. A pending request canceled
+by its caller releases its request slot and sends no further retries; it must
+not fail or cancel unrelated requests.
+
+**ASYNC-017:** A client has one connection lifecycle with phases unstarted,
+starting, started, closing, and retired. `start()` transitions from unstarted to
+starting and then to started on success. `start()` during starting, closing, or
+retired raises `RuntimeError`. `close()` during starting waits for `start()` to
+settle, then closes the client if it started or returns `None` if `start()`
+failed. A successful `start()` is committed for one connection only; explicit
+`close()` retires the client so a later `start()` raises `RuntimeError`.
+
+**ASYNC-018:** `connection_made()` outside the starting phase or while a
+transport is already recorded raises `RuntimeError` and leaves any recorded
+transport unchanged.
 
 ## Address and request behavior
 
@@ -112,11 +133,17 @@ atomic, so protocol state is unchanged; later requests to the same address
 proceed normally and do not inherit the error. If no active request exists for
 the address, the malformed datagram is ignored (apart from optional debug
 logging). Non-challenge late responses with no matching pending request are
-ignored.
+ignored. Only `PayloadError` raised by protocol parsing is delivered as a
+malformed-datagram failure; other exceptions propagate from the callback instead
+of being treated as malformed peer data.
 
 **ASYNC-015:** Canceling one pending request releases its key and wakes any
 queued request for that key. Cancellation does not cancel other requests,
 discard protocol state, or stop challenge processing for other pending requests.
+
+**ASYNC-019:** Queued requests with the same key are granted the active slot in
+FIFO order. Canceling a queued request removes it from the queue without
+disturbing the active request or the order of the remaining queued requests.
 
 ## Context manager and transport callbacks
 
