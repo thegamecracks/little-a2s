@@ -42,6 +42,10 @@ header. _Avoid_: Packet, message, frame
 **Request**: A client asking the server for INFO, PLAYER, or RULES; its
 serialized form is a **packet**. _Avoid_: Query, command
 
+**Request exchange**: One **request** from its first **packet** send through any
+**challenge value** updates to its final **event** or failure. _Avoid_: Query,
+call, transaction
+
 **Response**: The complete inbound result for one **request**: a simple
 datagram's **payload**, or a fully assembled multipart **payload**. _Avoid_:
 Reply, result, answer
