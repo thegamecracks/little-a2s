@@ -52,3 +52,14 @@ Test constraints:
   a `conftest.py` across parallel work.
 - Async tests rely on `asyncio_mode = "auto"`; do not add explicit asyncio
   markers.
+
+## Wiki
+
+- **Malformed-response diagnosis:** read
+  [wiki/malformed-taxonomy.md](wiki/malformed-taxonomy.md) and the relevant
+  [game page](wiki/games/README.md) before working on malformed A2S responses,
+  game compatibility, or response fixtures. Update them when new evidence
+  changes a diagnosis.
+- **Project wiki:** [wiki/](wiki/README.md), an LLM-maintained wiki with its own
+  rules in [wiki/AGENTS.md](wiki/AGENTS.md). Read them before ingesting a
+  source, answering a question about the project's intent, or filing an idea.

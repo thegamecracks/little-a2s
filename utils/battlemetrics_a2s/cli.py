@@ -4,10 +4,22 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
 import sys
 from pathlib import Path
 
+from .analysis import (
+    build_clusters,
+    case_rows,
+    cluster_to_dict,
+    find_cluster,
+    fixture_text,
+    format_cluster_summary,
+    load_case_rows,
+    validate_case_rows,
+    write_case_rows,
+)
 from .artifact import load_query_records
 from .constants import (
     DEFAULT_QUERIES_PATH,
@@ -108,10 +120,128 @@ def build_parser() -> argparse.ArgumentParser:
         help="Filter listed malformed records by exception type name.",
     )
 
+    clusters_parser = subparsers.add_parser(
+        "clusters",
+        help="Group malformed responses by structural wire signature.",
+    )
+    clusters_parser.add_argument(
+        "--queries",
+        type=Path,
+        default=DEFAULT_QUERIES_PATH,
+        help=f"Query artifact input path (default: {DEFAULT_QUERIES_PATH})",
+    )
+    clusters_parser.add_argument(
+        "--game",
+        help="Filter displayed clusters by BattleMetrics game id.",
+    )
+    clusters_parser.add_argument(
+        "--request",
+        choices=REQUEST_NAMES,
+        help="Filter displayed clusters by A2S request type.",
+    )
+    clusters_parser.add_argument(
+        "--error-type",
+        help="Filter displayed clusters by exception type name.",
+    )
+    clusters_parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="Output format for cluster listing (default: text).",
+    )
+    clusters_parser.add_argument(
+        "--write-cases",
+        type=Path,
+        help="Write skeleton case sidecar JSONL for all malformed cases.",
+    )
+
+    export_parser = subparsers.add_parser(
+        "export-fixture",
+        help="Print a cluster's representative wire transcript.",
+    )
+    export_parser.add_argument("cluster_id", help="Cluster id to export.")
+    export_parser.add_argument(
+        "--queries",
+        type=Path,
+        default=DEFAULT_QUERIES_PATH,
+        help=f"Query artifact input path (default: {DEFAULT_QUERIES_PATH})",
+    )
+
+    validate_parser = subparsers.add_parser(
+        "validate-cases",
+        help="Validate that a case sidecar covers malformed artifact records.",
+    )
+    validate_parser.add_argument("cases", type=Path, help="Case sidecar JSONL path.")
+    validate_parser.add_argument(
+        "--queries",
+        type=Path,
+        default=DEFAULT_QUERIES_PATH,
+        help=f"Query artifact input path (default: {DEFAULT_QUERIES_PATH})",
+    )
+    validate_parser.add_argument(
+        "--require-taxonomy",
+        action="store_true",
+        help="Fail unless every case has a valid taxonomy value.",
+    )
+
     return parser
 
 
-def main() -> None:
+def _run_clusters(  # noqa: PLR0913
+    queries_path: Path,
+    *,
+    game: str | None,
+    request: str | None,
+    error_type: str | None,
+    output_format: str,
+    write_cases: Path | None,
+) -> None:
+    """List structural clusters and optionally write the full case sidecar."""
+    records = load_query_records(queries_path)
+    clusters = build_clusters(records)
+    if write_cases is not None:
+        write_case_rows(write_cases, case_rows(clusters))
+        case_count = sum(len(cluster.members) for cluster in clusters)
+        print(f"Wrote {case_count} cases to {write_cases}", file=sys.stderr)
+
+    selected = [
+        cluster
+        for cluster in clusters
+        if (game is None or cluster.game == game)
+        and (request is None or cluster.request == request)
+        and (error_type is None or cluster.error_type == error_type)
+    ]
+    if output_format == "json":
+        print(json.dumps([cluster_to_dict(cluster) for cluster in selected], indent=2))
+    else:
+        print(format_cluster_summary(selected))
+
+
+def _run_export_fixture(queries_path: Path, cluster_id: str) -> None:
+    """Print the representative wire transcript for one cluster."""
+    clusters = build_clusters(load_query_records(queries_path))
+    print(fixture_text(find_cluster(clusters, cluster_id)))
+
+
+def _run_validate_cases(
+    queries_path: Path,
+    cases_path: Path,
+    *,
+    require_taxonomy: bool,
+) -> None:
+    """Validate a case sidecar against all malformed artifact records."""
+    clusters = build_clusters(load_query_records(queries_path))
+    rows = load_case_rows(cases_path)
+    errors = validate_case_rows(clusters, rows, require_taxonomy=require_taxonomy)
+    if errors:
+        for error in errors:
+            print(error, file=sys.stderr)
+        raise SystemExit(1)
+
+    print(f"Validated {len(rows)} cases across {len(clusters)} clusters.")
+
+
+def main() -> None:  # noqa: C901
     """Run the selected subcommand."""
     logging.basicConfig(
         level=logging.INFO,
@@ -149,3 +279,20 @@ def main() -> None:
                 game=args.game,
                 request=args.request,
             )
+    elif args.command == "clusters":
+        _run_clusters(
+            args.queries,
+            game=args.game,
+            request=args.request,
+            error_type=args.error_type,
+            output_format=args.format,
+            write_cases=args.write_cases,
+        )
+    elif args.command == "export-fixture":
+        _run_export_fixture(args.queries, args.cluster_id)
+    elif args.command == "validate-cases":
+        _run_validate_cases(
+            args.queries,
+            args.cases,
+            require_taxonomy=args.require_taxonomy,
+        )
