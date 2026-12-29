@@ -398,7 +398,7 @@ def test_unconnected_accepts_ipv4_and_ipv6_address_forms() -> None:
             event6 = client6.info(v6_server.raw_address)
             assert isinstance(event6, ClientEventInfo)
             event6_short = client6.info(v6_server.address)
-            assert isinstance(event6_short, ClientEventGoldsourceInfo)
+            assert isinstance(event6_short, ClientEventInfo)
 
 
 def test_ipv6_address_identity_ignores_flowinfo_and_scopeid() -> None:
