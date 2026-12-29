@@ -54,7 +54,7 @@ log = logging.getLogger(__name__)
 class Dialect(_EnumReprMixin, StrEnum):
     """The multipart framing dialect used by a protocol.
 
-    .. versionadded:: 0.8.0
+    .. versionadded:: 1.0.0
 
     """
 
@@ -160,7 +160,7 @@ class A2SClientProtocol:
     :param dialect:
         The multipart framing dialect to decode.
 
-    .. versionchanged:: 0.8.0
+    .. versionchanged:: 1.0.0
 
         Added the ``dialect`` parameter.
 
@@ -376,7 +376,7 @@ class A2SClientProtocol:
 class A2SGoldsourceClientProtocol(A2SClientProtocol):
     """The Goldsource variant of the A2S client protocol used by older games.
 
-    .. versionchanged:: 0.8.0
+    .. versionchanged:: 1.0.0
 
         Pins the ``GOLDSOURCE`` dialect instead of overriding multipart decoding.
 
