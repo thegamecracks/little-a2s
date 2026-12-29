@@ -58,6 +58,8 @@ class MultiPartResponse:
         :raises PayloadError: The data is malformed.
 
         """
+        if self.total <= 0:
+            raise PayloadError(f"Expected positive total, got {self.total!r}")
         if header.id != self.id:
             raise PayloadError(f"Expected ID {self.id!r}, got {header.id!r}")
         if header.total != self.total:
@@ -68,6 +70,10 @@ class MultiPartResponse:
             )
         if header.current in self.payloads:
             raise PayloadError(f"Duplicate current index {header.current!r}")
+        if isinstance(header, MultiHeader) and header.compressed != self.compressed:
+            raise PayloadError(
+                f"Expected compression {self.compressed!r}, got {header.compressed!r}",
+            )
 
         self.payloads[header.current] = payload
 
@@ -77,6 +83,12 @@ class MultiPartResponse:
         :raises PayloadError: The data is malformed.
 
         """
+        if self.total <= 0:
+            raise PayloadError(f"Expected positive total, got {self.total!r}")
+        if any(
+            not isinstance(index, int) or not 0 <= index < self.total for index in self.payloads
+        ):
+            raise PayloadError("Payload indices out of range")
         if len(self.payloads) < self.total:
             return None
 
@@ -95,12 +107,18 @@ class MultiPartResponse:
         checksum = self.compressed.checksum
 
         log.debug("Decompressing bz2 payload")
-        payload = bz2.decompress(payload)
+        try:
+            payload = bz2.decompress(payload)
+        except (EOFError, OSError, ValueError) as e:
+            raise PayloadError("Failed to decompress bz2 payload") from e
 
         if len(payload) != size:
             raise PayloadError(f"Expected payload size {size}, got {len(payload)}")
-        if zlib.crc32(payload) != checksum:
-            raise PayloadError(f"Expected checksum {checksum:X}, got {payload:X}")
+        checksum_actual = zlib.crc32(payload)
+        if checksum_actual != checksum:
+            raise PayloadError(
+                f"Expected checksum {checksum:X}, got {checksum_actual:X}",
+            )
 
         return payload
 
