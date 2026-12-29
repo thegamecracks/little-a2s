@@ -10,9 +10,10 @@ None.
 
 ## Games
 
-- **Reforger player record and `0x72` rules body:** what do the four extra bytes
-  per player record mean, and what is the `0x72` rules body? Hypothetical parsed
-  player events remain un-adopted pending documented support in
+- **Reforger player record and split header fields:** what do the four extra
+  bytes per player record mean, and how are Reforger's big-endian split-header
+  fields and multi-part totals encoded? Hypothetical parsed player events remain
+  un-adopted pending documented support in
   [little-a2s issue #1](https://github.com/thegamecracks/little-a2s/issues/1) →
   [Arma Reforger](games/reforger.md)
 - **Rust padded challenge:** which shared proxy emitted the identical padded

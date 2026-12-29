@@ -15,8 +15,9 @@ that game's clusters, taxonomy assignments, evidence, and fixer guidance.
   `little-a2s-gap`.
 - [Myth of Empires](moe.md): bare `0x07` responses to players and rules,
   `malformed` and strictly rejected; likely game-port vs query-port mismatch.
-- [Arma Reforger](reforger.md): big-endian split framing unresolved and 20-byte
-  player records strictly rejected, both `game-specific`.
+- [Arma Reforger](reforger.md): 20-byte player records and big-endian split
+  framing strictly rejected, with rules captures resolved as misattributed
+  continuation, all `game-specific`.
 - [Rust](rust.md): over-255 player lists, `game-specific`, and padded
   challenges, `malformed`.
 - [Team Fortress 2](tf2.md): nested multipart simple headers in players and
