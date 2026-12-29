@@ -836,4 +836,5 @@ def test_parse_dayz_rules() -> None:
             "Zenarchist",
             "ZombieCooKie",
         ],
+        description="",
     )

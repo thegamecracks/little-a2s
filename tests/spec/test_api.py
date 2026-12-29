@@ -245,6 +245,7 @@ def _sample_kwargs(cls: type[Any]) -> dict[str, Any]:
             "dlc_hashes": [1],
             "mods": [_arma3_mod()],
             "signatures": ["key"],
+            "description": "DayZ description",
         },
         Arma3Mod: {"hash": 1, "dlc": False, "steam_id": 2, "name": "mod"},
         Arma3Difficulty: {
@@ -324,6 +325,7 @@ EXPECTED_FIELDS: dict[type[Any], set[str]] = {
         "dlc_hashes",
         "mods",
         "signatures",
+        "description",
     },
     Arma3Mod: {"hash", "dlc", "steam_id", "name"},
     Arma3Difficulty: {
@@ -601,6 +603,8 @@ def test_dataclass_fields_match_field_reference(cls: type[Any]) -> None:
         defaults = {field.name: None for field in fields}
     elif cls in {ClientPacketInfo, ClientPacketPlayers, ClientPacketRules}:
         defaults = {"challenge": -1}
+    elif cls is Arma3Rules:
+        defaults = {"description": None}
 
     for field in fields:
         if field.name == "payloads" and cls is MultiPartResponse:
@@ -1001,7 +1005,7 @@ def test_reader_and_arma3_retain_standard_parse_errors() -> None:
         Arma3Rules.from_rules(_arma3_rules_mapping(b"\x02"))
     with pytest.raises(ValueError):  # noqa: PT011
         Arma3Rules.from_rules({b"ordinary": b"rule"})
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(EOFError):
         Arma3Rules.from_rules(_arma3_rules_mapping(VALID_ARMA3_V2 + b"\xff"))
 
 
@@ -1398,6 +1402,7 @@ def test_top_level_arma3_rules_parser_consumes_and_rejects_trailing() -> None:
     assert parsed.dlc_hashes == []
     assert parsed.mods == []
     assert parsed.signatures == []
+    assert parsed.description is None
 
     wrapped = Arma3Rules.from_rules(
         ClientEventRules(rules=_arma3_rules_mapping(VALID_ARMA3_V2)),
@@ -1406,8 +1411,10 @@ def test_top_level_arma3_rules_parser_consumes_and_rejects_trailing() -> None:
 
     with pytest.raises(EOFError):
         Arma3Rules.from_rules(_arma3_rules_mapping(b"\x02"))
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(EOFError):
         Arma3Rules.from_rules(_arma3_rules_mapping(VALID_ARMA3_V2 + b"\xff"))
+    with pytest.raises(ValueError):  # noqa: PT011
+        Arma3Rules.from_rules(_arma3_rules_mapping(VALID_ARMA3_V2 + b"\x00\xff"))
     with pytest.raises(ValueError):  # noqa: PT011
         Arma3Rules.from_rules({b"ordinary": b"rule"})
     with pytest.raises(ValueError):  # noqa: PT011

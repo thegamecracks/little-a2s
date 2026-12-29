@@ -687,6 +687,101 @@ def test_bytes_after_signatures_raise_value_error(
         Arma3Rules.from_rules(rules_for_payload(payload))
 
 
+def test_v2_without_description_sets_none() -> None:
+    """A version 2 payload with no trailing bytes has no description.
+
+    Requirement: ARMA-014
+    """
+    payload = build_payload(
+        version=2,
+        signature_payloads=(b"key!",),
+    )
+
+    parsed = Arma3Rules.from_rules(rules_for_payload(payload))
+
+    assert parsed.version == 2
+    assert parsed.signatures == ["key!"]
+    assert parsed.description is None
+
+
+@pytest.mark.parametrize(
+    ("description", "expected"),
+    [
+        (b"", ""),
+        (b"DayZ server description", "DayZ server description"),
+        (b"bad\xffname", "bad\ufffdname"),
+    ],
+)
+def test_dayz_v2_decodes_optional_server_description(
+    description: bytes,
+    expected: str,
+) -> None:
+    """DayZ v2 payloads expose one replacement-decoded varchar1 description.
+
+    Requirement: ARMA-014
+    """
+    payload = build_payload(
+        version=2,
+        signature_payloads=(b"key!",),
+        trailing=bytes([len(description)]) + description,
+    )
+
+    parsed = Arma3Rules.from_rules(rules_for_payload(payload))
+
+    assert parsed.version == 2
+    assert parsed.signatures == ["key!"]
+    assert parsed.description == expected
+
+
+def test_v3_has_no_description_and_rejects_trailing() -> None:
+    """Version 3 payloads always have description None and reject trailing bytes.
+
+    Requirement: ARMA-010, ARMA-014
+    """
+    payload = build_payload(
+        version=3,
+        signature_payloads=(),
+        trailing=b"\x00",
+    )
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        Arma3Rules.from_rules(rules_for_payload(payload))
+
+
+@pytest.mark.parametrize("trailing", [b"\xff", b"\x02x"])
+def test_dayz_v2_short_description_raises_eof_error(trailing: bytes) -> None:
+    """A DayZ description whose declared body is short raises EOFError.
+
+    Requirement: ARMA-014
+    """
+    payload = build_payload(
+        version=2,
+        signature_payloads=(),
+        trailing=trailing,
+    )
+
+    with pytest.raises(EOFError):
+        Arma3Rules.from_rules(rules_for_payload(payload))
+
+
+@pytest.mark.parametrize("trailing", [b"\x00extra", b"\x01xextra"])
+def test_dayz_v2_extra_bytes_after_description_raise_value_error(
+    trailing: bytes,
+) -> None:
+    """Bytes after a complete DayZ description raise ValueError.
+
+    Requirement: ARMA-014
+    """
+    payload = build_payload(
+        version=2,
+        signature_payloads=(),
+        trailing=trailing,
+    )
+
+    with pytest.raises(ValueError):  # noqa: PT011
+        Arma3Rules.from_rules(rules_for_payload(payload))
+
+
 def test_arma3_dlc_flag_members_and_values() -> None:
     """Arma3DLC is an IntFlag with the defined member values.
 
@@ -822,6 +917,7 @@ def test_arma3_value_objects_expose_documented_fields() -> None:
         "dlc_hashes",
         "mods",
         "signatures",
+        "description",
     }
     assert {field.name for field in fields(Arma3Mod)} == {
         "hash",
@@ -843,6 +939,7 @@ def test_arma3_value_objects_expose_documented_fields() -> None:
     assert rules.dlc_hashes == [789]
     assert rules.mods == [mod]
     assert rules.signatures == ["key"]
+    assert rules.description is None
     assert mod.hash == 123
     assert mod.dlc is True
     assert mod.steam_id == 456
