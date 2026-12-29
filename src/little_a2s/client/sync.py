@@ -8,16 +8,15 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
 from little_a2s.client.constants import DEFAULT_TIMEOUT
+from little_a2s.client.exchange import normalize_address, select_addrinfo
 from little_a2s.client.types import (
     Address,
     AddressIdentity,
     ClientEventT,
     filter_type,
     first,
-    normalize_address,
 )
 from little_a2s.errors import (
-    AddressResolutionError,
     ChallengeError,
     InvalidSocketTypeError,
     MissingRemoteAddressError,
@@ -167,18 +166,13 @@ class A2S:
             type=socket.SOCK_DGRAM,
             proto=socket.IPPROTO_UDP,
         )
-        if not addresses:
-            raise AddressResolutionError
-
-        if prefer_ipv4:
-            addr = next((a for a in addresses if a[0] == socket.AF_INET), addresses[0])
-        else:
-            addr = addresses[0]
-
-        family, sock_type, proto, _, addr = addr
+        family, sock_type, proto, _, destination = select_addrinfo(
+            addresses,
+            prefer_ipv4=prefer_ipv4,
+        )
         sock = socket.socket(family, sock_type, proto)
         sock.settimeout(timeout)
-        sock.connect(addr)
+        sock.connect(destination)
 
         return cls(sock)
 

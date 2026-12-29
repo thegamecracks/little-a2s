@@ -1,0 +1,101 @@
+"""Transport-independent client request policy."""
+
+import socket
+from collections.abc import Sequence
+from ipaddress import IPv6Address, ip_address
+
+from little_a2s.client.types import Address, AddressIdentity
+from little_a2s.errors import (
+    AddressFieldRangeError,
+    AddressFieldTypeError,
+    AddressHostFormatError,
+    AddressHostTypeError,
+    AddressLengthError,
+    AddressPortRangeError,
+    AddressPortTypeError,
+    AddressResolutionError,
+    AddressTupleTypeError,
+    NonIPv6TupleError,
+)
+
+
+def _unpack_address(addr: object) -> tuple[object, object, tuple[object, object] | None]:
+    if not isinstance(addr, tuple):
+        raise AddressTupleTypeError(type(addr).__name__)
+    if len(addr) == 2:
+        host, port = addr
+        return host, port, None
+    if len(addr) == 4:
+        host, port, flowinfo, scopeid = addr
+        return host, port, (flowinfo, scopeid)
+    raise AddressLengthError(len(addr))
+
+
+def _validate_ipv6_extra(extra: tuple[object, object]) -> tuple[int, int]:
+    flowinfo, scopeid = extra
+    for name, value in (("flowinfo", flowinfo), ("scopeid", scopeid)):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise AddressFieldTypeError(name, value)
+        if not 0 <= value <= 0xFFFFFFFF:
+            raise AddressFieldRangeError(name, value)
+    assert isinstance(flowinfo, int)
+    assert isinstance(scopeid, int)
+    return flowinfo, scopeid
+
+
+def normalize_address(addr: object) -> tuple[AddressIdentity, Address]:
+    """Validate a numeric UDP address for canonical identity and sending.
+
+    Returns the canonical ``(host, port)`` identity and the normalized
+    destination address, preserving IPv6 flow-info and scope-id for sending.
+
+    :raises TypeError: The address has an invalid shape or field type.
+    :raises ValueError: The address has an invalid host or port value.
+
+    """
+    host, port, extra = _unpack_address(addr)
+    if not isinstance(host, str):
+        raise AddressHostTypeError
+    if isinstance(port, bool) or not isinstance(port, int):
+        raise AddressPortTypeError
+    if not 0 <= port <= 65535:
+        raise AddressPortRangeError(port)
+
+    try:
+        ip = ip_address(host)
+    except ValueError as exc:
+        raise AddressHostFormatError(host) from exc
+
+    # CLIENT-007 excludes scope-id from identity. The tradeoff is that the
+    # same link-local host:port on different interfaces shares protocol state
+    # and response matching, so those destinations cannot be distinguished.
+    identity = (str(ip), port)
+    if extra is None:
+        return identity, identity
+    if not isinstance(ip, IPv6Address):
+        raise NonIPv6TupleError
+
+    flowinfo, scopeid = _validate_ipv6_extra(extra)
+    destination: Address = (identity[0], identity[1], flowinfo, scopeid)
+    return identity, destination
+
+
+def select_addrinfo(
+    addresses: Sequence[tuple[socket.AddressFamily, socket.SocketKind, int, str, object]],
+    *,
+    prefer_ipv4: bool,
+) -> tuple[socket.AddressFamily, socket.SocketKind, int, AddressIdentity, Address]:
+    """Choose one UDP getaddrinfo result and canonicalize its address."""
+    if not addresses:
+        raise AddressResolutionError
+
+    if prefer_ipv4:
+        family, sock_type, proto, _, addr = next(
+            (entry for entry in addresses if entry[0] == socket.AF_INET),
+            addresses[0],
+        )
+    else:
+        family, sock_type, proto, _, addr = addresses[0]
+
+    identity, destination = normalize_address(addr)
+    return family, sock_type, proto, identity, destination

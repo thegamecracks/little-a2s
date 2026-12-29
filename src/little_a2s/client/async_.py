@@ -13,14 +13,13 @@ from functools import partial
 from types import TracebackType
 from typing import TYPE_CHECKING, Self, cast
 
+from little_a2s.client.exchange import normalize_address, select_addrinfo
 from little_a2s.client.types import (
     Address,
     AddressIdentity,
     ClientEventT,
-    normalize_address,
 )
 from little_a2s.errors import (
-    AddressResolutionError,
     ChallengeError,
     ClientAlreadyStartedError,
     ConnectorDidNotConnectError,
@@ -354,19 +353,10 @@ class AsyncA2S(asyncio.DatagramProtocol):
             type=socket.SOCK_DGRAM,
             proto=socket.IPPROTO_UDP,
         )
-        if not addresses:
-            raise AddressResolutionError
-
-        if prefer_ipv4:
-            addr = next((a for a in addresses if a[0] == socket.AF_INET), addresses[0])
-        else:
-            addr = addresses[0]
-
-        family, _, proto, _, addr = addr
-        # exclude tuple[int, bytes] from inferred type
-        addr = cast(tuple[str, int] | tuple[str, int, int, int], addr)
-
-        identity, destination = normalize_address(addr)
+        family, _, proto, identity, destination = select_addrinfo(
+            addresses,
+            prefer_ipv4=prefer_ipv4,
+        )
         await loop.create_datagram_endpoint(
             lambda: self,
             remote_addr=identity,
