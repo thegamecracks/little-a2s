@@ -8,7 +8,14 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Self
 
 from little_a2s.client.constants import DEFAULT_TIMEOUT
-from little_a2s.client.types import Address, ClientEventT, filter_type, first, normalize_address
+from little_a2s.client.types import (
+    Address,
+    AddressIdentity,
+    ClientEventT,
+    filter_type,
+    first,
+    normalize_address,
+)
 from little_a2s.errors import ChallengeError
 from little_a2s.events import (
     ClientEvent,
@@ -83,7 +90,7 @@ class A2S:
 
     buffer_size = 32768  # probably overkill?
     _remote_addr: Address | None = None
-    _protocols: dict[Address, A2SClientProtocol]
+    _protocols: dict[AddressIdentity, A2SClientProtocol]
 
     def __init__(self, sock: socket.socket) -> None:
         """Initialize the client with the given UDP socket."""
@@ -167,9 +174,7 @@ class A2S:
         sock.settimeout(timeout)
         sock.connect(addr)
 
-        obj = cls(sock)
-        obj._remote_addr = addr  # Default address when user calls addr=None
-        return obj
+        return cls(sock)
 
     @classmethod
     def from_ipv4(cls, timeout: float | None = DEFAULT_TIMEOUT) -> Self:
@@ -231,9 +236,9 @@ class A2S:
         :raises TypeError: The addr argument was required or forbidden.
 
         """
-        addr = self._get_addr(addr)
-        proto = self._get_protocol(addr)
-        return self._send(ClientEventInfo, addr, proto.info)
+        identity, destination = self._get_addr(addr)
+        proto = self._get_protocol(identity)
+        return self._send(ClientEventInfo, destination, identity, proto.info)
 
     def players(self, addr: Address | None = None) -> ClientEventPlayers:
         """Send an A2S_PLAYER request and wait for a response.
@@ -255,9 +260,9 @@ class A2S:
         :raises TypeError: The addr argument was required or forbidden.
 
         """
-        addr = self._get_addr(addr)
-        proto = self._get_protocol(addr)
-        return self._send(ClientEventPlayers, addr, proto.players)
+        identity, destination = self._get_addr(addr)
+        proto = self._get_protocol(identity)
+        return self._send(ClientEventPlayers, destination, identity, proto.players)
 
     def rules(self, addr: Address | None = None) -> ClientEventRules:
         """Send an A2S_RULES request and wait for a response.
@@ -279,32 +284,34 @@ class A2S:
         :raises TypeError: The addr argument was required or forbidden.
 
         """
-        addr = self._get_addr(addr)
-        proto = self._get_protocol(addr)
-        return self._send(ClientEventRules, addr, proto.rules)
+        identity, destination = self._get_addr(addr)
+        proto = self._get_protocol(identity)
+        return self._send(ClientEventRules, destination, identity, proto.rules)
 
-    def _get_addr(self, addr: Address | None) -> Address:
-        if self._remote_addr and addr:
-            raise TypeError("Socket has remote address, addr= is disallowed")
-        if not self._remote_addr and not addr:
+    def _get_addr(self, addr: Address | None) -> tuple[AddressIdentity, Address]:
+        if self._remote_addr is not None:
+            if addr is not None:
+                raise TypeError("Socket has remote address, addr= is disallowed")
+            return normalize_address(self._remote_addr)
+        if addr is None:
             raise TypeError("Socket has no remote address, addr= is required")
-        return addr or self._remote_addr  # ty: ignore[invalid-explicit-return]
+        return normalize_address(addr)
 
-    def _get_protocol(self, addr: Address) -> A2SClientProtocol:
-        """Get the A2S protocol for the given address.
+    def _get_protocol(self, identity: AddressIdentity) -> A2SClientProtocol:
+        """Get the A2S protocol for the given address identity.
 
         Creates a new protocol if one doesn't already exist.
 
-        :param addr: The address to bind to, or None for the default protocol.
+        :param identity: The canonical address identity to bind to.
 
         """
         # NOTE: not thread-safe!
-        proto = self._protocols.get(addr)
+        proto = self._protocols.get(identity)
         if proto is not None:
             return proto
 
         proto = self._create_protocol()
-        self._protocols[addr] = proto
+        self._protocols[identity] = proto
         return proto
 
     def _create_protocol(self) -> A2SClientProtocol:
@@ -318,7 +325,8 @@ class A2S:
     def _send(
         self,
         t: type[ClientEventT],
-        addr: Address,
+        destination: Address,
+        identity: AddressIdentity,
         payload: Callable[[], ClientPacket],
     ) -> ClientEventT:
         """Send a request and wait for the server to respond with the given event type.
@@ -336,8 +344,8 @@ class A2S:
         types = (t, ClientEventChallenge)
 
         for _ in range(3):
-            self._sock.sendto(bytes(payload()), addr)
-            events = list(filter_type(types, self._recv(addr)))
+            self._sock.sendto(bytes(payload()), destination)
+            events = list(filter_type(types, self._recv(identity)))
             if not events:
                 # TODO: not really a timeout, should be a custom exception
                 raise TimeoutError(f"Server failed to respond with {t.__name__}")
@@ -346,37 +354,39 @@ class A2S:
 
         raise ChallengeError("Server responded with too many challenges")
 
-    def _recv(self, addr: Address) -> list[ClientEvent]:
+    def _recv(self, identity: AddressIdentity) -> list[ClientEvent]:
         """Read one datagram from the socket and pass it to the protocol.
 
         This may call :meth:`~socket.socket.recvfrom()` multiple times
         until a datagram from the given address is received.
 
-        :param addr: The address to wait for a datagram from.
+        :param identity: The canonical address identity to wait for.
         :raises PayloadError: The server sent a malformed packet.
         :raises TimeoutError: The socket timed out.
 
         """
         # NOTE: not thread-safe!
         data, recv_addr = self._sock.recvfrom(self.buffer_size)
-        events = self._receive_datagram(data, recv_addr)
+        source_identity, _ = normalize_address(recv_addr)
+        events = self._receive_datagram(data, source_identity)
 
-        while not events or addr != recv_addr:
+        while not events or identity != source_identity:
             data, recv_addr = self._sock.recvfrom(self.buffer_size)
-            events = self._receive_datagram(data, recv_addr)
+            source_identity, _ = normalize_address(recv_addr)
+            events = self._receive_datagram(data, source_identity)
 
         return events
 
-    def _receive_datagram(self, data: bytes, addr: Address) -> list[ClientEvent]:
+    def _receive_datagram(self, data: bytes, identity: AddressIdentity) -> list[ClientEvent]:
         """Pass the datagram to the protocol and return any generated events.
 
         :raises PayloadError: The server sent a malformed packet.
         :raises TimeoutError: The socket timed out.
 
         """
-        proto = self._protocols.get(addr)
+        proto = self._protocols.get(identity)
         if proto is None:
-            log.debug("Ignoring data from unexpected address %s", addr)
+            log.debug("Ignoring data from unexpected address %s", identity)
             return []
 
         proto.receive_datagram(data)
@@ -389,9 +399,9 @@ class A2SGoldsource(A2S):
 
     @override
     def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
-        addr = self._get_addr(addr)
-        proto = self._get_protocol(addr)
-        return self._send(ClientEventGoldsourceInfo, addr, proto.info)
+        identity, destination = self._get_addr(addr)
+        proto = self._get_protocol(identity)
+        return self._send(ClientEventGoldsourceInfo, destination, identity, proto.info)
 
     def _create_protocol(self) -> A2SGoldsourceClientProtocol:
         return A2SGoldsourceClientProtocol()
