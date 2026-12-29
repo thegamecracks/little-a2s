@@ -144,7 +144,6 @@ ignore = [
     "TC",      # type-checking
     "TD002",   # todo authors
     "TD003",   # todo links
-    "TRY003",  # raise exception with message (TODO: remove after conversion)
 ]
 
 [tool.ruff.lint.per-file-ignores]
