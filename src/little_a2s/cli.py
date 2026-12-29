@@ -131,7 +131,6 @@ def main(
         help=f"The output format to use ({formats_str}) (default: %(default)s)",
         type=_OutputFormat,
     )
-    # TODO: this flag will become obsolete once A2SGoldsource is merged into A2S
     parser.add_argument(
         "--goldsource",
         action="store_true",
@@ -280,15 +279,14 @@ def _create_client(
     prefer_ipv4: bool,
     goldsource: bool,
 ) -> A2S | A2SGoldsource:
-    """Create a connected client using the appropriate client class."""
-    if goldsource:
-        return A2SGoldsource.from_addr(
-            host,
-            port,
-            timeout=timeout,
-            prefer_ipv4=prefer_ipv4,
-        )
-    return A2S.from_addr(host, port, timeout=timeout, prefer_ipv4=prefer_ipv4)
+    """Create a connected client using the appropriate dialect adapter."""
+    client_cls = A2SGoldsource if goldsource else A2S
+    return client_cls.from_addr(
+        host,
+        port,
+        timeout=timeout,
+        prefer_ipv4=prefer_ipv4,
+    )
 
 
 def _query_addr(  # noqa: PLR0913
