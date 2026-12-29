@@ -16,7 +16,7 @@ class HeaderType(_EnumReprMixin, IntEnum):
     """Means the response is split."""
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class Compression:
     """The compression header for Source games. Mostly present in ~2006-era engines."""
 
@@ -26,17 +26,17 @@ class Compression:
     """CRC32 checksum of uncompressed response."""
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class Header:
     """An A2S response header."""
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class SimpleHeader(Header):
     """An single-packet A2S response header."""
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class MultiHeader(Header):
     """A multi-packet A2S response header for Source games."""
 
@@ -52,7 +52,7 @@ class MultiHeader(Header):
     """An optional compression header. Mostly present in ~2006-era engines."""
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class MultiGoldsourceHeader(Header):
     """A multi-packet A2S response header for Goldsource games."""
 

@@ -33,7 +33,7 @@ MultiAnyHeader = MultiHeader | MultiGoldsourceHeader
 log = logging.getLogger(__name__)
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True)
 class MultiPartResponse:
     """A multi-part response waiting to be assembled.
 

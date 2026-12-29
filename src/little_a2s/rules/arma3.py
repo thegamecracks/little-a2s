@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import IntFlag
 from typing import Self
@@ -11,7 +11,7 @@ from little_a2s.events import ClientEventRules
 from little_a2s.reader import Reader
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True)
 class Arma3Rules:
     """A deserialized set of rules, mods, and signatures for Arma 3.
 
@@ -42,11 +42,11 @@ class Arma3Rules:
     """
     difficulty: Arma3Difficulty
     """The difficulty options defined by the server."""
-    dlc_hashes: list[int]
+    dlc_hashes: Sequence[int]
     """A list of hashes for each DLC flag set, in order."""
-    mods: list[Arma3Mod]
+    mods: Sequence[Arma3Mod]
     """A list of mods that are required by the server, including CDLC."""
-    signatures: list[str]
+    signatures: Sequence[str]
     """A list of key filenames loaded on the server, not including the .bikey suffix."""
 
     @classmethod
@@ -157,7 +157,7 @@ class Arma3DLC(IntFlag):
     ART_OF_WAR = 0x1000
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class Arma3Difficulty:
     """The difficulty options defined by the server.
 
@@ -189,7 +189,7 @@ class Arma3Difficulty:
         )
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class Arma3Mod:
     """A mod required by the server.
 

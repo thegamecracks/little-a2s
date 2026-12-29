@@ -3,12 +3,12 @@
 from dataclasses import dataclass, field
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class Packet:
     """The base class of all A2S packets."""
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class ClientPacket(Packet):
     """An A2S packet sent by the client.
 
@@ -29,7 +29,7 @@ class ClientPacket(Packet):
         return b"".join((self.header, self.payload, challenge))
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class ClientPacketInfo(ClientPacket):
     """An A2S_INFO packet sent by the client."""
 
@@ -38,7 +38,7 @@ class ClientPacketInfo(ClientPacket):
     challenge: int = -1
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class ClientPacketPlayers(ClientPacket):
     """An A2S_PLAYER packet sent by the client."""
 
@@ -47,7 +47,7 @@ class ClientPacketPlayers(ClientPacket):
     challenge: int = -1
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class ClientPacketRules(ClientPacket):
     """An A2S_RULES packet sent by the client."""
 

@@ -82,6 +82,9 @@ Protocol and client interfaces translate those failures to `PayloadError`.
 
 **API-002:** Every exported dataclass MUST be keyword-only and use slots, so it
 has no `__dict__` attribute. Field-based dataclass equality is contractual.
+`Event` and `ClientEvent` are plain slotted marker base classes, not
+dataclasses, so concrete events may be frozen while collection-bearing events
+remain mutable.
 
 **API-003:** Exported dataclasses without collection-valued fields MUST be
 frozen. Assigning to one of their fields raises
@@ -116,7 +119,8 @@ All fields below are keyword-only. Exported dataclasses are frozen and slotted
 as required by API-002/API-003, except for the three collection-bearing
 dataclasses (`ClientEventPlayers`, `ClientEventRules`, `Arma3Rules`), which are
 slotted but mutable, and `MultiPartResponse`, which is slotted, mutable, and
-documented in `sans-io.md`. Fields with a default may be omitted at
+documented in `sans-io.md`. `Event` and `ClientEvent` are plain slotted base
+classes rather than dataclasses. Fields with a default may be omitted at
 construction; other fields are required.
 
 | Class | Fields |
@@ -128,7 +132,7 @@ construction; other fields are required.
 | `ExtraInfo` | `port: int \| None = None`, `steam_id: int \| None = None`, `spectator_port: int \| None = None`, `spectator_name: str \| None = None`, `keywords: str \| None = None`, `game_id: int \| None = None` |
 | `GoldsourceMod` | `link: str`, `download_link: str`, `version: int`, `size: int`, `type: GoldsourceModType`, `dll: GoldsourceModDLL` |
 | `Player` | `index: int`, `name: str`, `score: int`, `duration: float` |
-| `Event`, `ClientEvent` | no fields |
+| `Event`, `ClientEvent` | slotted marker base classes, no fields |
 | `ClientEventChallenge` | `challenge: int` |
 | `ClientEventInfo` | `protocol: int`, `name: str`, `map: str`, `folder: str`, `game: str`, `id: int`, `players: int`, `max_players: int`, `bots: int`, `type: ServerType`, `environment: Environment`, `visibility: Visibility`, `vac: VAC`, `version: str`, `extra: ExtraInfo \| None` |
 | `ClientEventGoldsourceInfo` | `address: str`, `name: str`, `map: str`, `folder: str`, `game: str`, `players: int`, `max_players: int`, `protocol: int`, `type: ServerType`, `environment: Environment`, `visibility: Visibility`, `mod: GoldsourceMod \| None`, `vac: VAC`, `bots: int` |

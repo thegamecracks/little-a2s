@@ -56,7 +56,7 @@ class VAC(_EnumReprMixin, IntEnum):
     SECURE = 1
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class ExtraInfo:
     """Extra data included with an A2S_INFO response."""
 
@@ -81,19 +81,24 @@ class ExtraInfo:
         :param flag: The Extra Data Flag (EDF) indicating which fields are included.
 
         """
-        extra = cls()
-        if flag & 0x80:
-            extra.port = reader.read_ushort()
-        if flag & 0x10:
-            extra.steam_id = reader.read_uint64()
+        port = reader.read_ushort() if flag & 0x80 else None
+        steam_id = reader.read_uint64() if flag & 0x10 else None
         if flag & 0x40:
-            extra.spectator_port = reader.read_ushort()
-            extra.spectator_name = reader.read_null_utf8()
-        if flag & 0x20:
-            extra.keywords = reader.read_null_utf8()
-        if flag & 0x01:
-            extra.game_id = reader.read_uint64()
-        return extra
+            spectator_port = reader.read_ushort()
+            spectator_name = reader.read_null_utf8()
+        else:
+            spectator_port = None
+            spectator_name = None
+        keywords = reader.read_null_utf8() if flag & 0x20 else None
+        game_id = reader.read_uint64() if flag & 0x01 else None
+        return cls(
+            port=port,
+            steam_id=steam_id,
+            spectator_port=spectator_port,
+            spectator_name=spectator_name,
+            keywords=keywords,
+            game_id=game_id,
+        )
 
 
 # ClientEventGoldsourceInfo types
@@ -114,7 +119,7 @@ class GoldsourceModDLL(_EnumReprMixin, IntEnum):
     """This mod provides its own DLL."""
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class GoldsourceMod:
     """Information about the Goldsource mod, if the game is a mod."""
 
@@ -153,7 +158,7 @@ class GoldsourceMod:
 
 
 # ClientEventPlayer types
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class Player:
     """A player returned in the A2S_PLAYER response."""
 
@@ -168,17 +173,19 @@ class Player:
 
 
 # Event types
-@dataclass(kw_only=True)
 class Event:
     """The base class for all A2S protocol events."""
 
+    __slots__ = ()
 
-@dataclass(kw_only=True)
+
 class ClientEvent(Event):
     """An A2S client protocol event."""
 
+    __slots__ = ()
 
-@dataclass(kw_only=True)
+
+@dataclass(kw_only=True, slots=True, frozen=True)
 class ClientEventInfo(ClientEvent):
     """An A2S_INFO client protocol event.
 
@@ -263,7 +270,7 @@ class ClientEventInfo(ClientEvent):
         )
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class ClientEventGoldsourceInfo(ClientEvent):
     """An A2S_INFO Goldsource client protocol event."""
 
@@ -332,7 +339,7 @@ class ClientEventGoldsourceInfo(ClientEvent):
         )
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True)
 class ClientEventPlayers(ClientEvent, Sequence[Player]):
     """An A2S_PLAYER client protocol event.
 
@@ -343,7 +350,7 @@ class ClientEventPlayers(ClientEvent, Sequence[Player]):
 
     """
 
-    players: list[Player]
+    players: Sequence[Player]
     """List of players whose information was gathered."""
 
     @classmethod
@@ -378,7 +385,7 @@ class ClientEventPlayers(ClientEvent, Sequence[Player]):
         return len(self.players)
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True)
 class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
     """An A2S_RULES client protocol event.
 
@@ -389,7 +396,7 @@ class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
 
     """
 
-    rules: dict[bytes, bytes]
+    rules: Mapping[bytes, bytes]
     """The server rules or configuration variables.
 
     While the protocol states these should be UTF-8 strings, some games might
@@ -439,7 +446,7 @@ class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
         return self.rules.values()
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, slots=True, frozen=True)
 class ClientEventChallenge(ClientEvent):
     """An S2C_CHALLENGE client protocol event."""
 

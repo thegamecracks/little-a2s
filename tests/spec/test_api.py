@@ -127,8 +127,6 @@ ALL_DATACLASSES: list[type[Any]] = [
     ExtraInfo,
     GoldsourceMod,
     Player,
-    Event,
-    ClientEvent,
     ClientEventChallenge,
     ClientEventInfo,
     ClientEventGoldsourceInfo,
@@ -195,8 +193,6 @@ def _sample_kwargs(cls: type[Any]) -> dict[str, Any]:
             "dll": GoldsourceModDLL.NATIVE,
         },
         Player: {"index": 1, "name": "player", "score": 2, "duration": 1.5},
-        Event: {},
-        ClientEvent: {},
         ClientEventChallenge: {"challenge": -7},
         ClientEventInfo: {
             "protocol": 17,
@@ -278,8 +274,6 @@ EXPECTED_FIELDS: dict[type[Any], set[str]] = {
     },
     GoldsourceMod: {"link", "download_link", "version", "size", "type", "dll"},
     Player: {"index", "name", "score", "duration"},
-    Event: set(),
-    ClientEvent: set(),
     ClientEventChallenge: {"challenge"},
     ClientEventInfo: {
         "protocol",
@@ -650,6 +644,24 @@ def test_concrete_client_packet_fixed_fields() -> None:
             cls(header=b"x")
         with pytest.raises(TypeError):
             cls(payload=b"x")
+
+
+def test_event_base_classes_are_slotted_markers() -> None:
+    """Event and ClientEvent are plain slotted marker base classes.
+
+    Requirement: API-002, API-003
+    """
+    for cls in (Event, ClientEvent):
+        assert not dataclasses.is_dataclass(cls)
+        assert cls.__dict__["__slots__"] == ()
+        assert not hasattr(cls(), "__dict__")
+
+    assert issubclass(ClientEvent, Event)
+    assert issubclass(ClientEventChallenge, ClientEvent)
+    assert issubclass(ClientEventInfo, ClientEvent)
+    assert issubclass(ClientEventGoldsourceInfo, ClientEvent)
+    assert issubclass(ClientEventPlayers, ClientEvent)
+    assert issubclass(ClientEventRules, ClientEvent)
 
 
 @pytest.mark.parametrize("cls", ALL_DATACLASSES)

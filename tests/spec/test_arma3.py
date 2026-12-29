@@ -940,9 +940,9 @@ def test_arma3_mod_and_difficulty_are_frozen_hashable_value_objects() -> None:
     assert hash(difficulty) == hash(same_difficulty)
 
     with pytest.raises(FrozenInstanceError):
-        mod.name = "changed"
+        mod.name = "changed"  # ty: ignore[invalid-assignment]
     with pytest.raises(FrozenInstanceError):
-        difficulty.skill = 7
+        difficulty.skill = 7  # ty: ignore[invalid-assignment]
 
 
 def test_arma3_rules_collection_fields_are_annotated_as_sequence() -> None:
