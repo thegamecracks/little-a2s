@@ -8,38 +8,17 @@ Examples:
 """
 
 import argparse
-import json
 import logging
 import math
-import unicodedata
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict
-from datetime import timedelta
-from enum import StrEnum
-from types import MappingProxyType
-from typing import Any, assert_never
 
-from little_a2s import (
-    ClientEventGoldsourceInfo,
-    ClientEventInfo,
-    ClientEventPlayers,
-    ClientEventRules,
-    Error,
-)
+from little_a2s import Error
 
-from ._query import Address, ClientFactory, QueryFlags, QueryOutcome, query
+from ._output import OutputFormat, render
+from ._query import Address, ClientFactory, QueryFlags, query
 
 log = logging.getLogger(__name__)
-
-_TEXT_ESCAPES = MappingProxyType(
-    {
-        "\\": "\\\\",
-        "\n": "\\n",
-        "\r": "\\r",
-        "\t": "\\t",
-    },
-)
 
 
 class _EmptyHostError(ValueError, Error):
@@ -80,7 +59,7 @@ def main(
     client_factory: ClientFactory | None = None,
 ) -> int:
     """Run the little-a2s command-line interface."""
-    formats = [e.value for e in _OutputFormat]
+    formats = [e.value for e in OutputFormat]
     formats_str = ", ".join(formats)
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -111,7 +90,7 @@ def main(
         dest="fmt",
         choices=formats,
         help=f"The output format to use ({formats_str}) (default: %(default)s)",
-        type=_OutputFormat,
+        type=OutputFormat,
     )
     parser.add_argument(
         "--goldsource",
@@ -155,7 +134,7 @@ def main(
     info: bool = args.info
     players: bool = args.players
     rules: bool = args.rules
-    fmt: _OutputFormat = args.fmt
+    fmt: OutputFormat = args.fmt
     goldsource: bool = args.goldsource
     strict: bool = args.strict
     timeout: float = args.timeout
@@ -180,16 +159,9 @@ def main(
             else:
                 log.warning("%s", failure.error)
 
-        _print_query_results(outcome, fmt=fmt)
+        output = render(outcome, fmt=fmt)
+        print(output, end="")
         return 0
-
-
-class _OutputFormat(StrEnum):
-    """Supported output formats for query results."""
-
-    JSON = "json"
-    NONE = "none"
-    TEXT = "text"
 
 
 def _parse_address(addr: str) -> Address:
@@ -238,107 +210,3 @@ def _setup_logging(*, verbose: int) -> Generator[None]:
         root.removeHandler(handler)
         handler.close()
         root.setLevel(previous_level)
-
-
-def _print_query_results(results: QueryOutcome, *, fmt: _OutputFormat) -> None:
-    """Print query results in the requested output format."""
-    if fmt == _OutputFormat.JSON:
-        _print_query_results_json(results)
-    elif fmt == _OutputFormat.NONE:
-        pass  # useful for checking that a server is online without output
-    elif fmt == _OutputFormat.TEXT:
-        _print_query_results_text(results)
-    else:
-        assert_never(fmt)
-
-
-def _print_query_results_json(results: QueryOutcome) -> None:
-    data: dict[str, Any] = {"info": None, "players": None, "rules": None}
-
-    if results.info is not None:
-        data["info"] = asdict(results.info)
-
-    if results.players is not None:
-        data["players"] = [asdict(p) for p in results.players.players]
-
-    if results.rules is not None:
-        try:
-            data["rules"] = results.rules.decode()
-        except UnicodeDecodeError:
-            data["rules"] = {
-                _stringify_bytes(k): _stringify_bytes(v) for k, v in results.rules.items()
-            }
-
-    print(json.dumps(data, ensure_ascii=False, indent=4))
-
-
-def _print_query_results_text(results: QueryOutcome) -> None:
-    if results.info is not None:
-        _print_info_text(results.info)
-    if results.players is not None:
-        _print_players_text(results.players)
-    if results.rules is not None:
-        _print_rules_text(results.rules)
-
-
-def _print_info_text(info_event: ClientEventInfo | ClientEventGoldsourceInfo) -> None:
-    print("A2S_INFO:")
-    for key, value in asdict(info_event).items():
-        displayed = _escape_text(value) if isinstance(value, str) else value
-        print(f"  {key} = {displayed}")
-
-    print()
-
-
-def _print_players_text(players_event: ClientEventPlayers) -> None:
-    print("A2S_PLAYER:")
-    for i, player in enumerate(players_event, start=1):
-        duration = timedelta(seconds=int(player.duration))
-        name = _escape_text(player.name)
-        print(f"  {i: 3d}. {name:32s} (score: {player.score}, duration: {duration})")
-
-    print()
-
-
-def _print_rules_text(rules_event: ClientEventRules) -> None:
-    print("A2S_RULES:")
-    try:
-        decoded_rules = rules_event.decode()
-    except UnicodeDecodeError:
-        for key, raw_value in rules_event.items():
-            name = _stringify_bytes(key)
-            value = _truncate_rule_value(_stringify_bytes(raw_value))
-            print(f"  {name}: {value}")
-    else:
-        for key, raw_value in decoded_rules.items():
-            name = _escape_text(key)
-            value = _truncate_rule_value(_escape_text(raw_value))
-            print(f"  {name}: {value}")
-
-    print()
-
-
-def _stringify_bytes(b: bytes) -> str:
-    r"""Escape bytes as literal printable ASCII or lowercase ``\xNN``."""
-    return "".join(chr(n) if 0x20 <= n <= 0x7E else f"\\x{n:02x}" for n in b)
-
-
-def _escape_text(value: str) -> str:
-    """Escape control characters in text so it stays on one line."""
-    return "".join(_escape_text_char(char) for char in value)
-
-
-def _escape_text_char(char: str) -> str:
-    """Escape a single character for human-readable text output."""
-    if (escaped := _TEXT_ESCAPES.get(char)) is not None:
-        return escaped
-    if unicodedata.category(char) == "Cc" or char in "\u2028\u2029":
-        return char.encode("unicode_escape").decode("ascii")
-
-    return char
-
-
-def _truncate_rule_value(value: str) -> str:
-    """Truncate an escaped rule value to a fixed length."""
-    length = 80
-    return value if len(value) <= length else value[:length] + " [...]"
