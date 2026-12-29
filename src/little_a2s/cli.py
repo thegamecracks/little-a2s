@@ -44,6 +44,38 @@ _TEXT_ESCAPES = MappingProxyType(
 )
 
 
+class _EmptyHostError(ValueError, Error):
+    """The query address omitted a host."""
+
+    def __init__(self, message: str = "host must not be empty") -> None:
+        """Initialize the exception."""
+        super().__init__(message)
+
+
+class _InvalidPortTextError(ValueError, Error):
+    """The query address port was not a decimal integer."""
+
+    def __init__(self, message: str = "port must be a decimal integer") -> None:
+        """Initialize the exception."""
+        super().__init__(message)
+
+
+class _PortRangeError(ValueError, Error):
+    """The query address port was outside the valid UDP port range."""
+
+    def __init__(self, message: str = "port must be between 1 and 65535") -> None:
+        """Initialize the exception."""
+        super().__init__(message)
+
+
+class _InvalidTimeoutError(ValueError, Error):
+    """The query timeout was not finite and positive."""
+
+    def __init__(self, message: str = "timeout must be finite and greater than zero") -> None:
+        """Initialize the exception."""
+        super().__init__(message)
+
+
 class _ClientFactory(Protocol):
     """Create a client for the CLI to query."""
 
@@ -187,13 +219,13 @@ def _parse_address(addr: str) -> _Address:
     """Split a host:port string into a host and integer port."""
     host, _, port_text = addr.rpartition(":")
     if not host:
-        raise ValueError("host must not be empty")
+        raise _EmptyHostError
     if not port_text.isascii() or not port_text.isdigit():
-        raise ValueError("port must be a decimal integer")
+        raise _InvalidPortTextError
 
     port = int(port_text)
     if not 1 <= port <= 65535:
-        raise ValueError("port must be between 1 and 65535")
+        raise _PortRangeError
 
     return host, port
 
@@ -202,7 +234,7 @@ def _parse_timeout(value: str) -> float:
     """Parse a positive, finite timeout value in seconds."""
     timeout = float(value)
     if not math.isfinite(timeout) or timeout <= 0:
-        raise ValueError("timeout must be finite and greater than zero")
+        raise _InvalidTimeoutError
 
     return timeout
 
