@@ -48,6 +48,8 @@ class Arma3Rules:
     """A list of mods that are required by the server, including CDLC."""
     signatures: Sequence[str]
     """A list of key filenames loaded on the server, not including the .bikey suffix."""
+    description: str | None = None
+    """The DayZ server description, if included in a version 2 payload."""
 
     @classmethod
     def from_rules(cls, rules: Mapping[bytes, bytes] | ClientEventRules) -> Self:
@@ -86,7 +88,12 @@ class Arma3Rules:
 
         n_signatures = reader.read_byte()
         signatures = [reader.read_varchar1().decode(errors="replace") for _ in range(n_signatures)]
-        _ensure_eof(reader)
+
+        if version == 2:
+            description = _parse_dayz_description(reader)
+        else:
+            _ensure_eof(reader)
+            description = None
 
         return cls(
             version=version,
@@ -96,6 +103,7 @@ class Arma3Rules:
             dlc_hashes=dlc_hashes,
             mods=mods,
             signatures=signatures,
+            description=description,
         )
 
     @staticmethod
@@ -254,3 +262,16 @@ class Arma3Mod:
             steam_id=steam_id,
             name=name,
         )
+
+
+def _parse_dayz_description(reader: Reader) -> str | None:
+    """Parse the optional DayZ server description following v2 signatures."""
+    try:
+        length = reader.read_byte()
+    except EOFError:
+        return None
+
+    description = reader.read(length).decode(errors="replace")
+    _ensure_eof(reader)
+
+    return description
