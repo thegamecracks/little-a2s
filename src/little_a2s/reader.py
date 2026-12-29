@@ -198,9 +198,8 @@ class Reader:
 def _ensure_eof(reader: Reader) -> None:
     """Reject any unread bytes remaining on a terminal parser's reader."""
     try:
-        trailing = reader.read(1)
+        reader.read(1)
     except EOFError:
         return
 
-    if trailing:
-        raise ValueError("Unexpected trailing data")
+    raise ValueError("Unexpected trailing data")
