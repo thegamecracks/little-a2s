@@ -1031,6 +1031,18 @@ def test_players_payload_emits_players_event() -> None:
     ]
 
 
+def test_players_payload_rejects_missing_declared_record() -> None:
+    """Verify a count exceeding complete records emits no player event."""
+    protocol = A2SClientProtocol()
+    incomplete = b"\x44\x03" + players_payload()[2:]
+
+    with pytest.raises(IncompletePayloadError) as exc_info:
+        protocol.receive_datagram(simple_datagram(incomplete))
+
+    assert isinstance(exc_info.value.__cause__, EOFError)
+    assert protocol.events_received() == []
+
+
 def test_rules_payload_emits_rules_event() -> None:
     """Verify a valid rules payload appends ClientEventRules."""
     protocol = A2SClientProtocol()

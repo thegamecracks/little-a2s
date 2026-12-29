@@ -739,6 +739,19 @@ def test_players_decodes_name_with_utf8_replacement() -> None:
     assert event.players[0].name == "bad\ufffdname"
 
 
+def test_players_rejects_count_exceeding_available_records() -> None:
+    """A player count larger than the complete records is truncated.
+
+    ARK: Survival Evolved server 39620417 declared 55 players in A2S_PLAYER but
+    sent only 54 complete records before EOF; the declared missing record must
+    not be silently omitted or synthesized.
+    """
+    payload = b"\x02\x00Alice\x00" + struct.pack("<if", 12, 1.5)
+
+    with pytest.raises(EOFError):
+        ClientEventPlayers.from_reader(Reader(payload))
+
+
 def test_rules_parses_raw_byte_names_and_values() -> None:
     """Rules returns raw bytes for names and values, including empty ones."""
     payload = rules_payload(
