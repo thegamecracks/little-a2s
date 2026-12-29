@@ -136,7 +136,7 @@ def main(
     except SystemExit as e:
         if isinstance(e.code, int):
             return e.code
-        return 0 if e.code is None else 1  # pragma: no cover
+        return 0 if e.code is None else 1  # pragma: no cover - argparse uses int codes
 
     addr: _Address = args.addr
     info: bool = args.info

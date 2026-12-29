@@ -150,7 +150,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
     def _callback_loop_is_current(self) -> bool:
         try:
             loop = asyncio.get_running_loop()
-        except RuntimeError:  # pragma: no cover
+        except RuntimeError:  # pragma: no cover - no-loop callbacks allowed
             return True
 
         return self._loop is None or loop is self._loop
@@ -200,7 +200,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._remote_addr = remote_addr
         self._state = _State.STARTED
         self._start_done = None
-        if not start_done.done():  # pragma: no branch
+        if not start_done.done():  # pragma: no branch - resolved once on completion
             start_done.set_result(None)
 
     def _rollback_start(self, start_done: asyncio.Future[None]) -> None:
@@ -215,7 +215,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._loop = None
         self._state = _State.UNSTARTED
         self._start_done = None
-        if not start_done.done():  # pragma: no branch
+        if not start_done.done():  # pragma: no branch - resolved once on rollback
             start_done.set_result(None)
 
         if transport is not None:
@@ -250,14 +250,14 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     async def _wait_for_start(self) -> bool:
         start_done = self._start_done
-        if start_done is not None:  # pragma: no branch
+        if start_done is not None:  # pragma: no branch - set for whole STARTING phase
             await asyncio.shield(start_done)
 
         return self._state not in (_State.UNSTARTED, _State.RETIRED)
 
     async def _wait_for_teardown(self) -> None:
         teardown = self._teardown_fut
-        if teardown is not None:  # pragma: no branch
+        if teardown is not None:  # pragma: no branch - teardown exists until retired
             await asyncio.shield(teardown)
 
     def _close_transport(self) -> None:
@@ -527,7 +527,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     def _resolve_teardown(self) -> None:
         teardown = self._teardown_fut
-        if teardown is not None and not teardown.done():  # pragma: no branch
+        if teardown is not None and not teardown.done():  # pragma: no branch - resolves once
             teardown.set_result(None)
 
     @override
@@ -594,11 +594,11 @@ class AsyncA2S(asyncio.DatagramProtocol):
             return
 
         queue = self._queues.get(key)
-        if not queue:  # pragma: no cover
+        if not queue:  # pragma: no cover - pending future implies queue
             return
 
         slot = queue[0]
-        if slot.active and slot.result is fut:  # pragma: no branch
+        if slot.active and slot.result is fut:  # pragma: no branch - active slot matches
             slot.buffered_event = event
 
     def _notify_challenge(self, identity: AddressIdentity) -> None:
@@ -625,18 +625,19 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 if slot.active:
                     self._fail_active_slot(slot, exc)
                 else:
-                    if slot.fail_exc is None:  # pragma: no branch
+                    if slot.fail_exc is None:  # pragma: no branch - first error retained
                         slot.fail_exc = exc
-                    if not slot.granted.done():  # pragma: no branch
+                    if not slot.granted.done():  # pragma: no branch - grant pending until wake
                         slot.granted.set_result(None)
 
     def _fail_active_slot(self, slot: _RequestSlot, exc: BaseException) -> None:
-        if slot.result is None:  # pragma: no cover
+        result = slot.result
+        if result is None:  # pragma: no cover - active slot has a future
             return
 
-        if not slot.result.done():
-            slot.result.set_exception(exc)
-        elif not slot.result.cancelled() and slot.result.result() is None:  # pragma: no branch
+        if not result.done():
+            result.set_exception(exc)
+        elif not result.cancelled() and result.result() is None:  # pragma: no branch - done-null
             slot.fail_exc = exc
 
     async def _send(
@@ -656,13 +657,13 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 self._requests[key] = fut
                 try:
                     transport = self._transport
-                    if transport is None:  # pragma: no cover
+                    if transport is None:  # pragma: no cover - loss sets fail_exc first
                         raise RuntimeError("Transport not connected")
 
                     transport.sendto(bytes(payload()), destination)
                     event = await fut
                 finally:
-                    if self._requests.get(key) is fut:  # pragma: no branch
+                    if self._requests.get(key) is fut:  # pragma: no branch - one future per key
                         del self._requests[key]
 
                     slot.result = None
@@ -701,11 +702,11 @@ class AsyncA2S(asyncio.DatagramProtocol):
         finally:
             slot.active = False
             slot.buffered_event = None
-            if slot in queue:  # pragma: no branch
+            if slot in queue:  # pragma: no branch - removed only here
                 queue.remove(slot)
 
             if queue:
-                if not queue[0].granted.done():  # pragma: no branch
+                if not queue[0].granted.done():  # pragma: no branch - granted once
                     queue[0].granted.set_result(None)
             else:
                 self._queues.pop(key, None)
