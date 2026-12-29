@@ -30,6 +30,7 @@ from little_a2s import (
     ClientPacketRules,
     Compression,
     Environment,
+    ExpectedNullByteError,
     ExtraInfo,
     GoldsourceMod,
     GoldsourceModDLL,
@@ -47,6 +48,8 @@ from little_a2s import (
     SimpleHeader,
     UnexpectedTrailingDataError,
     UnknownEnumValueError,
+    UnknownExtraDataFlagError,
+    UnknownModPresenceError,
     Visibility,
 )
 from tests._wire_helpers import (
@@ -451,10 +454,9 @@ def test_source_info_zero_edf_flag_is_present_extra_with_no_fields() -> None:
 def test_source_info_rejects_unknown_edf_bits(flag: int) -> None:
     """EDF bits outside 0xF1 are malformed."""
     payload = source_info_payload(extra=bytes([flag]))
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventInfo.from_reader(Reader(payload)),
-    )
+    with pytest.raises(UnknownExtraDataFlagError) as exc_info:
+        ClientEventInfo.from_reader(Reader(payload))
+    assert exc_info.value.flag == flag
 
 
 @pytest.mark.parametrize(
@@ -644,10 +646,17 @@ def test_goldsource_mod_rejects_nonzero_null_separator() -> None:
     """The Goldsource mod record's separator byte must be null."""
     mod = goldsource_mod_payload(separator=b"\x01")
     payload = goldsource_info_payload(mod_presence=1, mod=mod)
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventGoldsourceInfo.from_reader(Reader(payload)),
-    )
+    with pytest.raises(ExpectedNullByteError) as exc_info:
+        ClientEventGoldsourceInfo.from_reader(Reader(payload))
+    assert exc_info.value.value == 1
+
+
+def test_goldsource_info_rejects_invalid_mod_presence() -> None:
+    """Mod presence must be 0 or 1."""
+    payload = goldsource_info_payload(mod_presence=2)
+    with pytest.raises(UnknownModPresenceError) as exc_info:
+        ClientEventGoldsourceInfo.from_reader(Reader(payload))
+    assert exc_info.value.value == 2
 
 
 def test_players_parses_records_and_zero_records() -> None:
@@ -1074,7 +1083,9 @@ def test_read_null_returns_zero_and_consumes_byte() -> None:
 def test_read_null_rejects_nonzero_byte() -> None:
     """read_null raises ValueError when the byte is nonzero."""
     reader = Reader(b"\x01")
-    _expect_raises(ValueError, reader.read_null)
+    with pytest.raises(ExpectedNullByteError) as exc_info:
+        reader.read_null()
+    assert exc_info.value.value == 1
 
 
 def test_read_null_raises_eof_when_absent() -> None:

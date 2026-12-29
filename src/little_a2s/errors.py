@@ -445,7 +445,9 @@ class UnknownExtraDataFlagError(ValueError, Error):
 
     def __init__(self, flag: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Unknown extra data flag bits: {flag:#x}")
+        super().__init__(
+            f"Unknown extra data flag bits: {_format_byte(flag)}; expected a subset of 0xF1",
+        )
         self.flag = flag
 
 
@@ -461,7 +463,9 @@ class UnknownModPresenceError(ValueError, Error):
 
     def __init__(self, value: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Unknown mod presence value: {value}")
+        super().__init__(
+            f"Unknown mod presence value: {_format_byte(value)}; expected 0 or 1",
+        )
         self.value = value
 
 
@@ -513,7 +517,7 @@ class InvalidReaderInputError(TypeError, Error):
 
     def __init__(self, input_type: str) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected bytes-like or Readable, got {input_type}")
+        super().__init__(f"Expected bytes-like data or Readable, got {input_type}")
         self.input_type = input_type
 
 
@@ -529,7 +533,7 @@ class ExpectedNullByteError(ValueError, Error):
 
     def __init__(self, value: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected null byte, got {value!r}")
+        super().__init__(f"Expected null byte, got {_format_byte(value)}")
         self.value = value
 
 
@@ -545,7 +549,7 @@ class SeparatorTypeError(TypeError, Error):
 
     def __init__(self, sep_type: str) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected integer sep, got {sep_type}")
+        super().__init__(f"Expected sep to be an integer, got {sep_type}")
         self.sep_type = sep_type
 
 
