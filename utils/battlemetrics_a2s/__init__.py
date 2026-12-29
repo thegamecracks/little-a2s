@@ -13,7 +13,7 @@ This utility has three stages:
 4. ``show`` lists malformed cases or prints a specific server/request's raw
    wire datagrams as pasteable Python bytes literals.
 5. ``clusters`` groups malformed cases by structural wire signature and can
-   write the wiki case sidecar; ``export-fixture`` prints a cluster's
+   write the case sidecar; ``export-fixture`` prints a cluster's
    representative transcript; ``validate-cases`` checks sidecar coverage.
 
 Run ``query`` from a throwaway VPS or other machine you do not mind exposing

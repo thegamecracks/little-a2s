@@ -96,7 +96,6 @@ exclude = [
     ".github",
     "node_modules",
     "vendor",
-    "wiki/raw",  # verbatim source material
 ]
 respect-gitignore = true
 

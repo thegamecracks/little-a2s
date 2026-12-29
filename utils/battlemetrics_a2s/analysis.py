@@ -1,4 +1,4 @@
-"""Cluster malformed responses and validate wiki case inventories."""
+"""Cluster malformed responses and validate case inventories."""
 
 from __future__ import annotations
 

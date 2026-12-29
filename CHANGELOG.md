@@ -14,6 +14,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Remove the internal malformed-response wiki now that all observed clusters are resolved.
 - Document game compatibility, including tested server counts, supported game-specific A2S variations, and strict-rejection behavior.
 - Include the affected response, field, and observed values in parsing exception messages, and include a summary of the underlying cause in `MalformedPayloadError` messages.
 - Document parsing exceptions and add troubleshooting guidance for malformed server responses.
