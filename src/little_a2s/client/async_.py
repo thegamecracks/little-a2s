@@ -19,7 +19,18 @@ from little_a2s.client.types import (
     ClientEventT,
     normalize_address,
 )
-from little_a2s.errors import ChallengeError, PayloadError
+from little_a2s.errors import (
+    AddressResolutionError,
+    ChallengeError,
+    ClientAlreadyStartedError,
+    ConnectorDidNotConnectError,
+    EventLoopMismatchError,
+    MissingRemoteAddressError,
+    PayloadError,
+    RemoteAddressDisallowedError,
+    TransportAlreadyConnectedError,
+    TransportNotConnectedError,
+)
 from little_a2s.events import (
     ClientEvent,
     ClientEventChallenge,
@@ -143,7 +154,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
     def _operation_loop(self) -> asyncio.AbstractEventLoop:
         loop = asyncio.get_running_loop()
         if self._loop is not None and loop is not self._loop:
-            raise RuntimeError("Client is bound to a different event loop")
+            raise EventLoopMismatchError
 
         return loop
 
@@ -181,7 +192,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         """
         loop = self._operation_loop()
         if self._state is not _State.UNSTARTED:
-            raise RuntimeError("Transport is not unstarted")
+            raise ClientAlreadyStartedError
 
         self._loop = loop
         self._state = _State.STARTING
@@ -195,7 +206,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         if self._transport is None:
             self._rollback_start(start_done)
-            raise RuntimeError("Connector failed to call connection_made()")
+            raise ConnectorDidNotConnectError
 
         self._remote_addr = remote_addr
         self._state = _State.STARTED
@@ -292,7 +303,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
         """
         if self._transport is None:
-            raise RuntimeError("Transport not connected")
+            raise TransportNotConnectedError
 
         self._operation_loop()
         return self._transport
@@ -344,7 +355,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
             proto=socket.IPPROTO_UDP,
         )
         if not addresses:
-            raise OSError("Address could not be resolved")
+            raise AddressResolutionError
 
         if prefer_ipv4:
             addr = next((a for a in addresses if a[0] == socket.AF_INET), addresses[0])
@@ -460,16 +471,16 @@ class AsyncA2S(asyncio.DatagramProtocol):
     ) -> tuple[AddressIdentity, Address]:
         self._operation_loop()
         if self._state is not _State.STARTED or self._transport is None:
-            raise RuntimeError("Transport not connected")
+            raise TransportNotConnectedError
 
         if self._remote_addr is not None:
             if addr is not None:
-                raise TypeError("Transport has remote address, addr= is disallowed")
+                raise RemoteAddressDisallowedError("Transport")
 
             raw_addr = self._remote_addr
         else:
             if addr is None:
-                raise TypeError("Transport has no remote address, addr= is required")
+                raise MissingRemoteAddressError("Transport")
 
             raw_addr = addr
 
@@ -507,7 +518,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
             return
 
         if self._state is not _State.STARTING or self._transport is not None:
-            raise RuntimeError("Transport already connected")
+            raise TransportAlreadyConnectedError
 
         self._transport = transport
 
@@ -658,7 +669,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 try:
                     transport = self._transport
                     if transport is None:  # pragma: no cover - loss sets fail_exc first
-                        raise RuntimeError("Transport not connected")
+                        raise TransportNotConnectedError
 
                     transport.sendto(bytes(payload()), destination)
                     event = await fut
@@ -678,7 +689,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 if event is not None:
                     return cast(ClientEventT, event)
 
-            raise ChallengeError("Server responded with too many challenges")
+            raise ChallengeError
 
     @asynccontextmanager
     async def _claim_request(

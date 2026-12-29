@@ -16,7 +16,13 @@ from little_a2s.client.types import (
     first,
     normalize_address,
 )
-from little_a2s.errors import ChallengeError
+from little_a2s.errors import (
+    AddressResolutionError,
+    ChallengeError,
+    InvalidSocketTypeError,
+    MissingRemoteAddressError,
+    RemoteAddressDisallowedError,
+)
 from little_a2s.events import (
     ClientEvent,
     ClientEventChallenge,
@@ -95,7 +101,7 @@ class A2S:
     def __init__(self, sock: socket.socket) -> None:
         """Initialize the client with the given UDP socket."""
         if sock.type != socket.SOCK_DGRAM:
-            raise TypeError("Socket type must be SOCK_DGRAM")
+            raise InvalidSocketTypeError
 
         self._sock = sock
         self._protocols = {}
@@ -162,7 +168,7 @@ class A2S:
             proto=socket.IPPROTO_UDP,
         )
         if not addresses:
-            raise OSError("Address could not be resolved")
+            raise AddressResolutionError
 
         if prefer_ipv4:
             addr = next((a for a in addresses if a[0] == socket.AF_INET), addresses[0])
@@ -291,10 +297,10 @@ class A2S:
     def _get_addr(self, addr: Address | None) -> tuple[AddressIdentity, Address]:
         if self._remote_addr is not None:
             if addr is not None:
-                raise TypeError("Socket has remote address, addr= is disallowed")
+                raise RemoteAddressDisallowedError("Socket")
             return normalize_address(self._remote_addr)
         if addr is None:
-            raise TypeError("Socket has no remote address, addr= is required")
+            raise MissingRemoteAddressError("Socket")
         return normalize_address(addr)
 
     def _get_protocol(self, identity: AddressIdentity) -> A2SClientProtocol:
@@ -352,7 +358,7 @@ class A2S:
                 if first(ClientEventChallenge, events) is not None:
                     break
 
-        raise ChallengeError("Server responded with too many challenges")
+        raise ChallengeError
 
     def _recv(self, identity: AddressIdentity) -> list[ClientEvent]:
         """Read one matching datagram and pass it to the protocol.
