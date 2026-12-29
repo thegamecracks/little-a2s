@@ -7,8 +7,10 @@ little-endian Source A2S wire format that recur across Arma Reforger servers.
 The server either returns a simple `A2S_PLAYER` response with 20-byte per-player
 records instead of 16-byte records, or prefixes an oversized response with a
 big-endian split-style header whose total/current fields are zero bytes.
-little-a2s rejects the first pattern as trailing data and the second as an
-invalid little-endian header value.
+little-a2s rejects the first pattern as trailing data (resolved with strict
+rejection) and the second as an invalid little-endian header value. A 2026-12-29
+live re-query reproduced the 20-byte player records with 17 players and a
+346-byte response, `6 + 17 * 20`.
 
 | Bucket | Clusters | Cases |
 | --- | --- | --- |
@@ -26,7 +28,7 @@ observed directly but its meaning is not documented.
 
 ### reforger/players/001 (1 case)
 
-**Status:** Unresolved.
+**Status:** Resolved (strict rejection).
 
 - Representative: server `32661676`,
   `[LATAMSQUAD] VANILLA OFICIAL | Conflict Everon | Discord.gg/latamsquad`;
@@ -52,14 +54,22 @@ observed directly but its meaning is not documented.
   bytes, and Valve's
   [Server queries](https://developer.valvesoftware.com/wiki/Server_queries) page
   documents only the 16-byte Source player record. Evidence for the layout is
-  direct; evidence for the field's semantics is missing.
-- Fixer guidance: Treat this as a Reforger player-record variant, not as random
-  trailing garbage. Either add a constrained optional 4-byte suffix per player
-  record (only when the count and remaining length fit exactly 20 bytes per
-  record) or document and reject the Reforger record extension explicitly. Add a
-  parser-seam test with the exported fixture asserting either the parsed 9
-  players or a clear game-specific rejection; do not loosen generic trailing
-  data checks for arbitrary payloads.
+  direct; evidence for the field's semantics is missing. A 2026-12-29 live
+  re-query of the same server (`82.40.22.225:17772`) reported `players=17` in
+  `A2S_INFO` and returned `ffffffff 44 11` plus 17 identical 20-byte `"player"`
+  records for 346 bytes total (`6 + 17 * 20`), confirming the pattern persists.
+  node-gamedig issue #679 comment says Reforger does not provide a usable player
+  list and BattleMetrics does not either unless RCON is used; PR #680 documents
+  that limitation. The current capture and wiki findings were posted to
+  [little-a2s issue #1](https://github.com/thegamecracks/little-a2s/issues/1#issuecomment-8202750241)
+  as pending Arma Reforger support.
+- Fixer guidance: Keep strict rejection of the 20-byte record layout. The extra
+  field is undocumented, the placeholder names suggest unusable data, and
+  silently discarding 4 unknown bytes per record would invent semantics. Parser-
+  and protocol-seam tests pin the trailing `00 00 00 01` suffix rejection, with
+  docstrings linking issue #1 as pending Arma Reforger support. If a future
+  source documents the field, revisit constrained parsing; do not loosen generic
+  trailing data checks.
 - Member cases: `reforger/32661676/players` only. This server's `info` and
   `rules` requests succeeded; only `players` used this simple-header record
   variant.
@@ -165,15 +175,18 @@ observed directly but its meaning is not documented.
 ## Dispositions
 
 ```json
-{"clusters": {"reforger/players/001": {"taxonomy": "game-specific", "subclass": "player-record-extra-field", "confidence": "medium", "notes": "A2S_PLAYER simple response uses nine 20-byte records (index, cstring, then 12 bytes) instead of Valve's 16-byte records; 6 + 9*20 = 186 explains the trailing-data error. Same 20-byte layout appears in little-a2s issue #1's Reforger capture. Add a constrained Reforger player-record parser/fixture or explicit game-specific rejection; keep generic trailing checks strict."}, "reforger/players/002": {"taxonomy": "game-specific", "subclass": "big-endian-split-header", "confidence": "high", "notes": "Response starts with ff ff ff fe (big-endian -2), big-endian id, and zero total/current bytes before nested ffffffff 44 player payload; little-a2s reads -16777217 as little-endian HeaderType. Documented by little-a2s issue #1 and handled by arsa-backend's Reforger poller. Recognize/unwrap Reforger framing or reject explicitly; fixture only has first truncated datagram."}, "reforger/rules/001": {"taxonomy": "game-specific", "subclass": "big-endian-split-header", "confidence": "high", "notes": "Same Reforger big-endian split prefix (id 0x66, next word 1) causes -16777217 header error. Secondary malformed payload: after unwrapping, selector is 0x72 instead of 0x45 and body is player-record-shaped, not valid A2S_RULES. Handle outer framing consistently with players/002 but keep unwrapped rules payload strictly rejected; do not accept 0x72 as a rules selector."}}}
+{"clusters": {"reforger/players/001": {"taxonomy": "game-specific", "subclass": "player-record-extra-field", "confidence": "medium", "notes": "A2S_PLAYER simple response uses 20-byte records (index, cstring, then 12 bytes) instead of Valve's 16-byte records; 6 + 9*20 = 186 explains the trailing-data error. Same 20-byte layout appears in little-a2s issue #1 and reproduced live on 2026-12-29 with 17 records/346 bytes. Extra field is undocumented and node-gamedig reports Reforger player lists are unusable; keep strict rejection, pinned by parser/protocol tests linking issue #1 as pending support."}, "reforger/players/002": {"taxonomy": "game-specific", "subclass": "big-endian-split-header", "confidence": "high", "notes": "Response starts with ff ff ff fe (big-endian -2), big-endian id, and zero total/current bytes before nested ffffffff 44 player payload; little-a2s reads -16777217 as little-endian HeaderType. Documented by little-a2s issue #1 and handled by arsa-backend's Reforger poller. Recognize/unwrap Reforger framing or reject explicitly; fixture only has first truncated datagram."}, "reforger/rules/001": {"taxonomy": "game-specific", "subclass": "big-endian-split-header", "confidence": "high", "notes": "Same Reforger big-endian split prefix (id 0x66, next word 1) causes -16777217 header error. Secondary malformed payload: after unwrapping, selector is 0x72 instead of 0x45 and body is player-record-shaped, not valid A2S_RULES. Handle outer framing consistently with players/002 but keep unwrapped rules payload strictly rejected; do not accept 0x72 as a rules selector."}}}
 ```
 
 ## Open questions
 
 - The meaning of the extra four bytes per Reforger player record is unknown;
   only the 20-byte stride and fixture bytes (`11 zero bytes + 0x01` after the
-  name in this capture) are observed. The same pattern appears in issue #1, but
-  no protocol document names the field.
+  name) are observed. The same pattern appears in issue #1 and reproduced live
+  on 2026-12-29, but no protocol document names the field. little-a2s currently
+  rejects this layout; hypothetical future events would drop the suffix and
+  expose `Player(index=..., name="player", score=0, duration=0)`, but that is
+  un-adopted pending documented support in issue #1.
 - For the big-endian split header, the `0x00000000` / `0x00000001` field after
   the response id is not explained by the issue or arsa-backend; the artifact
   contains only the first captured datagram per request, so the continuation

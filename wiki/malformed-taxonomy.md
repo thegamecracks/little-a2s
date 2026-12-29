@@ -88,7 +88,7 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
 | `insurgency/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 1 | high | Fixed in `994e7a8` |
 | `moe/players/001` | `malformed` | `single-byte-0x07-response` | 36 | medium | Resolved (strict rejection) |
 | `moe/rules/001` | `malformed` | `single-byte-0x07-response` | 33 | medium | Resolved (strict rejection) |
-| `reforger/players/001` | `game-specific` | `player-record-extra-field` | 1 | medium | Unresolved |
+| `reforger/players/001` | `game-specific` | `player-record-extra-field` | 1 | medium | Resolved (strict rejection) |
 | `reforger/players/002` | `game-specific` | `big-endian-split-header` | 9 | high | Unresolved |
 | `reforger/rules/001` | `game-specific` | `big-endian-split-header` | 9 | high | Unresolved |
 | `rust/players/001` | `game-specific` | `over-255-player-list` | 51 | high | Unresolved |
@@ -115,10 +115,15 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
   A 2026-12-29 live re-query of an artifact server on its query port `12888`
   returned standard A2S info/players/rules, supporting the game-port versus
   query-port mismatch explanation.
-- **Unresolved next:** `reforger/players/001`, `reforger/players/002`,
-  `reforger/rules/001`, `rust/players/001`, and `rust/players/002`. Their game
-  pages still carry the fixer guidance and open questions; no implementation or
-  strict-rejection test changes have been made for them yet.
+- **Resolved (strict rejection):** `reforger/players/001` keeps strict rejection
+  of the undocumented 20-byte player records, pinned by parser- and
+  protocol-seam tests linking little-a2s issue #1 as pending support. A
+  2026-12-29 live re-query returned 17 records in a 346-byte response,
+  reproducing the layout.
+- **Unresolved next:** `reforger/players/002`, `reforger/rules/001`,
+  `rust/players/001`, and `rust/players/002`. Their game pages still carry the
+  fixer guidance and open questions; no implementation or strict-rejection test
+  changes have been made for them yet.
 
 ## Fixer starting points
 
@@ -135,9 +140,11 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
 - `over-255-player-list` covers 51 Rust player responses. Parse standard player
   records until EOF when the count byte is `0xFF`, while still rejecting
   truncated records.
-- `game-specific` Reforger framing and player-record layouts need constrained
-  handling or explicit unsupported-format documentation. Keep unwrapped payload
-  validation strict, especially for `reforger/rules/001`.
+- `game-specific` Reforger framing needs constrained handling or explicit
+  unsupported-format documentation. The 20-byte player-record layout is
+  documented and strictly rejected with tests, pending support in little-a2s
+  issue #1. Keep unwrapped payload validation strict, especially for
+  `reforger/rules/001`.
 - `malformed` clusters should stay strictly rejected. Add parser-seam fixtures
   asserting the documented rejection behavior and predictable exceptions;
   `ark/players/001` and the MoE clusters now have parser/protocol seam coverage.
