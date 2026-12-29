@@ -1,4 +1,4 @@
-versions := "3.11 3.12 3.13 3.14"
+versions := "3.11 3.12 3.13 3.14 3.15"
 
 # Show available recipes.
 _default:
