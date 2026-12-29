@@ -81,7 +81,7 @@ branch = true
 source = ["src/"]
 
 [tool.pytest]
-addopts = ["--cov", "--import-mode=importlib"]
+addopts = ["--cov", "--import-mode=importlib", "-n", "4"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
