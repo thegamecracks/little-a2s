@@ -2,7 +2,7 @@
 
 import json
 import unicodedata
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import timedelta
 from enum import StrEnum
 from types import MappingProxyType
@@ -12,7 +12,6 @@ from little_a2s import (
     ClientEventGoldsourceInfo,
     ClientEventInfo,
     ClientEventPlayers,
-    ClientEventRules,
 )
 
 from ._query import QueryOutcome
@@ -35,46 +34,74 @@ class OutputFormat(StrEnum):
     TEXT = "text"
 
 
-def render(results: QueryOutcome, *, fmt: OutputFormat) -> str:
-    """Render query results in the requested output format."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ResultView:
+    """Normalized, output-ready view of CLI query results."""
+
+    info: ClientEventInfo | ClientEventGoldsourceInfo | None = None
+    players: ClientEventPlayers | None = None
+    rules: tuple[tuple[str, str], ...] | None = None
+    rules_escaped: bool = False
+
+
+def build_result_view(results: QueryOutcome) -> ResultView:
+    """Normalize query results for output adapters."""
+    rules: tuple[tuple[str, str], ...] | None = None
+    rules_escaped = False
+    if results.rules is not None:
+        try:
+            decoded_rules = results.rules.decode()
+        except UnicodeDecodeError:
+            rules = tuple(
+                (_stringify_bytes(k), _stringify_bytes(v)) for k, v in results.rules.items()
+            )
+            rules_escaped = True
+        else:
+            rules = tuple(decoded_rules.items())
+
+    return ResultView(
+        info=results.info,
+        players=results.players,
+        rules=rules,
+        rules_escaped=rules_escaped,
+    )
+
+
+def render(view: ResultView, *, fmt: OutputFormat) -> str:
+    """Render a normalized result view in the requested output format."""
     if fmt == OutputFormat.JSON:
-        return _render_json(results)
+        return _render_json(view)
     if fmt == OutputFormat.NONE:
         return ""  # useful for checking that a server is online without output
     if fmt == OutputFormat.TEXT:
-        return _render_text(results)
+        return _render_text(view)
     assert_never(fmt)
 
 
-def _render_json(results: QueryOutcome) -> str:
+def _render_json(view: ResultView) -> str:
     data: dict[str, Any] = {"info": None, "players": None, "rules": None}
 
-    if results.info is not None:
-        data["info"] = asdict(results.info)
+    if view.info is not None:
+        data["info"] = asdict(view.info)
 
-    if results.players is not None:
-        data["players"] = [asdict(p) for p in results.players.players]
+    if view.players is not None:
+        data["players"] = [asdict(p) for p in view.players.players]
 
-    if results.rules is not None:
-        try:
-            data["rules"] = results.rules.decode()
-        except UnicodeDecodeError:
-            data["rules"] = {
-                _stringify_bytes(k): _stringify_bytes(v) for k, v in results.rules.items()
-            }
+    if view.rules is not None:
+        data["rules"] = dict(view.rules)
 
     return json.dumps(data, ensure_ascii=False, indent=4) + "\n"
 
 
-def _render_text(results: QueryOutcome) -> str:
+def _render_text(view: ResultView) -> str:
     parts: list[str] = []
 
-    if results.info is not None:
-        parts.append(_render_info_text(results.info))
-    if results.players is not None:
-        parts.append(_render_players_text(results.players))
-    if results.rules is not None:
-        parts.append(_render_rules_text(results.rules))
+    if view.info is not None:
+        parts.append(_render_info_text(view.info))
+    if view.players is not None:
+        parts.append(_render_players_text(view.players))
+    if view.rules is not None:
+        parts.append(_render_rules_text(view.rules, escaped=view.rules_escaped))
 
     return "".join(parts)
 
@@ -98,20 +125,17 @@ def _render_players_text(players_event: ClientEventPlayers) -> str:
     return "\n".join(lines) + "\n\n"
 
 
-def _render_rules_text(rules_event: ClientEventRules) -> str:
+def _render_rules_text(rules: tuple[tuple[str, str], ...], *, escaped: bool) -> str:
     lines = ["A2S_RULES:"]
-    try:
-        decoded_rules = rules_event.decode()
-    except UnicodeDecodeError:
-        for key, raw_value in rules_event.items():
-            name = _stringify_bytes(key)
-            value = _truncate_rule_value(_stringify_bytes(raw_value))
-            lines.append(f"  {name}: {value}")
-    else:
-        for key, raw_value in decoded_rules.items():
+    for key, value in rules:
+        if escaped:
+            name = key
+            displayed = _truncate_rule_value(value)
+        else:
             name = _escape_text(key)
-            value = _truncate_rule_value(_escape_text(raw_value))
-            lines.append(f"  {name}: {value}")
+            displayed = _truncate_rule_value(_escape_text(value))
+
+        lines.append(f"  {name}: {displayed}")
 
     return "\n".join(lines) + "\n\n"
 

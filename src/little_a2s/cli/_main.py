@@ -15,7 +15,7 @@ from contextlib import contextmanager
 
 from little_a2s import Error
 
-from ._output import OutputFormat, render
+from ._output import OutputFormat, build_result_view, render
 from ._query import Address, ClientFactory, QueryFlags, query
 
 log = logging.getLogger(__name__)
@@ -159,7 +159,8 @@ def main(
             else:
                 log.warning("%s", failure.error)
 
-        output = render(outcome, fmt=fmt)
+        view = build_result_view(outcome)
+        output = render(view, fmt=fmt)
         print(output, end="")
         return 0
 
