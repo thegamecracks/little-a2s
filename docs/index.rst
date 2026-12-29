@@ -1,7 +1,7 @@
 little-a2s documentation
 ========================
 
-|pypi| |readthedocs| |publish| |pytest| |pyright-lint| |ruff-check| |ruff-format|
+|pypi| |readthedocs| |release| |pytest| |pyright-lint| |ruff-check| |ruff-format|
 
 .. |pypi| image:: https://img.shields.io/pypi/v/little-a2s?style=flat-square&logo=pypi
    :target: https://pypi.org/project/little-a2s/
@@ -9,7 +9,7 @@ little-a2s documentation
 .. |readthedocs| image:: https://readthedocs.org/projects/little-a2s/badge/?style=flat-square
    :target: http://little-a2s.readthedocs.io/
 
-.. |publish| image:: https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/release.yml?style=flat-square&logo=uv&label=build
+.. |release| image:: https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/release.yml?style=flat-square&logo=uv&label=release
    :target: https://docs.astral.sh/uv/
 
 .. |pytest| image:: https://img.shields.io/github/actions/workflow/status/thegamecracks/little-a2s/pytest.yml?style=flat-square&logo=pytest&label=tests
