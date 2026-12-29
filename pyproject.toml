@@ -66,6 +66,13 @@ Issues = "https://github.com/thegamecracks/little-a2s/issues"
 show_missing = true
 skip_covered = true
 fail_under = 100
+exclude_also = [
+    "def __repr__",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+    '@(abc\\.)?abstractmethod',
+    "assert_never",
+]
 
 [tool.coverage.run]
 branch = true

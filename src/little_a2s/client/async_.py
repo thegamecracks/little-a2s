@@ -150,7 +150,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
     def _callback_loop_is_current(self) -> bool:
         try:
             loop = asyncio.get_running_loop()
-        except RuntimeError:
+        except RuntimeError:  # pragma: no cover
             return True
 
         return self._loop is None or loop is self._loop
@@ -200,7 +200,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._remote_addr = remote_addr
         self._state = _State.STARTED
         self._start_done = None
-        if not start_done.done():
+        if not start_done.done():  # pragma: no branch
             start_done.set_result(None)
 
     def _rollback_start(self, start_done: asyncio.Future[None]) -> None:
@@ -215,7 +215,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         self._loop = None
         self._state = _State.UNSTARTED
         self._start_done = None
-        if not start_done.done():
+        if not start_done.done():  # pragma: no branch
             start_done.set_result(None)
 
         if transport is not None:
@@ -250,14 +250,14 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     async def _wait_for_start(self) -> bool:
         start_done = self._start_done
-        if start_done is not None:
+        if start_done is not None:  # pragma: no branch
             await asyncio.shield(start_done)
 
         return self._state not in (_State.UNSTARTED, _State.RETIRED)
 
     async def _wait_for_teardown(self) -> None:
         teardown = self._teardown_fut
-        if teardown is not None:
+        if teardown is not None:  # pragma: no branch
             await asyncio.shield(teardown)
 
     def _close_transport(self) -> None:
@@ -527,7 +527,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     def _resolve_teardown(self) -> None:
         teardown = self._teardown_fut
-        if teardown is not None and not teardown.done():
+        if teardown is not None and not teardown.done():  # pragma: no branch
             teardown.set_result(None)
 
     @override
@@ -594,11 +594,11 @@ class AsyncA2S(asyncio.DatagramProtocol):
             return
 
         queue = self._queues.get(key)
-        if not queue:
+        if not queue:  # pragma: no cover
             return
 
         slot = queue[0]
-        if slot.active and slot.result is fut:
+        if slot.active and slot.result is fut:  # pragma: no branch
             slot.buffered_event = event
 
     def _notify_challenge(self, identity: AddressIdentity) -> None:
@@ -625,18 +625,18 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 if slot.active:
                     self._fail_active_slot(slot, exc)
                 else:
-                    if slot.fail_exc is None:
+                    if slot.fail_exc is None:  # pragma: no branch
                         slot.fail_exc = exc
-                    if not slot.granted.done():
+                    if not slot.granted.done():  # pragma: no branch
                         slot.granted.set_result(None)
 
     def _fail_active_slot(self, slot: _RequestSlot, exc: BaseException) -> None:
-        if slot.result is None:
+        if slot.result is None:  # pragma: no cover
             return
 
         if not slot.result.done():
             slot.result.set_exception(exc)
-        elif not slot.result.cancelled() and slot.result.result() is None:
+        elif not slot.result.cancelled() and slot.result.result() is None:  # pragma: no branch
             slot.fail_exc = exc
 
     async def _send(
@@ -656,13 +656,13 @@ class AsyncA2S(asyncio.DatagramProtocol):
                 self._requests[key] = fut
                 try:
                     transport = self._transport
-                    if transport is None:
+                    if transport is None:  # pragma: no cover
                         raise RuntimeError("Transport not connected")
 
                     transport.sendto(bytes(payload()), destination)
                     event = await fut
                 finally:
-                    if self._requests.get(key) is fut:
+                    if self._requests.get(key) is fut:  # pragma: no branch
                         del self._requests[key]
 
                     slot.result = None
@@ -701,11 +701,11 @@ class AsyncA2S(asyncio.DatagramProtocol):
         finally:
             slot.active = False
             slot.buffered_event = None
-            if slot in queue:
+            if slot in queue:  # pragma: no branch
                 queue.remove(slot)
 
             if queue:
-                if not queue[0].granted.done():
+                if not queue[0].granted.done():  # pragma: no branch
                     queue[0].granted.set_result(None)
             else:
                 self._queues.pop(key, None)

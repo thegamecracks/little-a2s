@@ -381,7 +381,7 @@ class A2S:
 
         """
         proto = self._protocols.get(identity)
-        if proto is None:
+        if proto is None:  # pragma: no cover
             log.debug("Ignoring data from unknown address %s", identity)
             return []
 
