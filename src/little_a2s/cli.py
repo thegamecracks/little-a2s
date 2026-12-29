@@ -11,11 +11,13 @@ import argparse
 import json
 import logging
 import math
+import unicodedata
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import timedelta
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Any, Protocol, assert_never
 
 from little_a2s import (
@@ -31,6 +33,15 @@ from little_a2s import (
 _Address = tuple[str, int]
 
 log = logging.getLogger(__name__)
+
+_TEXT_ESCAPES = MappingProxyType(
+    {
+        "\\": "\\\\",
+        "\n": "\\n",
+        "\r": "\\r",
+        "\t": "\\t",
+    },
+)
 
 
 class _ClientFactory(Protocol):
@@ -351,37 +362,71 @@ def _print_query_results_json(results: _QueryResults) -> None:
 
 def _print_query_results_text(results: _QueryResults) -> None:
     if results.info is not None:
-        print("A2S_INFO:")
-        info = asdict(results.info)
-        for k, v in info.items():
-            print(f"  {k} = {v}")
-        print()
-
+        _print_info_text(results.info)
     if results.players is not None:
-        print("A2S_PLAYER:")
-        for i, player in enumerate(results.players, start=1):
-            duration = timedelta(seconds=int(player.duration))
-            print(f"  {i: 3d}. {player.name!r:32s} (score: {player.score}, duration: {duration})")
-        print()
-
+        _print_players_text(results.players)
     if results.rules is not None:
-        print("A2S_RULES:")
-        try:
-            for k, raw_v in results.rules.decode().items():
-                print(f"  {k}: {_truncate_rule_value(raw_v)}")
-        except UnicodeDecodeError:
-            for k, raw_v in results.rules.items():
-                print(f"  {k}: {_truncate_rule_value(raw_v)}")
-        print()
+        _print_rules_text(results.rules)
+
+
+def _print_info_text(info_event: ClientEventInfo | ClientEventGoldsourceInfo) -> None:
+    print("A2S_INFO:")
+    for key, value in asdict(info_event).items():
+        displayed = _escape_text(value) if isinstance(value, str) else value
+        print(f"  {key} = {displayed}")
+
+    print()
+
+
+def _print_players_text(players_event: ClientEventPlayers) -> None:
+    print("A2S_PLAYER:")
+    for i, player in enumerate(players_event, start=1):
+        duration = timedelta(seconds=int(player.duration))
+        name = _escape_text(player.name)
+        print(f"  {i: 3d}. {name:32s} (score: {player.score}, duration: {duration})")
+
+    print()
+
+
+def _print_rules_text(rules_event: ClientEventRules) -> None:
+    print("A2S_RULES:")
+    try:
+        decoded_rules = rules_event.decode()
+    except UnicodeDecodeError:
+        for key, raw_value in rules_event.items():
+            name = _stringify_bytes(key)
+            value = _truncate_rule_value(_stringify_bytes(raw_value))
+            print(f"  {name}: {value}")
+    else:
+        for key, raw_value in decoded_rules.items():
+            name = _escape_text(key)
+            value = _truncate_rule_value(_escape_text(raw_value))
+            print(f"  {name}: {value}")
+
+    print()
 
 
 def _stringify_bytes(b: bytes) -> str:
-    """Convert bytes to a string, escaping non-printable bytes."""
-    return "".join(c if (c := chr(n)).isprintable() else f"\\x{n:02x}" for n in b)
+    r"""Escape bytes as literal printable ASCII or lowercase ``\xNN``."""
+    return "".join(chr(n) if 0x20 <= n <= 0x7E else f"\\x{n:02x}" for n in b)
 
 
-def _truncate_rule_value(v: bytes | str) -> str:
-    """Convert a rule value to a string truncated to a fixed length."""
+def _escape_text(value: str) -> str:
+    """Escape control characters in text so it stays on one line."""
+    return "".join(_escape_text_char(char) for char in value)
+
+
+def _escape_text_char(char: str) -> str:
+    """Escape a single character for human-readable text output."""
+    if (escaped := _TEXT_ESCAPES.get(char)) is not None:
+        return escaped
+    if unicodedata.category(char) == "Cc" or char in "\u2028\u2029":
+        return char.encode("unicode_escape").decode("ascii")
+
+    return char
+
+
+def _truncate_rule_value(value: str) -> str:
+    """Truncate an escaped rule value to a fixed length."""
     length = 80
-    v = str(v)
-    return v if len(v) <= length else str(v[:length]) + " [...]"
+    return value if len(value) <= length else value[:length] + " [...]"

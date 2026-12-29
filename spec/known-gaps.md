@@ -8,5 +8,3 @@ cap on defects; it is evidence for known mismatches only.
 | Requirement | Current behavior | Evidence |
 | --- | --- | --- |
 | API-002, API-003, API-004, API-006 | Exported dataclasses use `@dataclass(kw_only=True)` without `slots=True` or `frozen=True`; collection fields are annotated as `list`/`dict` rather than immutable interfaces. | `src/little_a2s/events.py`, `headers.py`, `packets.py`, `rules/arma3.py`, `protocol.py` |
-| CLI-011 | The invalid-UTF-8 rules fallback uses `chr(byte).isprintable()`, which emits printable non-ASCII characters instead of `\xNN` for bytes `>= 0x80`. | `src/little_a2s/cli.py` (`_stringify_bytes`) |
-| CLI-012 | Text output prints decoded rule strings directly, so embedded newlines can make one rule span multiple lines and invalid-byte fallback is not the specified escape form. | `src/little_a2s/cli.py` (`_print_query_results_text`) |
