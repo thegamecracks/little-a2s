@@ -8,7 +8,7 @@ from enum import IntFlag
 from typing import Self
 
 from little_a2s.events import ClientEventRules
-from little_a2s.reader import Reader
+from little_a2s.reader import Reader, _ensure_eof
 
 
 @dataclass(kw_only=True, slots=True)
@@ -73,9 +73,11 @@ class Arma3Rules:
             # which says there's meant to be two bytes for difficulty...
             dlc = Arma3DLC(reader.read_ushort())
             difficulty = Arma3Difficulty.from_int(0)
-        else:  # version == 3
+        elif version == 3:
             dlc = Arma3DLC(reader.read_ushort())
             difficulty = Arma3Difficulty.from_int(reader.read_ushort())
+        else:
+            raise ValueError(f"Unsupported Arma 3 rules version: {version}")
 
         dlc_hashes = [reader.read_ulong() for _ in range(dlc.bit_count())]
 
@@ -83,7 +85,8 @@ class Arma3Rules:
         mods = [Arma3Mod.from_reader(reader) for _ in range(n_mods)]
 
         n_signatures = reader.read_byte()
-        signatures = [reader.read_varchar1().decode() for _ in range(n_signatures)]
+        signatures = [reader.read_varchar1().decode(errors="replace") for _ in range(n_signatures)]
+        _ensure_eof(reader)
 
         return cls(
             version=version,
@@ -99,38 +102,57 @@ class Arma3Rules:
     def _assemble_rules(rules: Mapping[bytes, bytes]) -> bytes:
         # Real Virtuality stores the payload in chunks of 125 bytes,
         # ordered and enumerated.
-        data = bytearray()
-
-        last_current = None
-        last_total = None
+        chunks: dict[int, bytes] = {}
+        final: int | None = None
 
         for k, v in rules.items():
             if len(k) != 2:
                 continue
 
             current, total = k
-            if last_total is not None and total != last_total:
-                # This could be a legitimate two character key
-                raise ValueError(f"Expected total {last_total}, got {total}")
-            if last_current is not None and current != last_current + 1:
-                raise ValueError(f"Expected index {last_current + 1}, got {current}")
-            last_current, last_total = current, total
+            if final is None:
+                final = total
+            elif total != final:
+                raise ValueError(f"Expected total {final}, got {total}")
+            if current in chunks:
+                raise ValueError(f"Duplicate chunk index {current}")
+            chunks[current] = v
 
-            data.extend(v)
+        if final is None or final < 1:
+            raise ValueError("Rules contain no valid Arma 3 chunks")
+        if set(chunks) != set(range(1, final + 1)):
+            raise ValueError("Chunk indices must contain every value from 1 through final")
 
-            # We're making an assumption that the rules are encoded in order,
-            # so last key should end with the same index.
-            if current == total:
-                break
-
-        return bytes(data)
+        return b"".join(chunks[index] for index in range(1, final + 1))
 
     @staticmethod
     def _translate_escapes(data: bytes) -> bytes:
-        # TODO: does this need to be optimized?
-        data = data.replace(b"\x01\x03", b"\xff")
-        data = data.replace(b"\x01\x02", b"\x00")
-        return data.replace(b"\x01\x01", b"\x01")
+        result = bytearray()
+        index = 0
+        length = len(data)
+
+        while index < length:
+            byte = data[index]
+            if byte != 0x01:
+                result.append(byte)
+                index += 1
+                continue
+
+            if index + 1 >= length:
+                raise ValueError("Incomplete escape sequence")
+
+            escaped = data[index + 1]
+            if escaped == 0x01:
+                result.append(0x01)
+            elif escaped == 0x02:
+                result.append(0x00)
+            elif escaped == 0x03:
+                result.append(0xFF)
+            else:
+                raise ValueError(f"Unknown escape sequence: {escaped:#x}")
+            index += 2
+
+        return bytes(result)
 
 
 class Arma3DLC(IntFlag):
@@ -179,7 +201,9 @@ class Arma3Difficulty:
     @classmethod
     def from_int(cls, n: int) -> Self:
         """Parse this class from a 16-bit unsigned integer."""
-        assert 0 <= n < 0xFFFF
+        if not 0 <= n <= 0xFFFF:
+            raise ValueError(f"Expected difficulty in range [0, 0xFFFF], got {n!r}")
+
         return cls(
             difficulty=n & 0b111,
             skill=n >> 3 & 0b111,
@@ -216,11 +240,13 @@ class Arma3Mod:
         """
         hash_ = reader.read_ulong()
 
-        length = reader.read_byte()
-        dlc = bool(length >> 4 & 1)
-        length = length & 0x0F
+        length_byte = reader.read_byte()
+        dlc = bool(length_byte & 0x10)
+        length = length_byte & 0x0F
+        if not 1 <= length <= 8:
+            raise ValueError(f"Expected Steam ID length in range [1, 8], got {length}")
         steam_id = int.from_bytes(reader.read(length), "little")
-        name = reader.read_varchar1().decode()
+        name = reader.read_varchar1().decode(errors="replace")
 
         return cls(
             hash=hash_,
