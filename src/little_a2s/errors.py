@@ -29,6 +29,7 @@ The public exception hierarchy is:
   * :class:`ChallengeError`
   * :class:`UnknownExtraDataFlagError` (also a :class:`ValueError`)
   * :class:`UnknownModPresenceError` (also a :class:`ValueError`)
+  * :class:`UnknownEnumValueError` (also a :class:`ValueError`)
   * :class:`InvalidReaderInputError` (also a :class:`TypeError`)
   * :class:`ExpectedNullByteError` (also a :class:`ValueError`)
   * :class:`SeparatorTypeError` (also a :class:`TypeError`)
@@ -68,6 +69,24 @@ in ``exc.args``. Contextual values are exposed as public attributes, and
 an exception is pickled.
 
 """
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Self
+
+
+def _format_byte(value: int) -> str:
+    return f"{value} (0x{value:02X})"
+
+
+def _format_expected_members(enum_cls: type[Enum]) -> str:
+    names = [f"{member.name} ({member.value})" for member in enum_cls]
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} or {names[1]}"
+    return f"{', '.join(names[:-1])}, or {names[-1]}"
 
 
 class Error(Exception):
@@ -403,6 +422,39 @@ class UnknownModPresenceError(ValueError, Error):
 
 
 # Reader errors
+
+
+class UnknownEnumValueError(ValueError, Error):
+    """An A2S payload contained an invalid enum value.
+
+    .. versionadded:: 1.0.0
+
+    """
+
+    enum: str
+    """The enum class name."""
+    value: int
+    """The invalid enum value."""
+    expected: str
+    """A readable list of expected enum members."""
+
+    def __init__(self, enum: str, value: int, expected: str) -> None:
+        """Initialize the exception."""
+        super().__init__(
+            f"Invalid {enum} value {_format_byte(value)}; expected {expected}",
+        )
+        self.enum = enum
+        self.value = value
+        self.expected = expected
+
+    @classmethod
+    def from_enum(cls, enum_cls: type[Enum], value: int) -> Self:
+        """Build an exception from an enum class and invalid value."""
+        return cls(
+            enum_cls.__name__,
+            value,
+            _format_expected_members(enum_cls),
+        )
 
 
 class InvalidReaderInputError(TypeError, Error):

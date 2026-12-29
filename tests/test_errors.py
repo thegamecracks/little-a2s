@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pickle
+from enum import IntEnum
 
 import pytest
 
@@ -49,15 +50,18 @@ from little_a2s import (
     ResponseTotalMismatchError,
     SeparatorRangeError,
     SeparatorTypeError,
+    ServerType,
     SteamIDLengthError,
     TransportAlreadyConnectedError,
     TransportNotConnectedError,
     UnexpectedTrailingDataError,
+    UnknownEnumValueError,
     UnknownEscapeSequenceError,
     UnknownExtraDataFlagError,
     UnknownModPresenceError,
     UnknownPayloadHeaderError,
     UnsupportedArma3VersionError,
+    Visibility,
 )
 
 EXCEPTION_CASES: list[
@@ -179,6 +183,20 @@ EXCEPTION_CASES: list[
         (2,),
         "Unknown mod presence value: 2",
         {"value": 2},
+        (ValueError, Error),
+    ),
+    (
+        UnknownEnumValueError,
+        ("ServerType", 88, "DEDICATED (100), LISTEN (108), or RELAY (112)"),
+        (
+            "Invalid ServerType value 88 (0x58); expected "
+            "DEDICATED (100), LISTEN (108), or RELAY (112)"
+        ),
+        {
+            "enum": "ServerType",
+            "value": 88,
+            "expected": "DEDICATED (100), LISTEN (108), or RELAY (112)",
+        },
         (ValueError, Error),
     ),
     (
@@ -437,6 +455,33 @@ def test_concrete_exception_contract(
     assert restored.args == (message,)
     for name, value in attributes.items():
         assert getattr(restored, name) == value
+
+
+def test_unknown_enum_value_error_from_enum() -> None:
+    """from_enum derives the enum name and expected member list."""
+    exc = UnknownEnumValueError.from_enum(ServerType, 88)
+
+    assert str(exc) == (
+        "Invalid ServerType value 88 (0x58); expected DEDICATED (100), LISTEN (108), or RELAY (112)"
+    )
+    assert exc.enum == "ServerType"
+    assert exc.value == 88
+    assert exc.expected == "DEDICATED (100), LISTEN (108), or RELAY (112)"
+
+
+def test_unknown_enum_value_error_from_enum_member_list_shapes() -> None:
+    """from_enum formats single, two-member, and longer expected lists."""
+
+    class SingleMember(IntEnum):
+        ONLY = 1
+
+    single = UnknownEnumValueError.from_enum(SingleMember, 2)
+    assert single.expected == "ONLY (1)"
+    assert str(single) == "Invalid SingleMember value 2 (0x02); expected ONLY (1)"
+
+    pair = UnknownEnumValueError.from_enum(Visibility, 2)
+    assert pair.expected == "PUBLIC (0) or PRIVATE (1)"
+    assert str(pair) == "Invalid Visibility value 2 (0x02); expected PUBLIC (0) or PRIVATE (1)"
 
 
 def test_challenge_error_default_and_custom_messages() -> None:

@@ -56,6 +56,7 @@ from .errors import (
     TransportAlreadyConnectedError as TransportAlreadyConnectedError,
     TransportNotConnectedError as TransportNotConnectedError,
     UnexpectedTrailingDataError as UnexpectedTrailingDataError,
+    UnknownEnumValueError as UnknownEnumValueError,
     UnknownEscapeSequenceError as UnknownEscapeSequenceError,
     UnknownExtraDataFlagError as UnknownExtraDataFlagError,
     UnknownModPresenceError as UnknownModPresenceError,
