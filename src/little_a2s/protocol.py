@@ -4,7 +4,23 @@ import logging
 from dataclasses import dataclass, field
 from typing import assert_never
 
-from little_a2s.errors import PayloadError
+from little_a2s.errors import (
+    CompressionMismatchError,
+    DecompressionError,
+    DuplicateResponsePartError,
+    IncompletePayloadError,
+    MalformedPayloadError,
+    NonPositiveResponseTotalError,
+    PacketSizeMismatchError,
+    PayloadChecksumMismatchError,
+    PayloadError,
+    PayloadIndicesOutOfRangeError,
+    PayloadSizeMismatchError,
+    ResponseIDMismatchError,
+    ResponsePartIndexRangeError,
+    ResponseTotalMismatchError,
+    UnknownPayloadHeaderError,
+)
 from little_a2s.events import (
     ClientEvent,
     ClientEventChallenge,
@@ -59,21 +75,17 @@ class MultiPartResponse:
 
         """
         if self.total <= 0:
-            raise PayloadError(f"Expected positive total, got {self.total!r}")
+            raise NonPositiveResponseTotalError(self.total)
         if header.id != self.id:
-            raise PayloadError(f"Expected ID {self.id!r}, got {header.id!r}")
+            raise ResponseIDMismatchError(self.id, header.id)
         if header.total != self.total:
-            raise PayloadError(f"Expected total {self.total!r}, got {header.total!r}")
+            raise ResponseTotalMismatchError(self.total, header.total)
         if not 0 <= header.current < self.total:
-            raise PayloadError(
-                f"Expected current in range [0, {self.total!r}), got {header.current!r}",
-            )
+            raise ResponsePartIndexRangeError(self.total, header.current)
         if header.current in self.payloads:
-            raise PayloadError(f"Duplicate current index {header.current!r}")
+            raise DuplicateResponsePartError(header.current)
         if isinstance(header, MultiHeader) and header.compressed != self.compressed:
-            raise PayloadError(
-                f"Expected compression {self.compressed!r}, got {header.compressed!r}",
-            )
+            raise CompressionMismatchError(self.compressed, header.compressed)
 
         self.payloads[header.current] = payload
 
@@ -84,11 +96,11 @@ class MultiPartResponse:
 
         """
         if self.total <= 0:
-            raise PayloadError(f"Expected positive total, got {self.total!r}")
+            raise NonPositiveResponseTotalError(self.total)
         if any(
             not isinstance(index, int) or not 0 <= index < self.total for index in self.payloads
         ):
-            raise PayloadError("Payload indices out of range")
+            raise PayloadIndicesOutOfRangeError
         if len(self.payloads) < self.total:
             return None
 
@@ -110,15 +122,13 @@ class MultiPartResponse:
         try:
             payload = bz2.decompress(payload)
         except (EOFError, OSError, ValueError) as e:
-            raise PayloadError("Failed to decompress bz2 payload") from e
+            raise DecompressionError from e
 
         if len(payload) != size:
-            raise PayloadError(f"Expected payload size {size}, got {len(payload)}")
+            raise PayloadSizeMismatchError(size, len(payload))
         checksum_actual = zlib.crc32(payload)
         if checksum_actual != checksum:
-            raise PayloadError(
-                f"Expected checksum {checksum:X}, got {checksum_actual:X}",
-            )
+            raise PayloadChecksumMismatchError(checksum, checksum_actual)
 
         return payload
 
@@ -200,9 +210,9 @@ class A2SClientProtocol:
         except PayloadError:
             raise
         except EOFError as e:
-            raise PayloadError("Received incomplete data") from e
+            raise IncompletePayloadError from e
         except ValueError as e:
-            raise PayloadError("Received malformed data") from e
+            raise MalformedPayloadError from e
 
     def events_received(self) -> list[ClientEvent]:
         """Return a list of events received since this last call."""
@@ -283,9 +293,7 @@ class A2SClientProtocol:
             if isinstance(header, MultiHeader):
                 expected_size = self._source_sizes.get(header.id)
                 if expected_size != header.size:
-                    raise PayloadError(
-                        f"Expected packet size {expected_size!r}, got {header.size!r}",
-                    )
+                    raise PacketSizeMismatchError(expected_size, header.size)
 
             staged = MultiPartResponse(
                 id=response.id,
@@ -328,7 +336,7 @@ class A2SClientProtocol:
             log.debug("Parsing A2S_RULES payload")
             return ClientEventRules.from_reader(reader)
 
-        raise PayloadError(f"Unknown payload header type {header:X}")
+        raise UnknownPayloadHeaderError(header)
 
 
 class A2SGoldsourceClientProtocol(A2SClientProtocol):

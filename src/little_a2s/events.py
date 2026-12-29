@@ -11,6 +11,7 @@ from typing import (
 )
 
 from little_a2s.enums import _EnumReprMixin
+from little_a2s.errors import UnknownExtraDataFlagError, UnknownModPresenceError
 from little_a2s.reader import Reader, _ensure_eof
 
 if not TYPE_CHECKING:
@@ -82,7 +83,7 @@ class ExtraInfo:
 
         """
         if flag & ~0xF1:
-            raise ValueError(f"Unknown extra data flag bits: {flag:#x}")
+            raise UnknownExtraDataFlagError(flag)
 
         port = reader.read_ushort() if flag & 0x80 else None
         steam_id = reader.read_uint64() if flag & 0x10 else None
@@ -330,7 +331,7 @@ class ClientEventGoldsourceInfo(ClientEvent):
         elif mod_presence == 1:
             mod = GoldsourceMod.from_reader(reader)
         else:
-            raise ValueError(f"Unknown mod presence value: {mod_presence}")
+            raise UnknownModPresenceError(mod_presence)
 
         vac = VAC(reader.read_byte())
         bots = reader.read_byte()
