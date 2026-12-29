@@ -132,7 +132,9 @@ class PayloadError(ValueError, Error):
 
     This is raised by :class:`A2SClientProtocol` and propagated up to
     the :class:`A2S` and :class:`AsyncA2S` clients. Concrete subclasses
-    identify specific malformed-data failures.
+    identify specific malformed-data failures. Parsing errors usually mean
+    the game server sent data that does not match the A2S wire format.
+    See :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 0.6.0
 
@@ -163,6 +165,10 @@ class ChallengeError(Error):
 class NonPositiveResponseTotalError(PayloadError):
     """A multi-part response declared a non-positive total.
 
+    Raised by :meth:`MultiPartResponse.add` or
+    :meth:`MultiPartResponse.assemble` when the declared total is zero or
+    negative. See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -180,6 +186,10 @@ class NonPositiveResponseTotalError(PayloadError):
 
 class ResponseIDMismatchError(PayloadError):
     """A multi-part payload carried a different response ID.
+
+    Raised by :meth:`MultiPartResponse.add` when a later part declares an ID
+    that differs from the response being assembled.
+    See :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -203,6 +213,10 @@ class ResponseIDMismatchError(PayloadError):
 class ResponseTotalMismatchError(PayloadError):
     """A multi-part payload declared a different total part count.
 
+    Raised by :meth:`MultiPartResponse.add` when a later part declares a total
+    that differs from the response being assembled.
+    See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -224,6 +238,10 @@ class ResponseTotalMismatchError(PayloadError):
 
 class ResponsePartIndexRangeError(PayloadError):
     """A multi-part payload carried an out-of-range part index.
+
+    Raised by :meth:`MultiPartResponse.add` when the part index is not in the
+    half-open range ``0..total``. See :ref:`exception-troubleshooting` for
+    guidance.
 
     .. versionadded:: 1.0.0
 
@@ -247,6 +265,10 @@ class ResponsePartIndexRangeError(PayloadError):
 class DuplicateResponsePartError(PayloadError):
     """A multi-part response received the same part index twice.
 
+    Raised by :meth:`MultiPartResponse.add` when the response already contains
+    a payload for that part index. See :ref:`exception-troubleshooting` for
+    guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -264,6 +286,10 @@ class DuplicateResponsePartError(PayloadError):
 
 class CompressionMismatchError(PayloadError):
     """A multi-part payload declared unexpected compression metadata.
+
+    Raised by :meth:`MultiPartResponse.add` when a Source part's compression
+    metadata differs from the first part. See :ref:`exception-troubleshooting`
+    for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -287,6 +313,10 @@ class CompressionMismatchError(PayloadError):
 class PayloadIndicesOutOfRangeError(PayloadError):
     """A multi-part response contains out-of-range payload indices.
 
+    Raised by :meth:`MultiPartResponse.assemble` when stored payload keys are
+    not integers in ``0..total - 1``. See :ref:`exception-troubleshooting` for
+    guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -309,6 +339,10 @@ class PayloadIndicesOutOfRangeError(PayloadError):
 class DecompressionError(PayloadError):
     """A compressed multi-part payload could not be decompressed.
 
+    Raised by :meth:`MultiPartResponse.assemble` when bz2 decompression fails.
+    Inspect ``__cause__`` for the decompressor error.
+    See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -324,6 +358,10 @@ class DecompressionError(PayloadError):
 
 class PayloadSizeMismatchError(PayloadError):
     """A decompressed payload did not match its declared size.
+
+    Raised by :meth:`MultiPartResponse.assemble` when the decompressed length
+    differs from the size in the compression metadata.
+    See :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -347,6 +385,10 @@ class PayloadSizeMismatchError(PayloadError):
 class PayloadChecksumMismatchError(PayloadError):
     """A decompressed payload did not match its declared checksum.
 
+    Raised by :meth:`MultiPartResponse.assemble` when the decompressed CRC32
+    differs from the checksum in the compression metadata.
+    See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -369,6 +411,10 @@ class PayloadChecksumMismatchError(PayloadError):
 class IncompletePayloadError(PayloadError):
     """A payload ended before all expected data was read.
 
+    Raised by :meth:`A2SClientProtocol.receive_datagram` when a datagram or
+    parsed payload is truncated. Inspect ``__cause__`` for the underlying
+    :class:`EOFError`. See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -381,6 +427,11 @@ class IncompletePayloadError(PayloadError):
 class MalformedPayloadError(PayloadError):
     """A payload contained malformed data.
 
+    Raised by :meth:`A2SClientProtocol.receive_datagram` when payload parsing
+    fails or bytes remain after the payload. The message summarizes the
+    underlying cause, which is also available through ``__cause__``.
+    See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -392,6 +443,10 @@ class MalformedPayloadError(PayloadError):
 
 class PacketSizeMismatchError(PayloadError):
     """A multi-part packet size did not match the first packet.
+
+    Raised by :meth:`A2SClientProtocol.receive_datagram` when a later Source
+    part declares a different packet size from the first part.
+    See :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -415,6 +470,9 @@ class PacketSizeMismatchError(PayloadError):
 class UnknownPayloadHeaderError(PayloadError):
     """A payload started with an unknown header byte.
 
+    Raised while parsing a server payload whose selector byte does not match a
+    defined response type. See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -436,6 +494,11 @@ class UnknownPayloadHeaderError(PayloadError):
 class UnknownExtraDataFlagError(ValueError, Error):
     """An A2S_INFO response contained unknown extra data flag bits.
 
+    Raised by :meth:`ExtraInfo.from_reader` or top-level Source INFO parsing
+    when the EDF flag includes bits outside ``0xF1``. The server sent
+    unsupported extra data flags. See :ref:`exception-troubleshooting` for
+    guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -454,6 +517,10 @@ class UnknownExtraDataFlagError(ValueError, Error):
 class UnknownModPresenceError(ValueError, Error):
     """A Goldsource A2S_INFO response contained an unknown mod presence value.
 
+    Raised by :meth:`ClientEventGoldsourceInfo.from_reader` when the mod
+    presence byte is neither ``0`` nor ``1``. See
+    :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -469,11 +536,13 @@ class UnknownModPresenceError(ValueError, Error):
         self.value = value
 
 
-# Reader errors
-
-
 class UnknownEnumValueError(ValueError, Error):
     """An A2S payload contained an invalid enum value.
+
+    Raised by event parsers when a response field contains a byte that does not
+    match an enum member. :meth:`from_enum` builds the exception and expected
+    member list from an enum class. See :ref:`exception-troubleshooting` for
+    guidance.
 
     .. versionadded:: 1.0.0
 
@@ -497,7 +566,14 @@ class UnknownEnumValueError(ValueError, Error):
 
     @classmethod
     def from_enum(cls, enum_cls: type[Enum], value: int) -> Self:
-        """Build an exception from an enum class and invalid value."""
+        """Build an exception from an enum class and invalid value.
+
+        The enum class name becomes ``enum``, and the member names and values
+        are formatted into ``expected``.
+
+        .. versionadded:: 1.0.0
+
+        """
         return cls(
             enum_cls.__name__,
             value,
@@ -505,8 +581,15 @@ class UnknownEnumValueError(ValueError, Error):
         )
 
 
+# Reader errors
+
+
 class InvalidReaderInputError(TypeError, Error):
     """A Reader was given something that is not bytes-like or Readable.
+
+    Raised by :class:`Reader` when its input is not ``bytes``, ``bytearray``,
+    ``memoryview``, or a :class:`Readable`. This is a caller input error.
+    See :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -524,6 +607,11 @@ class InvalidReaderInputError(TypeError, Error):
 class ExpectedNullByteError(ValueError, Error):
     """A Reader expected a null byte but read another value.
 
+    Raised by :meth:`Reader.read_null` and parsers that expect a zero
+    separator. The server payload may be malformed, or a caller-supplied
+    stream may be misaligned. See :ref:`exception-troubleshooting` for
+    guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -539,6 +627,9 @@ class ExpectedNullByteError(ValueError, Error):
 
 class SeparatorTypeError(TypeError, Error):
     """A Reader separator was not an integer.
+
+    Raised by :meth:`Reader.read_until` when ``sep`` is not an integer. This is
+    a caller argument error. See :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -556,6 +647,10 @@ class SeparatorTypeError(TypeError, Error):
 class SeparatorRangeError(ValueError, Error):
     """A Reader separator was outside the byte range.
 
+    Raised by :meth:`Reader.read_until` when ``sep`` is outside ``0..255``.
+    This is a caller argument error. See :ref:`exception-troubleshooting` for
+    guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -571,6 +666,11 @@ class SeparatorRangeError(ValueError, Error):
 
 class UnexpectedTrailingDataError(ValueError, Error):
     """A terminal parser found unread bytes.
+
+    Raised by terminal payload parsers when bytes remain after the expected
+    fields. ``data`` holds the unread bytes, while the message only reports
+    their count. The server usually sent extra or unexpected bytes. See
+    :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -594,6 +694,9 @@ class UnexpectedTrailingDataError(ValueError, Error):
 class UnsupportedArma3VersionError(ValueError, Error):
     """An Arma 3 rules payload used an unsupported version.
 
+    Raised by :meth:`Arma3Rules.from_rules` when the version byte is not 2 or
+    3. See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -609,6 +712,9 @@ class UnsupportedArma3VersionError(ValueError, Error):
 
 class ChunkTotalMismatchError(ValueError, Error):
     """Arma 3 rules chunks disagreed on their total chunk count.
+
+    Raised during Arma 3 chunk assembly when two two-byte rule keys declare
+    different final counts. See :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -631,6 +737,9 @@ class ChunkTotalMismatchError(ValueError, Error):
 class DuplicateChunkError(ValueError, Error):
     """Arma 3 rules contained a duplicate chunk index.
 
+    Raised during Arma 3 chunk assembly when the same chunk index appears more
+    than once. See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -647,6 +756,9 @@ class DuplicateChunkError(ValueError, Error):
 class NoArma3ChunksError(ValueError, Error):
     """Arma 3 rules contained no valid chunks.
 
+    Raised during Arma 3 chunk assembly when no two-byte chunk entries are
+    present. See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -661,6 +773,11 @@ class NoArma3ChunksError(ValueError, Error):
 
 class MissingArma3ChunksError(ValueError, Error):
     """Arma 3 rules were missing expected chunk indices or had unexpected ones.
+
+    Raised during Arma 3 chunk assembly when the chunk index set does not
+    exactly match ``1..total``. ``missing`` lists expected indices that were
+    absent, and ``unexpected`` lists present indices outside that range. See
+    :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -677,7 +794,7 @@ class MissingArma3ChunksError(ValueError, Error):
         self,
         total: int,
         missing: Sequence[int],
-        unexpected: Sequence[int] = (),
+        unexpected: Sequence[int],
     ) -> None:
         """Initialize the exception."""
         self.total = total
@@ -699,6 +816,10 @@ class MissingArma3ChunksError(ValueError, Error):
 class IncompleteEscapeSequenceError(ValueError, Error):
     """Arma 3 rules ended in the middle of an escape sequence.
 
+    Raised during Arma 3 escape translation when a ``0x01`` escape byte is the
+    last byte of the data. ``offset`` is the byte offset where the escape
+    sequence starts. See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -714,6 +835,10 @@ class IncompleteEscapeSequenceError(ValueError, Error):
 
 class UnknownEscapeSequenceError(ValueError, Error):
     """Arma 3 rules contained an unknown escape sequence.
+
+    Raised during Arma 3 escape translation when the byte after ``0x01`` is not
+    ``0x01``, ``0x02``, or ``0x03``. ``offset`` is the byte offset where the
+    escape sequence starts. See :ref:`exception-troubleshooting` for guidance.
 
     .. versionadded:: 1.0.0
 
@@ -736,6 +861,10 @@ class UnknownEscapeSequenceError(ValueError, Error):
 class DifficultyRangeError(ValueError, Error):
     """An Arma 3 difficulty value was outside the 16-bit range.
 
+    Raised by :meth:`Arma3Difficulty.from_int` when the value is outside
+    ``0..65535``. This can come from a malformed server payload or invalid
+    caller input. See :ref:`exception-troubleshooting` for guidance.
+
     .. versionadded:: 1.0.0
 
     """
@@ -751,6 +880,10 @@ class DifficultyRangeError(ValueError, Error):
 
 class SteamIDLengthError(ValueError, Error):
     """An Arma 3 mod Steam ID length was outside the valid range.
+
+    Raised by :meth:`Arma3Mod.from_reader` when the low nibble of the mod
+    length byte is outside ``1..8``. See :ref:`exception-troubleshooting` for
+    guidance.
 
     .. versionadded:: 1.0.0
 

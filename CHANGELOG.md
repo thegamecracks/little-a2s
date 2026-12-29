@@ -7,6 +7,16 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Add `UnknownEnumValueError` for invalid enum values in parsed payloads, with the enum name, invalid value, and expected members.
+- Add context attributes to strict parsing exceptions: trailing bytes on `UnexpectedTrailingDataError`, missing and unexpected chunk indices on `MissingArma3ChunksError`, invalid indices on `PayloadIndicesOutOfRangeError`, and escape offsets on Arma 3 escape errors.
+
+### Changed
+
+- Include the affected response, field, and observed values in parsing exception messages, and include a summary of the underlying cause in `MalformedPayloadError` messages.
+- Document parsing exceptions and add troubleshooting guidance for malformed server responses.
+
 ## [1.0.0b1] - 2026-12-29
 
 > [!CAUTION]

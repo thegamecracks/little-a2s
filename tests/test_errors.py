@@ -267,7 +267,7 @@ EXCEPTION_CASES: list[
     ),
     (
         MissingArma3ChunksError,
-        (3, (2,)),
+        (3, (2,), ()),
         "Missing Arma 3 rule chunks: expected indices 1 through 3; missing 2",
         {"total": 3, "missing": (2,), "unexpected": ()},
         (ValueError, Error),
