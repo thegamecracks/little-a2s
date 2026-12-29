@@ -262,13 +262,13 @@ class InvalidReaderInputError(TypeError, Error):
 class ExpectedNullByteError(ValueError, Error):
     """A Reader expected a null byte but read another value."""
 
-    got: int
+    value: int
     """The unexpected byte value."""
 
-    def __init__(self, got: int) -> None:
+    def __init__(self, value: int) -> None:
         """Initialize the exception."""
-        super().__init__(f"Expected null byte, got {got!r}")
-        self.got = got
+        super().__init__(f"Expected null byte, got {value!r}")
+        self.value = value
 
 
 class SeparatorTypeError(TypeError, Error):

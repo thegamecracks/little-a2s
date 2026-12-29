@@ -192,7 +192,7 @@ EXCEPTION_CASES: list[
         ExpectedNullByteError,
         (1,),
         "Expected null byte, got 1",
-        {"got": 1},
+        {"value": 1},
         (ValueError, Error),
     ),
     (
