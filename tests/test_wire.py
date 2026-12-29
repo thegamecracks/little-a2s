@@ -580,44 +580,83 @@ def test_goldsource_info_parses_mod_record(
     )
 
 
-@pytest.mark.parametrize("server_type", [b"D", b"L", b"P"])
-def test_goldsource_info_rejects_uppercase_server_type(
+@pytest.mark.parametrize(
+    ("server_type", "expected_type"),
+    [
+        (b"d", ServerType.DEDICATED),
+        (b"D", ServerType.DEDICATED),
+        (b"l", ServerType.LISTEN),
+        (b"L", ServerType.LISTEN),
+        (b"p", ServerType.RELAY),
+        (b"P", ServerType.RELAY),
+    ],
+)
+def test_goldsource_info_accepts_uppercase_server_type(
     server_type: bytes,
+    expected_type: ServerType,
 ) -> None:
-    """Uppercase server type letters are not accepted by Goldsource INFO."""
+    """GoldSource INFO accepts uppercase server type letters like D, L, and P.
+
+    Legacy GoldSource servers send uppercase type bytes as documented by
+    Valve's obsolete GoldSource response table. The malformed-response corpus
+    reproduces ``D`` on nine Counter-Strike servers, so ASCII case folding maps
+    those bytes to the existing lowercase enum members.
+    """
     payload = goldsource_info_payload(server_type=server_type)
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventGoldsourceInfo.from_reader(Reader(payload)),
-    )
-
-
-@pytest.mark.parametrize("environment", [b"L", b"W", b"M", b"O"])
-def test_goldsource_info_rejects_uppercase_environment(
-    environment: bytes,
-) -> None:
-    """Uppercase environment letters are not accepted by Goldsource INFO."""
-    payload = goldsource_info_payload(environment=environment)
-    _expect_raises(
-        ValueError,
-        lambda: ClientEventGoldsourceInfo.from_reader(Reader(payload)),
-    )
+    event = ClientEventGoldsourceInfo.from_reader(Reader(payload))
+    assert event.type is expected_type
 
 
 @pytest.mark.parametrize(
-    ("payload", "enum"),
+    ("environment", "expected_environment"),
     [
-        (goldsource_info_payload(server_type=b"x"), "ServerType"),
-        (goldsource_info_payload(environment=b"x"), "Environment"),
-        (goldsource_info_payload(visibility=2), "Visibility"),
-        (goldsource_info_payload(vac=2), "VAC"),
+        (b"l", Environment.LINUX),
+        (b"L", Environment.LINUX),
+        (b"w", Environment.WINDOWS),
+        (b"W", Environment.WINDOWS),
+        (b"m", Environment.MACOS_M),
+        (b"M", Environment.MACOS_M),
+        (b"o", Environment.MACOS_O),
+        (b"O", Environment.MACOS_O),
     ],
 )
-def test_goldsource_info_rejects_unknown_enum_values(payload: bytes, enum: str) -> None:
-    """Unknown Goldsource INFO enum values are malformed."""
+def test_goldsource_info_accepts_uppercase_environment(
+    environment: bytes,
+    expected_environment: Environment,
+) -> None:
+    """GoldSource INFO accepts uppercase environment letters like L and W.
+
+    Valve's obsolete GoldSource response table documents uppercase environment
+    bytes, and the malformed-response corpus reproduces ``L`` on nine
+    Counter-Strike servers. ASCII case folding accepts uppercase equivalents
+    for every supported environment while mapping them to existing members.
+    """
+    payload = goldsource_info_payload(environment=environment)
+    event = ClientEventGoldsourceInfo.from_reader(Reader(payload))
+    assert event.environment is expected_environment
+
+
+@pytest.mark.parametrize(
+    ("payload", "enum", "value"),
+    [
+        (goldsource_info_payload(server_type=b"x"), "ServerType", ord("x")),
+        (goldsource_info_payload(server_type=b"X"), "ServerType", ord("X")),
+        (goldsource_info_payload(environment=b"x"), "Environment", ord("x")),
+        (goldsource_info_payload(environment=b"X"), "Environment", ord("X")),
+        (goldsource_info_payload(visibility=2), "Visibility", 2),
+        (goldsource_info_payload(vac=2), "VAC", 2),
+    ],
+)
+def test_goldsource_info_rejects_unknown_enum_values(
+    payload: bytes,
+    enum: str,
+    value: int,
+) -> None:
+    """Unknown Goldsource INFO enum values remain malformed after case folding."""
     with pytest.raises(UnknownEnumValueError) as exc_info:
         ClientEventGoldsourceInfo.from_reader(Reader(payload))
     assert exc_info.value.enum == enum
+    assert exc_info.value.value == value
 
 
 @pytest.mark.parametrize("mod_type", [2, 255])
@@ -789,14 +828,14 @@ def test_protocol_rejects_trailing_payload_bytes(payload: bytes) -> None:
     [
         b"\x49" + source_info_payload(extra=b"\x02"),
         b"\x49" + source_info_payload(visibility=2),
-        b"\x6d" + goldsource_info_payload(environment=b"L"),
+        b"\x6d" + goldsource_info_payload(environment=b"X"),
         b"\x6d" + goldsource_info_payload(mod_presence=2),
     ],
 )
 def test_protocol_rejects_invalid_payload_values_as_payload_error(
     payload: bytes,
 ) -> None:
-    """Invalid payload values raise PayloadError through the protocol interface."""
+    """Invalid payload values, including unknown uppercase enums, raise PayloadError."""
     protocol = A2SClientProtocol()
     _expect_raises(
         PayloadError,

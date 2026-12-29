@@ -17,6 +17,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Include the affected response, field, and observed values in parsing exception messages, and include a summary of the underlying cause in `MalformedPayloadError` messages.
 - Document parsing exceptions and add troubleshooting guidance for malformed server responses.
 
+### Fixed
+
+- Accept uppercase ASCII server type and environment bytes in Goldsource `A2S_INFO` responses, mapping them to the existing enum members while still rejecting unknown values.
+
 ## [1.0.0b1] - 2026-12-29
 
 > [!CAUTION]

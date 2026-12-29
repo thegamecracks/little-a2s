@@ -40,6 +40,24 @@ def _read_enum(reader: Reader, enum_cls: type[_EnumT]) -> _EnumT:
         raise UnknownEnumValueError.from_enum(enum_cls, value) from None
 
 
+def _read_ascii_case_insensitive_enum(reader: Reader, enum_cls: type[_EnumT]) -> _EnumT:
+    """Read a single-byte ASCII enum, folding uppercase letters to lowercase.
+
+    GoldSource legacy A2S_INFO servers send uppercase server type and
+    environment letters such as ``D`` (dedicated) and ``L`` (Linux). Valve's
+    obsolete GoldSource response table documents the uppercase form, and the
+    malformed-response corpus includes nine Counter-Strike servers sending it.
+    Fold only ASCII ``A``-``Z`` to ``a``-``z`` so other unknown bytes remain
+    invalid and report their original wire value.
+    """
+    value = reader.read_byte()
+    folded = value | 0x20 if ord("A") <= value <= ord("Z") else value
+    try:
+        return enum_cls(folded)
+    except ValueError:
+        raise UnknownEnumValueError.from_enum(enum_cls, value) from None
+
+
 # ClientEventInfo types
 class ServerType(_EnumReprMixin, IntEnum):
     """Indicates the type of server."""
@@ -424,7 +442,10 @@ class ClientEventGoldsourceInfo(ClientEvent):
         """Parse this class from a reader.
 
         Consumes a complete Goldsource INFO payload after the selector byte,
-        including an optional mod record.
+        including an optional mod record. Legacy GoldSource servers may send
+        uppercase ASCII server type and environment bytes (for example ``D``
+        and ``L``); those are folded to the existing lowercase enum values.
+        Other unknown enum bytes remain invalid.
 
         The reader must be at EOF afterward; trailing bytes are rejected.
 
@@ -441,8 +462,8 @@ class ClientEventGoldsourceInfo(ClientEvent):
         players = reader.read_byte()
         max_players = reader.read_byte()
         protocol = reader.read_byte()
-        server_type = _read_enum(reader, ServerType)
-        environment = _read_enum(reader, Environment)
+        server_type = _read_ascii_case_insensitive_enum(reader, ServerType)
+        environment = _read_ascii_case_insensitive_enum(reader, Environment)
         visibility = _read_enum(reader, Visibility)
         mod_presence = reader.read_byte()
         if mod_presence == 0:

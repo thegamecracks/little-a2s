@@ -69,7 +69,8 @@ Bits outside ``0xF1`` are malformed. A flag byte of ``0x00`` produces an
 
 Goldsource INFO payloads carry five cstrings (``address``, ``name``, ``map``,
 ``folder``, and ``game``), three ``uint8`` values (``players``, ``max_players``,
-and ``protocol``), single-byte lowercase ``type`` and ``environment``,
+and ``protocol``), single-byte ``type`` and ``environment`` (accepted
+case-insensitively because legacy servers send uppercase letters),
 ``visibility``, a mod presence byte (``0`` or ``1``), ``vac``, and ``bots``.
 When present, the mod record contains ``link`` and ``download_link`` cstrings,
 one null byte, ``version: uint32``, ``size: uint32``, ``type: uint8``, and
