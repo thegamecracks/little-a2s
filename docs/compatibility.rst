@@ -45,14 +45,9 @@ Game-specific behavior
        DDoS-protected anycast proxy that pad the ``A2S_PLAYER`` challenge with
        15 NUL bytes are rejected as malformed.
    * - ARK: Survival Evolved
-     - Strict rejection
-     - A player list whose declared count exceeds the complete records raises
-       :class:`IncompletePayloadError`. Standard responses are supported.
-   * - Myth of Empires
-     - Strict rejection
-     - A bare ``0x07`` response to ``A2S_PLAYER`` or ``A2S_RULES`` raises
-       :class:`IncompletePayloadError`. Query the Valve query port, not the
-       game port.
+     - Supported
+     - Standard ``A2S_INFO``, ``A2S_PLAYER``, and ``A2S_RULES`` responses
+       work normally.
    * - Arma Reforger
      - Not yet supported
      - ``A2S_PLAYER`` responses with undocumented 20-byte records and oversized
@@ -62,8 +57,9 @@ Game-specific behavior
        <https://github.com/thegamecracks/little-a2s/issues/1>`_.
 
 Unlisted Source and Goldsource games are expected to follow the standard
-protocol. Confirmed game-specific variations are added here as they are
-identified.
+protocol. If a query returns unexpected data or times out, check whether the
+game uses a separate query port rather than the game connection port. Confirmed
+game-specific variations are added here as they are identified.
 
 Malformed and unsupported responses
 -----------------------------------
