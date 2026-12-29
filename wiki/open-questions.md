@@ -16,8 +16,6 @@ None.
   un-adopted pending documented support in
   [little-a2s issue #1](https://github.com/thegamecracks/little-a2s/issues/1) →
   [Arma Reforger](games/reforger.md)
-- **Rust padded challenge:** which shared proxy emitted the identical padded
-  challenge frame? → [Rust](games/rust.md)
 
 ## Data
 

@@ -18,6 +18,7 @@ that game's clusters, taxonomy assignments, evidence, and fixer guidance.
 - [Arma Reforger](reforger.md): 20-byte player records and big-endian split
   framing strictly rejected, with rules captures resolved as misattributed
   continuation, all `game-specific`.
-- [Rust](rust.md): over-255 player lists fixed; padded challenges `malformed`.
+- [Rust](rust.md): over-255 player lists fixed; GMC proxy padded challenges
+  resolved as strict rejection.
 - [Team Fortress 2](tf2.md): nested multipart simple headers in players and
   rules, `little-a2s-gap`.

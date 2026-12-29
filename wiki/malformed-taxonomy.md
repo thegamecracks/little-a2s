@@ -92,7 +92,7 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
 | `reforger/players/002` | `game-specific` | `big-endian-split-header` | 9 | high | Resolved (strict rejection) |
 | `reforger/rules/001` | `game-specific` | `big-endian-split-header` | 9 | high | Resolved (misattributed continuation) |
 | `rust/players/001` | `game-specific` | `over-255-player-list` | 51 | high | Fixed in `6b58978` |
-| `rust/players/002` | `malformed` | `padded-challenge` | 4 | medium | Unresolved |
+| `rust/players/002` | `malformed` | `padded-challenge` | 4 | high | Resolved (strict rejection) |
 | `tf2/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 2 | high | Fixed in `994e7a8` |
 | `tf2/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 93 | high | Fixed in `994e7a8` |
 
@@ -134,9 +134,13 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
   truncated final record. A 2026-12-29 live re-query returned 1257 complete
   records using the sentinel; five artifact outliers end mid-record and still
   reject.
-- **Unresolved next:** `rust/players/002`. Its game page still carries the fixer
-  guidance and open question; no strict-rejection test has been added for it
-  yet.
+- **Resolved (strict rejection):** `rust/players/002` keeps strict rejection of
+  the 24-byte padded challenge frame, pinned by parser- and protocol-seam tests
+  in `646a420`. Reverse DNS identified all four servers as GMC Hosting (AS19186)
+  DDoS-protected anycast IPs, and a 2026-12-29 live query reproduced the padded
+  `A2S_PLAYER` challenge while the rules path returned a normal 9-byte
+  challenge.
+- No unresolved clusters remain; all 17 have dispositions.
 
 ## Fixer starting points
 
@@ -155,6 +159,6 @@ page carries the bytes, evidence, and fixer guidance behind its rows.
   documented and strictly rejected with tests. The expected solution is in
   issue #1's follow-up comment; keep unwrapped payload validation strict, and do
   not add a `0x72` rules parser because clean rules responses are standard.
-- `malformed` clusters should stay strictly rejected. Add parser-seam fixtures
-  asserting the documented rejection behavior and predictable exceptions;
-  `ark/players/001` and the MoE clusters now have parser/protocol seam coverage.
+- `malformed` clusters should stay strictly rejected. Parser- and protocol-seam
+  tests now pin `ark/players/001`, the MoE clusters, `reforger/players/001`,
+  `reforger/players/002`, and `rust/players/002`.

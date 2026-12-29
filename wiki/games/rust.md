@@ -9,7 +9,8 @@ little-a2s previously parsed 255 records and rejected the rest as trailing data;
 it now treats `0xFF` as an overflow sentinel and parses records until a clean
 EOF while requiring at least 255 complete records (fixed in `6b58978`). The
 small cluster is a single padded challenge frame (`0x41`, 4-byte challenge, then
-15 NUL bytes) returned by four servers that appear to share a query proxy.
+15 NUL bytes) returned by four servers behind GMC Hosting DDoS-protected anycast
+IPs; strict rejection is pinned by parser and protocol tests.
 
 | Bucket | Clusters | Cases |
 | --- | --- | --- |
@@ -86,7 +87,7 @@ small cluster is a single padded challenge frame (`0x41`, 4-byte challenge, then
 
 ### rust/players/002 (4 cases)
 
-**Status:** Unresolved.
+**Status:** Resolved (strict rejection).
 
 - Representative: server `11378166`, `Rusty Moose |EU Monthly|`.
   `uv run python -m utils.battlemetrics_a2s export-fixture rust/players/002` or
@@ -98,12 +99,23 @@ small cluster is a single padded challenge frame (`0x41`, 4-byte challenge, then
   That is selector `0x41` (challenge) with challenge `cfbfdabc`, padded with 15
   zero bytes. little-a2s `ClientEventChallenge.from_reader` reads the 4-byte
   challenge and rejects the trailing zeros.
-- Taxonomy: `malformed` / subclass: `padded-challenge` / confidence: `medium`
+- Taxonomy: `malformed` / subclass: `padded-challenge` / confidence: `high`
 - Evidence: The bytes show a plausible challenge value followed by 15 NUL bytes.
-  All four member servers return the exact same challenge value and padding, and
-  server `15328540` also returned a normal 9-byte `41 cfbfdabc` challenge for a
-  rules request, which suggests a shared query proxy/implementation returning a
-  padded challenge only on some responses rather than a Rust game format.
+  All four member servers return the exact same challenge value and padding.
+  Reverse DNS on 2026-12-29 mapped their IPs to GMC Hosting LLC (AS19186)
+  DDoS-protected London anycast hostnames: `205.178.168.204`
+  (`ddos-protected-ip-werewolf-london-anycast-2.0-gmchosting`),
+  `205.178.168.205`
+  (`ddos-protected-ip-rusty-moose-lon-anycast-2.0-gmchosting`),
+  `208.103.169.221`
+  (`ddos-protected-ip-rusty-moose-london-official-gmchosting`), and
+  `208.103.169.246` (`ddos-protected-ip-rustoria-london-official-gmchosting`).
+  Live queries on 2026-12-29 to query port `28015` reproduced the 24-byte padded
+  `A2S_PLAYER` challenge on all four. On `205.178.168.205:28015`, the rules path
+  returned a normal 9-byte `41 cfbfdabc` challenge and a normal 1345-byte rules
+  response after retry, while `A2S_PLAYER` retry with either the 4-byte
+  challenge or the full 19-byte padded payload timed out. This isolates the
+  padding to the GMC proxy's `A2S_PLAYER` path rather than a Rust game format.
   Standard client code reads only the 4-byte challenge payload:
   - python-a2s `a2s/a2s_sync.py`,
     <https://github.com/Yepoleb/python-a2s/blob/master/a2s/a2s_sync.py>, handles
@@ -119,12 +131,13 @@ small cluster is a single padded challenge frame (`0x41`, 4-byte challenge, then
     number, matching the open-source implementations above. No source documents
     15-byte NUL padding as part of the protocol.
 - Fixer guidance: Strict rejection is correct for this malformed padded packet;
-  no parser change is required. Add a regression test/fixture asserting the
-  24-byte challenge frame raises `UnexpectedTrailingDataError` with 15 trailing
-  zero bytes. If the project later chooses compatibility with these proxy
-  servers, narrow tolerance could accept all-zero trailing bytes on `0x41`
-  challenge frames (matching tolerant clients), but do not broaden trailing-data
-  acceptance for actual payloads.
+  no parser change is required. Parser- and protocol-seam tests in `646a420`
+  assert the 24-byte challenge frame raises `UnexpectedTrailingDataError` with
+  15 trailing zero bytes and leaves protocol challenge/events unchanged, while a
+  clean 9-byte challenge still updates state. If the project later chooses
+  compatibility with these proxy servers, narrow tolerance could accept all-zero
+  trailing bytes on `0x41` challenge frames (matching tolerant clients), but do
+  not broaden trailing-data acceptance for actual payloads.
 - Member cases: 4 cases: servers `11378166` (`Rusty Moose |EU Monthly|`),
   `15328540` (`WEREWOLF GAMING.CO 5x Solo/Duo/Trio|...`), `9594571`
   (`Rustoria.co - EU Long`), and `9611134` (`Rusty Moose |EU Mondays|`). No
@@ -133,13 +146,14 @@ small cluster is a single padded challenge frame (`0x41`, 4-byte challenge, then
 ## Dispositions
 
 ```json
-{"clusters": {"rust/players/001": {"taxonomy": "game-specific", "subclass": "over-255-player-list", "confidence": "high", "notes": "Rust A2S_PLAYER sends count byte 0xFF as an overflow sentinel and appends 262-2231 standard player records with index 0. Resolved in 6b58978: ClientEventPlayers.from_reader parses records until clean EOF for count 0xFF, requires at least 255 complete records, preserves repeated indices, and rejects partial final records; count < 0xFF keeps exact-count strict-EOF parsing. A 2026-12-29 live query of 1002256 returned 1257 complete records. 5 cases (33856379, 18651201, 39283374, 20942373, 20943634) end mid-record at 7000-byte datagrams and still reject."}, "rust/players/002": {"taxonomy": "malformed", "subclass": "padded-challenge", "confidence": "medium", "notes": "Four servers (sharing fixed challenge cfbfdabc, likely a query proxy) return 0x41 + 4-byte challenge + 15 NUL padding bytes. Standard clients read only the 4-byte challenge. Strict rejection is correct; add fixture/regression test for the 24-byte padded challenge. Only add narrow tolerance if proxy compatibility is explicitly desired."}}}
+{"clusters": {"rust/players/001": {"taxonomy": "game-specific", "subclass": "over-255-player-list", "confidence": "high", "notes": "Rust A2S_PLAYER sends count byte 0xFF as an overflow sentinel and appends 262-2231 standard player records with index 0. Resolved in 6b58978: ClientEventPlayers.from_reader parses records until clean EOF for count 0xFF, requires at least 255 complete records, preserves repeated indices, and rejects partial final records; count < 0xFF keeps exact-count strict-EOF parsing. A 2026-12-29 live query of 1002256 returned 1257 complete records. 5 cases (33856379, 18651201, 39283374, 20942373, 20943634) end mid-record at 7000-byte datagrams and still reject."}, "rust/players/002": {"taxonomy": "malformed", "subclass": "padded-challenge", "confidence": "high", "notes": "Four Rust servers behind GMC Hosting LLC (AS19186) DDoS-protected anycast IPs return 0x41 + challenge cfbfdabc + 15 NUL padding bytes to A2S_PLAYER. Reverse DNS identifies the GMC anycast proxy, and a 2026-12-29 live query reproduced the padded frame on all four while the rules path returned a normal 9-byte challenge. Standard clients read only the 4-byte challenge. Strict rejection is pinned by parser- and protocol-seam tests in 646a420; only add narrow all-zero trailing tolerance if proxy compatibility is explicitly desired."}}}
 ```
 
 ## Open questions
 
-- The exact identity of the shared query proxy or implementation behind the four
-  24-byte padded challenge frames is unconfirmed; no live re-queries were sent.
+- Why the GMC Hosting proxy pads only its `A2S_PLAYER` challenge with 15 NUL
+  bytes and times out after the client retries with that challenge is unknown;
+  the same servers' rules path returns a normal 9-byte challenge.
 - The five 7000-byte truncated player datagrams may reflect a shared
   server/proxy capture size limit, but their primary classification follows the
   same count-overflow cluster.
