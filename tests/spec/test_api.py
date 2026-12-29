@@ -932,6 +932,7 @@ def test_client_event_rules_mapping_protocol_and_decode() -> None:
     assert event[b"name"] == b"value"
     assert b"name" in event
     assert dict(event.items()) == {b"name": b"value", b"numeric": b"42"}
+    assert set(event.values()) == {b"value", b"42"}
     assert event.decode() == {"name": "value", "numeric": "42"}
     assert isinstance(event.decode(), dict)
 
