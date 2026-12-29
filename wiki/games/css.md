@@ -22,6 +22,8 @@ the same prefix.
 
 ### css/players/001 (1 case)
 
+**Status:** Fixed in `994e7a8`.
+
 - Representative: server `36758921`,
   `G.3.X // NSBR DEATHMATCH Feliz Natal! *<|:-)`,
   `uv run python -m utils.battlemetrics_a2s show 36758921 --game css --request players`
@@ -63,6 +65,8 @@ the same prefix.
 - Member cases: `css/36758921/players` only (server `36758921`). No outliers.
 
 ### css/rules/001 (12 cases)
+
+**Status:** Fixed in `994e7a8`.
 
 - Representative: server `17170710`, `▄▀▄***ЧЕСТНЫЙ СЕРВЕР***`,
   `uv run python -m utils.battlemetrics_a2s show 17170710 --game css --request rules`

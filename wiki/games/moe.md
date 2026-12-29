@@ -20,6 +20,8 @@ All 78 MoE servers in the local artifact also timed out on `A2S_INFO`.
 
 ### moe/players/001 (36 cases)
 
+**Status:** Unresolved.
+
 - Representative: server `26653504`, `moegame-hk-world-18-815`.
   `uv run python -m utils.battlemetrics_a2s export-fixture moe/players/001` or
   `uv run python -m utils.battlemetrics_a2s show 26653504 --game moe --request players`.
@@ -60,6 +62,8 @@ All 78 MoE servers in the local artifact also timed out on `A2S_INFO`.
   out). No case-specific wire outliers.
 
 ### moe/rules/001 (33 cases)
+
+**Status:** Unresolved.
 
 - Representative: server `26653504`, `moegame-hk-world-18-815`.
   `uv run python -m utils.battlemetrics_a2s export-fixture moe/rules/001` or

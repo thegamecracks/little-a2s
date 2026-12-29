@@ -76,25 +76,40 @@ The corpus resolves to 17 clusters across 9 games: 311 `little-a2s-gap` cases,
 70 `game-specific` cases, 74 `malformed` cases, and 0 `unknown` cases. Each game
 page carries the bytes, evidence, and fixer guidance behind its rows.
 
-| Cluster | Bucket | Subclass | Cases | Confidence |
-| --- | --- | --- | ---: | --- |
-| `ark/players/001` | `malformed` | `truncated-player-list` | 1 | high |
-| `cs/info/001` | `little-a2s-gap` | `goldsource-uppercase-info-enums` | 9 | high |
-| `cs/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 77 | high |
-| `css/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 1 | high |
-| `css/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 12 | high |
-| `gmod/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 31 | high |
-| `gmod/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 85 | high |
-| `insurgency/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 1 | high |
-| `moe/players/001` | `malformed` | `single-byte-0x07-response` | 36 | medium |
-| `moe/rules/001` | `malformed` | `single-byte-0x07-response` | 33 | medium |
-| `reforger/players/001` | `game-specific` | `player-record-extra-field` | 1 | medium |
-| `reforger/players/002` | `game-specific` | `big-endian-split-header` | 9 | high |
-| `reforger/rules/001` | `game-specific` | `big-endian-split-header` | 9 | high |
-| `rust/players/001` | `game-specific` | `over-255-player-list` | 51 | high |
-| `rust/players/002` | `malformed` | `padded-challenge` | 4 | medium |
-| `tf2/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 2 | high |
-| `tf2/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 93 | high |
+| Cluster | Bucket | Subclass | Cases | Confidence | Status |
+| --- | --- | --- | ---: | --- | --- |
+| `ark/players/001` | `malformed` | `truncated-player-list` | 1 | high | Unresolved |
+| `cs/info/001` | `little-a2s-gap` | `goldsource-uppercase-info-enums` | 9 | high | Fixed in `942a838` |
+| `cs/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 77 | high | Fixed in `994e7a8` |
+| `css/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 1 | high | Fixed in `994e7a8` |
+| `css/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 12 | high | Fixed in `994e7a8` |
+| `gmod/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 31 | high | Fixed in `994e7a8` |
+| `gmod/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 85 | high | Fixed in `994e7a8` |
+| `insurgency/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 1 | high | Fixed in `994e7a8` |
+| `moe/players/001` | `malformed` | `single-byte-0x07-response` | 36 | medium | Unresolved |
+| `moe/rules/001` | `malformed` | `single-byte-0x07-response` | 33 | medium | Unresolved |
+| `reforger/players/001` | `game-specific` | `player-record-extra-field` | 1 | medium | Unresolved |
+| `reforger/players/002` | `game-specific` | `big-endian-split-header` | 9 | high | Unresolved |
+| `reforger/rules/001` | `game-specific` | `big-endian-split-header` | 9 | high | Unresolved |
+| `rust/players/001` | `game-specific` | `over-255-player-list` | 51 | high | Unresolved |
+| `rust/players/002` | `malformed` | `padded-challenge` | 4 | medium | Unresolved |
+| `tf2/players/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 2 | high | Fixed in `994e7a8` |
+| `tf2/rules/001` | `little-a2s-gap` | `multipart-nested-simple-header` | 93 | high | Fixed in `994e7a8` |
+
+## Fixer progress
+
+- **Fixed in `942a838`:** `cs/info/001` accepts uppercase Goldsource INFO
+  server-type and environment bytes with parser-seam and protocol tests.
+- **Fixed in `994e7a8`:** all eight `multipart-nested-simple-header` clusters
+  (`cs/rules/001`, `css/players/001`, `css/rules/001`, `gmod/players/001`,
+  `gmod/rules/001`, `insurgency/players/001`, `tf2/players/001`, and
+  `tf2/rules/001`) unwrap one nested simple header after multipart assembly and
+  decompression, with Source and Goldsource protocol-seam coverage.
+- **Unresolved next:** `ark/players/001`, `moe/players/001`, `moe/rules/001`,
+  `reforger/players/001`, `reforger/players/002`, `reforger/rules/001`,
+  `rust/players/001`, and `rust/players/002`. Their game pages still carry the
+  fixer guidance and open questions; no implementation or strict-rejection test
+  changes have been made for them yet.
 
 ## Fixer starting points
 

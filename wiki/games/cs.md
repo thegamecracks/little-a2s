@@ -23,6 +23,8 @@ the 77 servers in `cs/rules/001`.
 
 ### cs/info/001 (9 cases)
 
+**Status:** Fixed in `942a838`.
+
 - Representative: server id `31299915`, name `NEW SERVER IP 5.231.120.14:27015`.
   Commands:
   `uv run python -m utils.battlemetrics_a2s export-fixture cs/info/001` and
@@ -70,6 +72,8 @@ the 77 servers in `cs/rules/001`.
   `cs/rules/001`; there are no case-specific outliers.
 
 ### cs/rules/001 (77 cases)
+
+**Status:** Fixed in `994e7a8`.
 
 - Representative: server id `12689292`, name
   `> SECTOR > DEATHMATCH International`. Commands:
@@ -119,6 +123,5 @@ the 77 servers in `cs/rules/001`.
 
 ## Open questions
 
-- Only GoldSource multipart `A2S_RULES` responses are in this corpus. Whether
-  other GoldSource multipart response types can also carry the nested header is
-  not observed here; a general multipart-prefix fix would cover them if seen.
+- None for the fixed clusters. The generic multipart fix applies to every
+  GoldSource response type if the nested header is seen there too.

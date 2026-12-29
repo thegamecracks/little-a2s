@@ -12,6 +12,8 @@ otherwise a complete, valid 39-player `A2S_PLAYER` payload.
 
 ### insurgency/players/001 (1 case)
 
+**Status:** Fixed in `994e7a8`.
+
 - Representative: server `16531810`,
   `EU-RU| International Gaming League - PVP48 | Rank Match`
   - `show 16531810 --game insurgency --request players`
@@ -63,5 +65,6 @@ otherwise a complete, valid 39-player `A2S_PLAYER` payload.
 
 ## Open questions
 
-- How broadly other Source games emit the inner `ffffffff` prefix on multipart
-  payloads; current evidence covers Insurgency and Arma Reforger.
+- None for the fixed cluster. Evidence covers the inner `ffffffff` prefix across
+  multiple Source and Goldsource games in the corpus, and the generic multipart
+  fix handles them together.

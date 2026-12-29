@@ -21,6 +21,8 @@ corroborated Source framing quirk.
 
 ### gmod/players/001 (31 cases)
 
+**Status:** Fixed in `994e7a8`.
+
 - Representative: server `22462495`, "►Civil Networks ▌SCP UK ▌C.I. ▌Custom
   ▌Breach Queue�";
   `uv run python -m utils.battlemetrics_a2s export-fixture gmod/players/001`
@@ -66,6 +68,8 @@ corroborated Source framing quirk.
 
 ### gmod/rules/001 (85 cases)
 
+**Status:** Fixed in `994e7a8`.
+
 - Representative: server `14057181`, "yufu.su • Demon Slayer #1 •
   discord.gg/yufu";
   `uv run python -m utils.battlemetrics_a2s export-fixture gmod/rules/001` (also
@@ -107,7 +111,5 @@ corroborated Source framing quirk.
 
 ## Open questions
 
-- The same structural signature appears for other Source games in the local
-  corpus, so the shared fix should be validated across those game pages rather
-  than implemented as a GMod-specific branch. No live server re-queries were
-  performed.
+- None for the fixed clusters. The shared fix is covered by corpus-driven Source
+  and Goldsource tests rather than a GMod-specific branch.

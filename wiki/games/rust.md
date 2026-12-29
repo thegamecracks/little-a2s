@@ -20,6 +20,8 @@ NUL bytes) returned by four servers that appear to share a query proxy.
 
 ### rust/players/001 (51 cases)
 
+**Status:** Unresolved.
+
 - Representative: server `1002256`, `Rustafied.com - EU Friday`.
   `uv run python -m utils.battlemetrics_a2s export-fixture rust/players/001` or
   `uv run python -m utils.battlemetrics_a2s show 1002256 --game rust --request players`.
@@ -73,6 +75,8 @@ NUL bytes) returned by four servers that appear to share a query proxy.
   truncated final record.
 
 ### rust/players/002 (4 cases)
+
+**Status:** Unresolved.
 
 - Representative: server `11378166`, `Rusty Moose |EU Monthly|`.
   `uv run python -m utils.battlemetrics_a2s export-fixture rust/players/002` or

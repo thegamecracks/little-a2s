@@ -12,6 +12,8 @@ inconsistencies and Epic/Steam crossplay omissions are plausible contributors.
 
 ### ark/players/001 (1 case)
 
+**Status:** Unresolved.
+
 - Representative: server `39620417`,
   `ArkSky x7 EPIC/STEAM [EU/EN/RU] NOMODS Gen2`
   - `show 39620417 --game ark --request players`

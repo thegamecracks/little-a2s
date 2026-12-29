@@ -18,6 +18,8 @@ strip the duplicate header.
 
 ### tf2/players/001 (2 cases)
 
+**Status:** Fixed in `994e7a8`.
+
 - Representative: server `33823286`,
   `[US] Bangerz.TF Engineer Fortress || 36 HUMANS MAX`.
   `uv run python -m utils.battlemetrics_a2s export-fixture tf2/players/001` or
@@ -62,6 +64,8 @@ strip the duplicate header.
   reassemble to valid players payloads after stripping.
 
 ### tf2/rules/001 (93 cases)
+
+**Status:** Fixed in `994e7a8`.
 
 - Representative: server `13239468`, `-EotL- Payload Extreme 5.0 | NO ADS`.
   `uv run python -m utils.battlemetrics_a2s export-fixture tf2/rules/001` or

@@ -26,6 +26,8 @@ observed directly but its meaning is not documented.
 
 ### reforger/players/001 (1 case)
 
+**Status:** Unresolved.
+
 - Representative: server `32661676`,
   `[LATAMSQUAD] VANILLA OFICIAL | Conflict Everon | Discord.gg/latamsquad`;
   `uv run python -m utils.battlemetrics_a2s export-fixture reforger/players/001`
@@ -63,6 +65,8 @@ observed directly but its meaning is not documented.
   variant.
 
 ### reforger/players/002 (9 cases)
+
+**Status:** Unresolved.
 
 - Representative: server `31450723`,
   `#1 EXD.gg » 1PP | New Player Friendly | EU | Vanilla | Discord.exd.gg`;
@@ -115,6 +119,8 @@ observed directly but its meaning is not documented.
   `reforger/rules/001`.
 
 ### reforger/rules/001 (9 cases)
+
+**Status:** Unresolved.
 
 - Representative: server `31450723`,
   `#1 EXD.gg » 1PP | New Player Friendly | EU | Vanilla | Discord.exd.gg`;
