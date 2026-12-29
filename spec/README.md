@@ -177,7 +177,7 @@ Closed enum fields reject unknown wire values with `PayloadError`; unknown
 Each concrete exception subclasses the general exception type it refines
 (`Error`, `PayloadError`, the previously raised standard exception, or both).
 Its formatted message is available as `str(exc)` and as the sole element of
-`exc.args`; contextual values are exposed as read-only attributes.
+`exc.args`; contextual values are exposed as public attributes.
 
 **API-008:** Malformed data encountered by a protocol or client MUST raise a
 `PayloadError`. Low-level `EOFError` or `ValueError` from internal parsing MUST

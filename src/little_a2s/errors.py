@@ -1,7 +1,5 @@
 """Exceptions raised by little-a2s."""
 
-from typing import ClassVar, Self
-
 
 class Error(Exception):
     """The base class for A2S exceptions.
@@ -10,14 +8,12 @@ class Error(Exception):
 
     """
 
-
-class _StructuredError(Error):
-    """Base class for exceptions that rebuild from public field values."""
-
-    _fields: ClassVar[tuple[str, ...]] = ()
-
-    def __reduce__(self) -> tuple[type[Self], tuple[object, ...]]:
-        return type(self), tuple(getattr(self, name) for name in self._fields)
+    def __reduce__(self) -> str | tuple[object, ...]:
+        """Rebuild exceptions with public fields from those field values."""
+        fields = type(self).__annotations__
+        if not fields:
+            return super().__reduce__()
+        return type(self), tuple(getattr(self, name) for name in fields)
 
 
 class PayloadError(ValueError, Error):
@@ -48,703 +44,553 @@ class ChallengeError(Error):
 # Protocol errors
 
 
-class NonPositiveResponseTotalError(PayloadError, _StructuredError):
+class NonPositiveResponseTotalError(PayloadError):
     """A multi-part response declared a non-positive total."""
 
-    _fields = ("total",)
+    total: int
+    """The invalid total."""
 
     def __init__(self, total: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected positive total, got {total!r}")
-        self._total = total
-
-    @property
-    def total(self) -> int:
-        """The invalid total."""
-        return self._total
+        self.total = total
 
 
-class ResponseIDMismatchError(PayloadError, _StructuredError):
+class ResponseIDMismatchError(PayloadError):
     """A multi-part payload carried a different response ID."""
 
-    _fields = ("expected_id", "actual_id")
+    expected_id: int
+    """The expected response ID."""
+    actual_id: int
+    """The received response ID."""
 
     def __init__(self, expected_id: int, actual_id: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected ID {expected_id!r}, got {actual_id!r}")
-        self._expected_id = expected_id
-        self._actual_id = actual_id
-
-    @property
-    def expected_id(self) -> int:
-        """The expected response ID."""
-        return self._expected_id
-
-    @property
-    def actual_id(self) -> int:
-        """The received response ID."""
-        return self._actual_id
+        self.expected_id = expected_id
+        self.actual_id = actual_id
 
 
-class ResponseTotalMismatchError(PayloadError, _StructuredError):
+class ResponseTotalMismatchError(PayloadError):
     """A multi-part payload declared a different total part count."""
 
-    _fields = ("expected_total", "actual_total")
+    expected_total: int
+    """The expected total part count."""
+    actual_total: int
+    """The received total part count."""
 
     def __init__(self, expected_total: int, actual_total: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected total {expected_total!r}, got {actual_total!r}")
-        self._expected_total = expected_total
-        self._actual_total = actual_total
-
-    @property
-    def expected_total(self) -> int:
-        """The expected total part count."""
-        return self._expected_total
-
-    @property
-    def actual_total(self) -> int:
-        """The received total part count."""
-        return self._actual_total
+        self.expected_total = expected_total
+        self.actual_total = actual_total
 
 
-class ResponsePartIndexRangeError(PayloadError, _StructuredError):
+class ResponsePartIndexRangeError(PayloadError):
     """A multi-part payload carried an out-of-range part index."""
 
-    _fields = ("total", "current")
+    total: int
+    """The total number of parts."""
+    current: int
+    """The invalid part index."""
 
     def __init__(self, total: int, current: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected current in range [0, {total!r}), got {current!r}")
-        self._total = total
-        self._current = current
-
-    @property
-    def total(self) -> int:
-        """The total number of parts."""
-        return self._total
-
-    @property
-    def current(self) -> int:
-        """The invalid part index."""
-        return self._current
+        self.total = total
+        self.current = current
 
 
-class DuplicateResponsePartError(PayloadError, _StructuredError):
+class DuplicateResponsePartError(PayloadError):
     """A multi-part response received the same part index twice."""
 
-    _fields = ("current",)
+    current: int
+    """The duplicated part index."""
 
     def __init__(self, current: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Duplicate current index {current!r}")
-        self._current = current
-
-    @property
-    def current(self) -> int:
-        """The duplicated part index."""
-        return self._current
+        self.current = current
 
 
-class CompressionMismatchError(PayloadError, _StructuredError):
+class CompressionMismatchError(PayloadError):
     """A multi-part payload declared unexpected compression metadata."""
 
-    _fields = ("expected", "actual")
+    expected: object
+    """The expected compression metadata."""
+    actual: object
+    """The received compression metadata."""
 
     def __init__(self, expected: object, actual: object) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected compression {expected!r}, got {actual!r}")
-        self._expected = expected
-        self._actual = actual
-
-    @property
-    def expected(self) -> object:
-        """The expected compression metadata."""
-        return self._expected
-
-    @property
-    def actual(self) -> object:
-        """The received compression metadata."""
-        return self._actual
+        self.expected = expected
+        self.actual = actual
 
 
-class PayloadIndicesOutOfRangeError(PayloadError, _StructuredError):
+class PayloadIndicesOutOfRangeError(PayloadError):
     """A multi-part response contains out-of-range payload indices."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Payload indices out of range") -> None:
         """Initialize the exception."""
-        super().__init__("Payload indices out of range")
+        super().__init__(message)
 
 
-class DecompressionError(PayloadError, _StructuredError):
+class DecompressionError(PayloadError):
     """A compressed multi-part payload could not be decompressed."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Failed to decompress bz2 payload") -> None:
         """Initialize the exception."""
-        super().__init__("Failed to decompress bz2 payload")
+        super().__init__(message)
 
 
-class PayloadSizeMismatchError(PayloadError, _StructuredError):
+class PayloadSizeMismatchError(PayloadError):
     """A decompressed payload did not match its declared size."""
 
-    _fields = ("expected_size", "actual_size")
+    expected_size: int
+    """The declared payload size."""
+    actual_size: int
+    """The actual decompressed payload size."""
 
     def __init__(self, expected_size: int, actual_size: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected payload size {expected_size}, got {actual_size}")
-        self._expected_size = expected_size
-        self._actual_size = actual_size
-
-    @property
-    def expected_size(self) -> int:
-        """The declared payload size."""
-        return self._expected_size
-
-    @property
-    def actual_size(self) -> int:
-        """The actual decompressed payload size."""
-        return self._actual_size
+        self.expected_size = expected_size
+        self.actual_size = actual_size
 
 
-class PayloadChecksumMismatchError(PayloadError, _StructuredError):
+class PayloadChecksumMismatchError(PayloadError):
     """A decompressed payload did not match its declared checksum."""
 
-    _fields = ("expected", "actual")
+    expected: int
+    """The declared payload checksum."""
+    actual: int
+    """The actual decompressed payload checksum."""
 
     def __init__(self, expected: int, actual: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected checksum {expected:X}, got {actual:X}")
-        self._expected = expected
-        self._actual = actual
-
-    @property
-    def expected(self) -> int:
-        """The declared payload checksum."""
-        return self._expected
-
-    @property
-    def actual(self) -> int:
-        """The actual decompressed payload checksum."""
-        return self._actual
+        self.expected = expected
+        self.actual = actual
 
 
-class IncompletePayloadError(PayloadError, _StructuredError):
+class IncompletePayloadError(PayloadError):
     """A payload ended before all expected data was read."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Received incomplete data") -> None:
         """Initialize the exception."""
-        super().__init__("Received incomplete data")
+        super().__init__(message)
 
 
-class MalformedPayloadError(PayloadError, _StructuredError):
+class MalformedPayloadError(PayloadError):
     """A payload contained malformed data."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Received malformed data") -> None:
         """Initialize the exception."""
-        super().__init__("Received malformed data")
+        super().__init__(message)
 
 
-class PacketSizeMismatchError(PayloadError, _StructuredError):
+class PacketSizeMismatchError(PayloadError):
     """A multi-part packet size did not match the first packet."""
 
-    _fields = ("expected_size", "actual_size")
+    expected_size: int | None
+    """The expected packet size."""
+    actual_size: int
+    """The received packet size."""
 
     def __init__(self, expected_size: int | None, actual_size: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected packet size {expected_size!r}, got {actual_size!r}")
-        self._expected_size = expected_size
-        self._actual_size = actual_size
-
-    @property
-    def expected_size(self) -> int | None:
-        """The expected packet size."""
-        return self._expected_size
-
-    @property
-    def actual_size(self) -> int:
-        """The received packet size."""
-        return self._actual_size
+        self.expected_size = expected_size
+        self.actual_size = actual_size
 
 
-class UnknownPayloadHeaderError(PayloadError, _StructuredError):
+class UnknownPayloadHeaderError(PayloadError):
     """A payload started with an unknown header byte."""
 
-    _fields = ("header",)
+    header: int
+    """The unknown payload header byte."""
 
     def __init__(self, header: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Unknown payload header type {header:X}")
-        self._header = header
-
-    @property
-    def header(self) -> int:
-        """The unknown payload header byte."""
-        return self._header
+        self.header = header
 
 
 # Event parsing errors
 
 
-class UnknownExtraDataFlagError(ValueError, _StructuredError):
+class UnknownExtraDataFlagError(ValueError, Error):
     """An A2S_INFO response contained unknown extra data flag bits."""
 
-    _fields = ("flag",)
+    flag: int
+    """The invalid extra data flag bits."""
 
     def __init__(self, flag: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Unknown extra data flag bits: {flag:#x}")
-        self._flag = flag
-
-    @property
-    def flag(self) -> int:
-        """The invalid extra data flag bits."""
-        return self._flag
+        self.flag = flag
 
 
-class UnknownModPresenceError(ValueError, _StructuredError):
+class UnknownModPresenceError(ValueError, Error):
     """A Goldsource A2S_INFO response contained an unknown mod presence value."""
 
-    _fields = ("value",)
+    value: int
+    """The unknown mod presence value."""
 
     def __init__(self, value: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Unknown mod presence value: {value}")
-        self._value = value
-
-    @property
-    def value(self) -> int:
-        """The unknown mod presence value."""
-        return self._value
+        self.value = value
 
 
 # Reader errors
 
 
-class InvalidReaderInputError(TypeError, _StructuredError):
+class InvalidReaderInputError(TypeError, Error):
     """A Reader was given something that is not bytes-like or Readable."""
 
-    _fields = ("input_type",)
+    input_type: str
+    """The type name of the invalid input."""
 
     def __init__(self, input_type: str) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected bytes-like or Readable, got {input_type}")
-        self._input_type = input_type
-
-    @property
-    def input_type(self) -> str:
-        """The type name of the invalid input."""
-        return self._input_type
+        self.input_type = input_type
 
 
-class ExpectedNullByteError(ValueError, _StructuredError):
+class ExpectedNullByteError(ValueError, Error):
     """A Reader expected a null byte but read another value."""
 
-    _fields = ("got",)
+    got: int
+    """The unexpected byte value."""
 
     def __init__(self, got: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected null byte, got {got!r}")
-        self._got = got
-
-    @property
-    def got(self) -> int:
-        """The unexpected byte value."""
-        return self._got
+        self.got = got
 
 
-class SeparatorTypeError(TypeError, _StructuredError):
+class SeparatorTypeError(TypeError, Error):
     """A Reader separator was not an integer."""
 
-    _fields = ("sep_type",)
+    sep_type: str
+    """The type name of the invalid separator."""
 
     def __init__(self, sep_type: str) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected integer sep, got {sep_type}")
-        self._sep_type = sep_type
-
-    @property
-    def sep_type(self) -> str:
-        """The type name of the invalid separator."""
-        return self._sep_type
+        self.sep_type = sep_type
 
 
-class SeparatorRangeError(ValueError, _StructuredError):
+class SeparatorRangeError(ValueError, Error):
     """A Reader separator was outside the byte range."""
 
-    _fields = ("sep",)
+    sep: int
+    """The invalid separator value."""
 
     def __init__(self, sep: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected sep in range [0, 255], got {sep!r}")
-        self._sep = sep
-
-    @property
-    def sep(self) -> int:
-        """The invalid separator value."""
-        return self._sep
+        self.sep = sep
 
 
-class UnexpectedTrailingDataError(ValueError, _StructuredError):
+class UnexpectedTrailingDataError(ValueError, Error):
     """A terminal parser found unread bytes."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Unexpected trailing data") -> None:
         """Initialize the exception."""
-        super().__init__("Unexpected trailing data")
+        super().__init__(message)
 
 
 # Arma 3 parsing errors
 
 
-class UnsupportedArma3VersionError(ValueError, _StructuredError):
+class UnsupportedArma3VersionError(ValueError, Error):
     """An Arma 3 rules payload used an unsupported version."""
 
-    _fields = ("version",)
+    version: int
+    """The unsupported rules version."""
 
     def __init__(self, version: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Unsupported Arma 3 rules version: {version}")
-        self._version = version
-
-    @property
-    def version(self) -> int:
-        """The unsupported rules version."""
-        return self._version
+        self.version = version
 
 
-class ChunkTotalMismatchError(ValueError, _StructuredError):
+class ChunkTotalMismatchError(ValueError, Error):
     """Arma 3 rules chunks disagreed on their total chunk count."""
 
-    _fields = ("expected_total", "actual_total")
+    expected_total: int
+    """The expected total chunk count."""
+    actual_total: int
+    """The received total chunk count."""
 
     def __init__(self, expected_total: int, actual_total: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected total {expected_total}, got {actual_total}")
-        self._expected_total = expected_total
-        self._actual_total = actual_total
-
-    @property
-    def expected_total(self) -> int:
-        """The expected total chunk count."""
-        return self._expected_total
-
-    @property
-    def actual_total(self) -> int:
-        """The received total chunk count."""
-        return self._actual_total
+        self.expected_total = expected_total
+        self.actual_total = actual_total
 
 
-class DuplicateChunkError(ValueError, _StructuredError):
+class DuplicateChunkError(ValueError, Error):
     """Arma 3 rules contained a duplicate chunk index."""
 
-    _fields = ("index",)
+    index: int
+    """The duplicated chunk index."""
 
     def __init__(self, index: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Duplicate chunk index {index}")
-        self._index = index
-
-    @property
-    def index(self) -> int:
-        """The duplicated chunk index."""
-        return self._index
+        self.index = index
 
 
-class NoArma3ChunksError(ValueError, _StructuredError):
+class NoArma3ChunksError(ValueError, Error):
     """Arma 3 rules contained no valid chunks."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Rules contain no valid Arma 3 chunks") -> None:
         """Initialize the exception."""
-        super().__init__("Rules contain no valid Arma 3 chunks")
+        super().__init__(message)
 
 
-class MissingArma3ChunksError(ValueError, _StructuredError):
+class MissingArma3ChunksError(ValueError, Error):
     """Arma 3 rules were missing one or more expected chunk indices."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        message: str = "Chunk indices must contain every value from 1 through final",
+    ) -> None:
         """Initialize the exception."""
-        super().__init__("Chunk indices must contain every value from 1 through final")
+        super().__init__(message)
 
 
-class IncompleteEscapeSequenceError(ValueError, _StructuredError):
+class IncompleteEscapeSequenceError(ValueError, Error):
     """Arma 3 rules ended in the middle of an escape sequence."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Incomplete escape sequence") -> None:
         """Initialize the exception."""
-        super().__init__("Incomplete escape sequence")
+        super().__init__(message)
 
 
-class UnknownEscapeSequenceError(ValueError, _StructuredError):
+class UnknownEscapeSequenceError(ValueError, Error):
     """Arma 3 rules contained an unknown escape sequence."""
 
-    _fields = ("escaped",)
+    escaped: int
+    """The unknown escaped byte."""
 
     def __init__(self, escaped: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Unknown escape sequence: {escaped:#x}")
-        self._escaped = escaped
-
-    @property
-    def escaped(self) -> int:
-        """The unknown escaped byte."""
-        return self._escaped
+        self.escaped = escaped
 
 
-class DifficultyRangeError(ValueError, _StructuredError):
+class DifficultyRangeError(ValueError, Error):
     """An Arma 3 difficulty value was outside the 16-bit range."""
 
-    _fields = ("value",)
+    value: int
+    """The invalid difficulty value."""
 
     def __init__(self, value: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected difficulty in range [0, 0xFFFF], got {value!r}")
-        self._value = value
-
-    @property
-    def value(self) -> int:
-        """The invalid difficulty value."""
-        return self._value
+        self.value = value
 
 
-class SteamIDLengthError(ValueError, _StructuredError):
+class SteamIDLengthError(ValueError, Error):
     """An Arma 3 mod Steam ID length was outside the valid range."""
 
-    _fields = ("length",)
+    length: int
+    """The invalid Steam ID length."""
 
     def __init__(self, length: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected Steam ID length in range [1, 8], got {length}")
-        self._length = length
-
-    @property
-    def length(self) -> int:
-        """The invalid Steam ID length."""
-        return self._length
+        self.length = length
 
 
 # Client address errors
 
 
-class AddressTupleTypeError(TypeError, _StructuredError):
+class AddressTupleTypeError(TypeError, Error):
     """An address was not provided as a tuple."""
 
-    _fields = ("got_type",)
+    got_type: str
+    """The type name of the invalid address."""
 
     def __init__(self, got_type: str) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected address tuple, got {got_type}")
-        self._got_type = got_type
-
-    @property
-    def got_type(self) -> str:
-        """The type name of the invalid address."""
-        return self._got_type
+        self.got_type = got_type
 
 
-class AddressLengthError(TypeError, _StructuredError):
+class AddressLengthError(TypeError, Error):
     """An address tuple did not have two or four items."""
 
-    _fields = ("length",)
+    length: int
+    """The invalid address tuple length."""
 
     def __init__(self, length: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Expected 2-tuple or 4-tuple address, got length {length}")
-        self._length = length
-
-    @property
-    def length(self) -> int:
-        """The invalid address tuple length."""
-        return self._length
+        self.length = length
 
 
-class AddressFieldTypeError(TypeError, _StructuredError):
+class AddressFieldTypeError(TypeError, Error):
     """An IPv6 address extension field was not an integer."""
 
-    _fields = ("field", "value")
+    field: str
+    """The invalid address field name."""
+    value: object
+    """The invalid field value."""
 
     def __init__(self, field: str, value: object) -> None:
         """Initialize the exception."""
         super().__init__(f"Address {field} must be an integer")
-        self._field = field
-        self._value = value
-
-    @property
-    def field(self) -> str:
-        """The invalid address field name."""
-        return self._field
-
-    @property
-    def value(self) -> object:
-        """The invalid field value."""
-        return self._value
+        self.field = field
+        self.value = value
 
 
-class AddressFieldRangeError(ValueError, _StructuredError):
+class AddressFieldRangeError(ValueError, Error):
     """An IPv6 address extension field was outside the 32-bit range."""
 
-    _fields = ("field", "value")
+    field: str
+    """The invalid address field name."""
+    value: int
+    """The invalid field value."""
 
     def __init__(self, field: str, value: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Address {field} must be in range [0, 4294967295], got {value}")
-        self._field = field
-        self._value = value
-
-    @property
-    def field(self) -> str:
-        """The invalid address field name."""
-        return self._field
-
-    @property
-    def value(self) -> int:
-        """The invalid field value."""
-        return self._value
+        self.field = field
+        self.value = value
 
 
-class AddressHostTypeError(TypeError, _StructuredError):
+class AddressHostTypeError(TypeError, Error):
     """An address host was not a string."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Address host must be a string") -> None:
         """Initialize the exception."""
-        super().__init__("Address host must be a string")
+        super().__init__(message)
 
 
-class AddressPortTypeError(TypeError, _StructuredError):
+class AddressPortTypeError(TypeError, Error):
     """An address port was not an integer."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Address port must be an integer") -> None:
         """Initialize the exception."""
-        super().__init__("Address port must be an integer")
+        super().__init__(message)
 
 
-class AddressPortRangeError(ValueError, _StructuredError):
+class AddressPortRangeError(ValueError, Error):
     """An address port was outside the valid UDP port range."""
 
-    _fields = ("port",)
+    port: int
+    """The invalid port."""
 
     def __init__(self, port: int) -> None:
         """Initialize the exception."""
         super().__init__(f"Address port must be in range [0, 65535], got {port}")
-        self._port = port
-
-    @property
-    def port(self) -> int:
-        """The invalid port."""
-        return self._port
+        self.port = port
 
 
-class AddressHostFormatError(ValueError, _StructuredError):
+class AddressHostFormatError(ValueError, Error):
     """An address host was not a numeric IP address."""
 
-    _fields = ("host",)
+    host: str
+    """The invalid host."""
 
     def __init__(self, host: str) -> None:
         """Initialize the exception."""
         super().__init__(f"Address host must be a numeric IP address: {host!r}")
-        self._host = host
-
-    @property
-    def host(self) -> str:
-        """The invalid host."""
-        return self._host
+        self.host = host
 
 
-class NonIPv6TupleError(TypeError, _StructuredError):
+class NonIPv6TupleError(TypeError, Error):
     """A non-IPv6 address was provided in four-tuple form."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Only IPv6 addresses may use 4-tuple form") -> None:
         """Initialize the exception."""
-        super().__init__("Only IPv6 addresses may use 4-tuple form")
+        super().__init__(message)
 
 
 # Client lifecycle and socket errors
 
 
-class InvalidSocketTypeError(TypeError, _StructuredError):
+class InvalidSocketTypeError(TypeError, Error):
     """A client was given a socket that is not a datagram socket."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Socket type must be SOCK_DGRAM") -> None:
         """Initialize the exception."""
-        super().__init__("Socket type must be SOCK_DGRAM")
+        super().__init__(message)
 
 
-class AddressResolutionError(OSError, _StructuredError):
+class AddressResolutionError(OSError, Error):
     """An address could not be resolved to any socket address."""
 
-    # OSError defines __reduce__, so select the structured implementation explicitly.
-    __reduce__ = _StructuredError.__reduce__
-
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Address could not be resolved") -> None:
         """Initialize the exception."""
-        super().__init__("Address could not be resolved")
+        super().__init__(message)
 
 
-class RemoteAddressDisallowedError(TypeError, _StructuredError):
+class RemoteAddressDisallowedError(TypeError, Error):
     """An address was passed to a client or socket with a remote address."""
 
-    _fields = ("subject",)
+    subject: str
+    """The client or socket subject name."""
 
     def __init__(self, subject: str) -> None:
         """Initialize the exception."""
         super().__init__(f"{subject} has remote address, addr= is disallowed")
-        self._subject = subject
-
-    @property
-    def subject(self) -> str:
-        """The client or socket subject name."""
-        return self._subject
+        self.subject = subject
 
 
-class MissingRemoteAddressError(TypeError, _StructuredError):
+class MissingRemoteAddressError(TypeError, Error):
     """No address was passed to a client or socket without a remote address."""
 
-    _fields = ("subject",)
+    subject: str
+    """The client or socket subject name."""
 
     def __init__(self, subject: str) -> None:
         """Initialize the exception."""
         super().__init__(f"{subject} has no remote address, addr= is required")
-        self._subject = subject
-
-    @property
-    def subject(self) -> str:
-        """The client or socket subject name."""
-        return self._subject
+        self.subject = subject
 
 
-class EventLoopMismatchError(RuntimeError, _StructuredError):
+class EventLoopMismatchError(RuntimeError, Error):
     """An async client operation ran on a different event loop than its own."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Client is bound to a different event loop") -> None:
         """Initialize the exception."""
-        super().__init__("Client is bound to a different event loop")
+        super().__init__(message)
 
 
-class ClientAlreadyStartedError(RuntimeError, _StructuredError):
+class ClientAlreadyStartedError(RuntimeError, Error):
     """An async client was started when it was not unstarted."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Transport is not unstarted") -> None:
         """Initialize the exception."""
-        super().__init__("Transport is not unstarted")
+        super().__init__(message)
 
 
-class ConnectorDidNotConnectError(RuntimeError, _StructuredError):
+class ConnectorDidNotConnectError(RuntimeError, Error):
     """An async connector completed without calling connection_made()."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Connector failed to call connection_made()") -> None:
         """Initialize the exception."""
-        super().__init__("Connector failed to call connection_made()")
+        super().__init__(message)
 
 
-class TransportNotConnectedError(RuntimeError, _StructuredError):
+class TransportNotConnectedError(RuntimeError, Error):
     """An async client operation required a connected transport."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Transport not connected") -> None:
         """Initialize the exception."""
-        super().__init__("Transport not connected")
+        super().__init__(message)
 
 
-class TransportAlreadyConnectedError(RuntimeError, _StructuredError):
+class TransportAlreadyConnectedError(RuntimeError, Error):
     """connection_made() was called while a transport was already recorded."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str = "Transport already connected") -> None:
         """Initialize the exception."""
-        super().__init__("Transport already connected")
+        super().__init__(message)

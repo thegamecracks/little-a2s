@@ -433,8 +433,6 @@ def test_concrete_exception_contract(
 
     for name, value in attributes.items():
         assert getattr(exc, name) == value
-        with pytest.raises(AttributeError):
-            setattr(exc, name, value)
 
     restored = pickle.loads(pickle.dumps(exc))  # noqa: S301
     assert type(restored) is exc_type
