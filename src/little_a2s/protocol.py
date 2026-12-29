@@ -338,6 +338,6 @@ class A2SGoldsourceClientProtocol(A2SClientProtocol):
     def _parse_multi_header(self, reader: Reader) -> Header:
         response_id = reader.read_ulong()
         number = reader.read_byte()
-        current = number & 0xF0
+        current = number >> 4
         total = number & 0x0F
         return MultiGoldsourceHeader(id=response_id, current=current, total=total)
