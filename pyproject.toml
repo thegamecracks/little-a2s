@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "little-a2s"
-version = "0.7.3"
+version = "1.0.0b1"
 description = "A sync + async + sans-I/O library for the Valve Source Query (A2S) protocol."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "thegamecracks" }]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python",

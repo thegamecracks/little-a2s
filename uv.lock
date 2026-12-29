@@ -423,7 +423,7 @@ wheels = [
 
 [[package]]
 name = "little-a2s"
-version = "0.7.3"
+version = "1.0.0b1"
 source = { editable = "." }
 default-groups = "all"
 

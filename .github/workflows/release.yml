@@ -21,9 +21,9 @@ jobs:
 
       # Tailor tests as necessary, or simplify to one smoke test script
       - name: Run tests (wheel)
-        run: uv run --isolated --no-project --with dist/*.whl --with pytest pytest -o addopts= -q --tb=short
+        run: uv run --isolated --no-project --with dist/*.whl --with pytest --with pytest-asyncio pytest -o addopts= -q --tb=short
       - name: Run tests (source distribution)
-        run: uv run --isolated --no-project --with dist/*.tar.gz --with pytest pytest -o addopts= -q --tb=short
+        run: uv run --isolated --no-project --with dist/*.tar.gz --with pytest --with pytest-asyncio pytest -o addopts= -q --tb=short
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -42,7 +42,7 @@ jobs:
       - name: Validate changelog entry exists for tag
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          parse-changelog CHANGELOG.md "$VERSION" > /dev/null
+          parse-changelog --version-format '\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?' CHANGELOG.md "$VERSION" > /dev/null
 
   publish:
     needs:
