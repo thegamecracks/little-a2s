@@ -11,16 +11,20 @@ from contextlib import asynccontextmanager
 from enum import Enum, auto
 from functools import partial
 from types import TracebackType
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Self
 
-from little_a2s.client.exchange import ClientCore, normalize_address, select_addrinfo
+from little_a2s.client.exchange import (
+    ClientCore,
+    RequestExchange,
+    normalize_address,
+    select_addrinfo,
+)
 from little_a2s.client.types import (
     Address,
     AddressIdentity,
     ClientEventT,
 )
 from little_a2s.errors import (
-    ChallengeError,
     ClientAlreadyStartedError,
     ConnectorDidNotConnectError,
     EventLoopMismatchError,
@@ -614,9 +618,11 @@ class AsyncA2S(asyncio.DatagramProtocol):
         payload: Callable[[], ClientPacket],
     ) -> ClientEventT:
         key = (identity, t)
+        exchange = RequestExchange(t)
 
         async with self._claim_request(key) as slot:
-            for _ in range(3):
+            while True:
+                exchange.begin_send()
                 loop = self._loop or asyncio.get_running_loop()
                 fut: asyncio.Future[ClientEvent | None] = loop.create_future()
                 slot.result = fut
@@ -642,9 +648,9 @@ class AsyncA2S(asyncio.DatagramProtocol):
                     slot.buffered_event = None
 
                 if event is not None:
-                    return cast(ClientEventT, event)
-
-            raise ChallengeError
+                    target, _ = exchange.classify((event,))
+                    assert target is not None
+                    return target
 
     @asynccontextmanager
     async def _claim_request(
