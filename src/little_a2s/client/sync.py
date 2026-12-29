@@ -5,7 +5,7 @@ import logging
 import socket
 from collections.abc import Callable
 from types import TracebackType
-from typing import TYPE_CHECKING, Self
+from typing import ClassVar, Self, cast, overload
 
 from little_a2s.client.constants import DEFAULT_TIMEOUT
 from little_a2s.client.exchange import (
@@ -28,19 +28,9 @@ from little_a2s.events import (
     ClientEventRules,
 )
 from little_a2s.packets import ClientPacket
-from little_a2s.protocol import A2SClientProtocol, A2SGoldsourceClientProtocol
+from little_a2s.protocol import A2SClientProtocol, Dialect
 
 log = logging.getLogger(__name__)
-
-if not TYPE_CHECKING:
-
-    def override(func: Callable[..., object]) -> Callable[..., object]:
-        """No-op decorator used when type checking is disabled."""
-        return func
-
-
-if TYPE_CHECKING:
-    from typing_extensions import override
 
 
 class A2S:
@@ -92,6 +82,8 @@ class A2S:
 
     buffer_size = 32768  # probably overkill?
     _remote_addr: Address | None = None
+    _dialect: ClassVar[Dialect] = Dialect.SOURCE
+    _info_event_type: ClassVar[type[ClientEvent]] = ClientEventInfo
 
     def __init__(self, sock: socket.socket) -> None:
         """Initialize the client with the given UDP socket."""
@@ -212,7 +204,19 @@ class A2S:
 
     # Request methods
 
-    def info(self, addr: Address | None = None) -> ClientEventInfo:
+    @overload
+    def info(
+        self: "A2SGoldsource",
+        addr: Address | None = None,
+    ) -> ClientEventGoldsourceInfo: ...
+
+    @overload
+    def info(self, addr: Address | None = None) -> ClientEventInfo: ...
+
+    def info(
+        self,
+        addr: Address | None = None,
+    ) -> ClientEventInfo | ClientEventGoldsourceInfo:
         """Send an A2S_INFO request and wait for a response.
 
         .. versionchanged:: 0.5.0
@@ -234,7 +238,10 @@ class A2S:
         """
         identity, destination = self._get_addr(addr)
         proto = self._core.protocol_for(identity)
-        return self._send(ClientEventInfo, destination, identity, proto.info)
+        return cast(
+            ClientEventInfo | ClientEventGoldsourceInfo,
+            self._send(self._info_event_type, destination, identity, proto.info),
+        )
 
     def players(self, addr: Address | None = None) -> ClientEventPlayers:
         """Send an A2S_PLAYER request and wait for a response.
@@ -288,12 +295,8 @@ class A2S:
         return self._core.normalize_request_address(self._remote_addr, addr)
 
     def _create_protocol(self) -> A2SClientProtocol:
-        """Create the A2S protocol to manage state.
-
-        This method can be overridden by subclasses.
-
-        """
-        return A2SClientProtocol()
+        """Create the A2S protocol for this client's dialect."""
+        return A2SClientProtocol(dialect=self._dialect)
 
     def _send(
         self,
@@ -349,11 +352,5 @@ class A2S:
 class A2SGoldsource(A2S):
     """A synchronous client for A2S Goldsource queries."""
 
-    @override
-    def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
-        identity, destination = self._get_addr(addr)
-        proto = self._core.protocol_for(identity)
-        return self._send(ClientEventGoldsourceInfo, destination, identity, proto.info)
-
-    def _create_protocol(self) -> A2SGoldsourceClientProtocol:
-        return A2SGoldsourceClientProtocol()
+    _dialect = Dialect.GOLDSOURCE
+    _info_event_type = ClientEventGoldsourceInfo

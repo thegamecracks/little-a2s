@@ -612,7 +612,7 @@ async def test_unconnected_rejects_invalid_address_forms() -> None:
         ]
         for addr in invalid_addresses:
             with pytest.raises((TypeError, ValueError)):
-                await client.info(addr)  # ty: ignore[invalid-argument-type]
+                await client.info(addr)  # ty: ignore[no-matching-overload]
         assert transport.sent == []
     finally:
         await client.close()

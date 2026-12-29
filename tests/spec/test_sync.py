@@ -386,7 +386,7 @@ def test_unconnected_rejects_invalid_address_forms() -> None:
         with A2S.from_ipv4(timeout=0.05) as client:
             for addr in invalid_addresses:
                 with pytest.raises((TypeError, ValueError)):
-                    client.info(addr)  # ty: ignore[invalid-argument-type]
+                    client.info(addr)  # ty: ignore[no-matching-overload]
 
 
 def test_unconnected_accepts_ipv4_and_ipv6_address_forms() -> None:

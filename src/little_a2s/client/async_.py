@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from enum import Enum, auto
 from functools import partial
 from types import TracebackType
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, ClassVar, Self, cast, overload
 
 from little_a2s.client.exchange import (
     ClientCore,
@@ -41,7 +41,7 @@ from little_a2s.events import (
     ClientEventRules,
 )
 from little_a2s.packets import ClientPacket
-from little_a2s.protocol import A2SClientProtocol, A2SGoldsourceClientProtocol
+from little_a2s.protocol import A2SClientProtocol, Dialect
 
 log = logging.getLogger(__name__)
 
@@ -120,6 +120,8 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     _remote_addr: Address | None = None
     _transport: asyncio.DatagramTransport | None = None
+    _dialect: ClassVar[Dialect] = Dialect.SOURCE
+    _info_event_type: ClassVar[type[ClientEvent]] = ClientEventInfo
     _requests: dict[RequestKey, asyncio.Future[ClientEvent | None]]
     _queues: dict[RequestKey, deque[_RequestSlot]]
 
@@ -405,7 +407,19 @@ class AsyncA2S(asyncio.DatagramProtocol):
 
     # Request methods
 
-    async def info(self, addr: Address | None = None) -> ClientEventInfo:
+    @overload
+    async def info(
+        self: AsyncA2SGoldsource,
+        addr: Address | None = None,
+    ) -> ClientEventGoldsourceInfo: ...
+
+    @overload
+    async def info(self, addr: Address | None = None) -> ClientEventInfo: ...
+
+    async def info(
+        self,
+        addr: Address | None = None,
+    ) -> ClientEventInfo | ClientEventGoldsourceInfo:
         """Send an A2S_INFO request and wait for a response.
 
         :param addr:
@@ -420,7 +434,10 @@ class AsyncA2S(asyncio.DatagramProtocol):
         """
         identity, destination = self._prepare_request(addr)
         proto = self._core.protocol_for(identity)
-        return await self._send(ClientEventInfo, identity, destination, proto.info)
+        return cast(
+            ClientEventInfo | ClientEventGoldsourceInfo,
+            await self._send(self._info_event_type, identity, destination, proto.info),
+        )
 
     async def players(self, addr: Address | None = None) -> ClientEventPlayers:
         """Send an A2S_PLAYER request and wait for a response.
@@ -467,12 +484,8 @@ class AsyncA2S(asyncio.DatagramProtocol):
         return self._core.normalize_request_address(self._remote_addr, addr)
 
     def _create_protocol(self) -> A2SClientProtocol:
-        """Create the A2S protocol to manage state.
-
-        This method can be overridden by subclasses.
-
-        """
-        return A2SClientProtocol()
+        """Create the A2S protocol for this client's dialect."""
+        return A2SClientProtocol(dialect=self._dialect)
 
     # DatagramProtocol methods
 
@@ -687,11 +700,5 @@ class AsyncA2S(asyncio.DatagramProtocol):
 class AsyncA2SGoldsource(AsyncA2S):
     """A asynchronous client for A2S Goldsource queries."""
 
-    @override
-    async def info(self, addr: Address | None = None) -> ClientEventGoldsourceInfo:  # ty: ignore[incompatible-method-override]
-        identity, destination = self._prepare_request(addr)
-        proto = self._core.protocol_for(identity)
-        return await self._send(ClientEventGoldsourceInfo, identity, destination, proto.info)
-
-    def _create_protocol(self) -> A2SGoldsourceClientProtocol:
-        return A2SGoldsourceClientProtocol()
+    _dialect = Dialect.GOLDSOURCE
+    _info_event_type = ClientEventGoldsourceInfo
