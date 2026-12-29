@@ -59,6 +59,9 @@ def normalize_address(addr: object) -> tuple[AddressIdentity, Address]:
     except ValueError as exc:
         raise ValueError(f"Address host must be a numeric IP address: {host!r}") from exc
 
+    # CLIENT-007 excludes scope-id from identity. The tradeoff is that the
+    # same link-local host:port on different interfaces shares protocol state
+    # and response matching, so those destinations cannot be distinguished.
     identity = (str(ip), port)
     if extra is None:
         return identity, identity
