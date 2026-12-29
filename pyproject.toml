@@ -97,6 +97,9 @@ exclude = [
 ]
 respect-gitignore = true
 
+[tool.rumdl.per-file-ignores]
+"CHANGELOG.md" = ["MD013"]
+
 # https://docs.astral.sh/ruff/configuration/
 [tool.ruff]
 line-length = 100
