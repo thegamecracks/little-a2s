@@ -147,9 +147,9 @@ def main(
                 timeout=timeout,
                 client_factory=client_factory,
             )
-        except (Error, TimeoutError) as e:
+        except (Error, TimeoutError, OSError) as e:
             log.error("Failed to query server: %s", e)  # noqa: TRY400
-            return 0
+            return 1 if strict else 0
 
         _print_query_results(results, fmt=fmt)
         return 0
@@ -264,16 +264,24 @@ def _query_addr(  # noqa: PLR0913
     host, port = addr
     host = str(host)
     create_client = client_factory or _create_client
-    a2s = create_client(
-        host,
-        port,
-        timeout=timeout,
-        prefer_ipv4=True,
-        goldsource=goldsource,
-    )
+    results = _QueryResults(info=None, players=None, rules=None)
+    try:
+        a2s = create_client(
+            host,
+            port,
+            timeout=timeout,
+            prefer_ipv4=True,
+            goldsource=goldsource,
+        )
+        with a2s:
+            results = _query_client(a2s, query_flags=query_flags, strict=strict)
+    except (Error, TimeoutError, OSError) as e:
+        if strict:
+            raise
 
-    with a2s:
-        return _query_client(a2s, query_flags=query_flags, strict=strict)
+        log.warning("Failed to query server: %s", e)
+
+    return results
 
 
 def _query_client(
@@ -287,7 +295,7 @@ def _query_client(
         log.info("Querying %s...", name)
         try:
             yield
-        except (Error, TimeoutError) as e:
+        except (Error, TimeoutError, OSError) as e:
             if not strict:
                 return log.warning("%s", e)
             raise
