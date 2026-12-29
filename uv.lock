@@ -425,7 +425,6 @@ wheels = [
 name = "little-a2s"
 version = "1.0.0b1"
 source = { editable = "." }
-default-groups = "all"
 
 [package.dev-dependencies]
 dev = [
@@ -434,15 +433,13 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
-    { name = "typing-extensions" },
-]
-docs = [
     { name = "sphinx", version = "9.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "sphinx", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.12.*'" },
     { name = "sphinx", version = "9.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "sphinx-autodoc-typehints", version = "3.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "sphinx-autodoc-typehints", version = "3.17.13", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "sphinx-book-theme" },
+    { name = "typing-extensions" },
 ]
 
 [package.metadata]
@@ -454,12 +451,10 @@ dev = [
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-xdist", specifier = ">=3.9.0" },
-    { name = "typing-extensions", specifier = ">=4.16.0" },
-]
-docs = [
     { name = "sphinx", specifier = ">=9.0" },
     { name = "sphinx-autodoc-typehints", specifier = ">=3.6" },
     { name = "sphinx-book-theme", specifier = ">=1.2" },
+    { name = "typing-extensions", specifier = ">=4.16.0" },
 ]
 
 [[package]]

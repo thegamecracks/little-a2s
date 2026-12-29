@@ -49,12 +49,10 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.9.0",
-    "typing-extensions>=4.16.0",
-]
-docs = [
     "sphinx>=9.0",
     "sphinx-autodoc-typehints>=3.6",
     "sphinx-book-theme>=1.2",
+    "typing-extensions>=4.16.0",
 ]
 
 [project.urls]
@@ -182,5 +180,4 @@ names = [
 whole-words = true
 
 [tool.uv]
-default-groups = "all"
 exclude-newer = "7 days"
