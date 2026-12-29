@@ -147,6 +147,10 @@ lifecycle, including challenge retries, while sent and awaiting a response.
 **Queued request**: A **request** waiting for the **active request** on the same
 **request key** to finish, fail, or be canceled.
 
+**Request scheduler**: The client mechanism that grants each **request key** to
+one **active request** and queues additional **requests** in FIFO order.
+_Avoid_: Request pool, mutex, lock
+
 ## Arma 3 rules
 
 **Rule entry**: One name/value pair in a **Rules payload**.
