@@ -170,6 +170,14 @@ Closed enum fields reject unknown wire values with `PayloadError`; unknown
 - `PayloadError(ValueError, Error)`: malformed A2S data received from a peer
 - `ChallengeError(Error)`: the server repeatedly challenged a client without
   returning the requested response
+- Concrete subclasses of `Error`, `PayloadError`, `ValueError`, `TypeError`,
+  `RuntimeError`, and `OSError` for specific failure modes, exported from
+  `little_a2s`
+
+Each concrete exception subclasses the general exception type it refines
+(`Error`, `PayloadError`, the previously raised standard exception, or both).
+Its formatted message is available as `str(exc)` and as the sole element of
+`exc.args`; contextual values are exposed as read-only attributes.
 
 **API-008:** Malformed data encountered by a protocol or client MUST raise a
 `PayloadError`. Low-level `EOFError` or `ValueError` from internal parsing MUST
