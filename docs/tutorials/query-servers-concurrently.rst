@@ -122,11 +122,12 @@ Try writing the following code to use ``AsyncA2S.from_ipv4()`` and an
    async def query_server(a2s: AsyncA2S, host: str, port: int) -> None:
        addr = (host, port)
        try:
-           info, players, rules = await asyncio.gather(
-               a2s.info(addr),
-               a2s.players(addr),
-               a2s.rules(addr),
-           )
+           async with asyncio.timeout(3):
+               info, players, rules = await asyncio.gather(
+                   a2s.info(addr),
+                   a2s.players(addr),
+                   a2s.rules(addr),
+               )
        except (Error, OSError, TimeoutError) as e:
            print(f"{host}:{port} failed: {type(e).__name__}: {e}", file=sys.stderr)
            return
@@ -138,7 +139,7 @@ Try writing the following code to use ``AsyncA2S.from_ipv4()`` and an
        )
 
    async def main() -> None:
-       async with asyncio.timeout(3), AsyncA2S.from_ipv4() as a2s:
+       async with AsyncA2S.from_ipv4() as a2s:
            async with asyncio.TaskGroup() as tasks:
                for host, port in SERVERS:
                    tasks.create_task(query_server(a2s, host, port))
@@ -153,6 +154,10 @@ The lines can appear in any order as each query task runs on its own:
    203.0.113.10:27015 'Escalation TGC': 3/24 players, 3 player records, 8 rules
    203.0.113.11:27015 'The Northmen Deer Isle': 12/64 players, 12 player records, 27 rules
    203.0.113.12:27015 'Arma 3 Server': 0/16 players, 0 player records, 4 rules
+
+Note that instead of one timeout on the client startup + requests, each server
+has its own 3s timeout. You can combine both if you want a total timeout and
+per-server timeouts.
 
 How the client keys and queues requests
 ---------------------------------------
@@ -183,6 +188,5 @@ We queried one server with sequential ``await`` calls, combined its requests
 with ``asyncio.gather()``, and queried multiple servers concurrently with a
 shared :class:`AsyncA2S` client and :class:`asyncio.TaskGroup`.
 
-Next, read :doc:`/howto/monitor-many-servers` to query both IPv4 and IPv6
-servers with shared clients, or read :doc:`/explanation/about-client-lifecycles`
-to understand startup, shutdown, queueing, and cancellation in more detail.
+Next, read :doc:`/explanation/about-client-lifecycles` to understand startup,
+shutdown, queueing, and cancellation in more detail.

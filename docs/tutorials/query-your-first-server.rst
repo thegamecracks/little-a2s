@@ -177,7 +177,7 @@ If you want to use asyncio, continue with
 :doc:`/tutorials/query-servers-concurrently` to query several servers
 concurrently.
 
-Next, read the how-to guides for :doc:`/howto/query-arma3-mods-and-dlc`,
-:doc:`/howto/monitor-many-servers`, or :doc:`/howto/script-server-status`, or
-read :doc:`/explanation/about-client-lifecycles` to understand how clients
-manage connections and retries.
+Next, read the how-to guides for :doc:`/howto/query-arma3-mods-and-dlc` or
+:doc:`/howto/script-server-status`, or read
+:doc:`/explanation/about-client-lifecycles` to understand how clients manage
+connections and retries.

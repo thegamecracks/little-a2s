@@ -15,6 +15,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Add per-page meta descriptions to the documentation so generated `llms.txt` summaries describe each page accurately.
 - Reuse the HTML doctrees for the Markdown sub-build to speed up documentation builds.
 
+### Changed
+
+- Replace the monitoring how-to guide with per-server timeout and dual-stack guidance in the concurrent servers tutorial and client lifecycle explanation.
+
 ## [1.0.0b1] - 2026-12-30
 
 > [!CAUTION]

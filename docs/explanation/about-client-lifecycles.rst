@@ -18,10 +18,10 @@ little-a2s provides a synchronous client (:class:`A2S`) and an asyncio client
 server address, and retry challenged requests, but they make different choices
 about who drives the event loop and who owns the connection.
 
-This page explains how those choices shape a client's lifetime. For a
-task-oriented recipe that shares clients across many servers, see
-:doc:`/howto/monitor-many-servers`. For exact rules, exception types, and
-method contracts, see :doc:`/reference/client-behaviour`.
+This page explains how those choices shape a client's lifetime. To learn how
+to query several servers with a shared unconnected client, see
+:doc:`/tutorials/query-servers-concurrently`. For exact rules, exception types,
+and method contracts, see :doc:`/reference/client-behaviour`.
 
 Connected and unconnected clients
 ---------------------------------
@@ -39,6 +39,31 @@ its constructors decide whether startup creates a connected or unconnected
 endpoint. In both cases :meth:`A2S.from_addr()` and
 :meth:`AsyncA2S.from_addr()` resolve a hostname for you, while the ``from_ipv4``
 and ``from_ipv6`` constructors create unconnected clients.
+
+If an application talks to both IPv4 and IPv6 servers, create one unconnected
+client for each family and manage them with their context managers::
+
+    import asyncio
+    import ipaddress
+
+    from little_a2s import AsyncA2S
+
+    SERVERS = (
+        ("192.0.2.10", 27015),
+        ("2001:db8::10", 27015),
+    )
+
+    async def main() -> None:
+        async with AsyncA2S.from_ipv4() as ipv4, AsyncA2S.from_ipv6() as ipv6:
+            async with asyncio.TaskGroup() as tasks:
+                for host, port in SERVERS:
+                    addr = (host, port)
+                    if ipaddress.ip_address(host).version == 4:
+                        tasks.create_task(ipv4.info(addr))
+                    else:
+                        tasks.create_task(ipv6.info(addr))
+
+    asyncio.run(main())
 
 Request addresses must be numeric IP addresses. Only the constructors resolve
 hostnames, which keeps request methods from blocking on DNS in the middle of a
