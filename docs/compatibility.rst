@@ -52,7 +52,7 @@ Game-specific behavior
      - Tested on 92 servers.
    * - Arma Reforger
      - Not yet supported
-     - ``A2S_PLAYER`` responses with undocumented 20-byte records and oversized responses with Reforger's big-endian split header raise :class:`MalformedPayloadError`. Clean ``A2S_INFO`` and ``A2S_RULES`` responses work. Tested on 94 servers. See `little-a2s issue #1 <https://github.com/thegamecracks/little-a2s/issues/1>`_.
+     - ``A2S_PLAYER`` responses with undocumented 20-byte records and oversized responses with Reforger's big-endian split header raise :class:`MalformedPayloadError`. Clean ``A2S_INFO`` and ``A2S_RULES`` responses work. Tested on 94 servers. See issue `#1`_.
    * - Atlas
      - Supported
      - Tested on 100 servers.
