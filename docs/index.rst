@@ -71,6 +71,14 @@ Tutorials
 
    tutorials/query-your-first-server
 
+How-to guides
+-------------
+
+.. toctree::
+   :maxdepth: 1
+
+   howto/query-arma3-mods-and-dlc
+
 Explanation
 -----------
 

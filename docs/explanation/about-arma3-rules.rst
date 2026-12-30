@@ -8,9 +8,9 @@ About Arma 3 rules
 Arma 3 and related Real Virtuality games such as DayZ use ``A2S_RULES`` to send
 a binary payload describing the server's DLC, required mods, signatures, and
 difficulty settings. :class:`Arma3Rules` turns that payload into a structured
-object. This page explains how the payload is put together. For the exact
-parsing contract and exception list, see
-:doc:`/reference/arma3-rules-format`.
+object. This page explains how the payload is put together. For a task-oriented
+recipe, see :doc:`/howto/query-arma3-mods-and-dlc`. For the exact parsing
+contract and exception list, see :doc:`/reference/arma3-rules-format`.
 
 From rules mapping to bytes
 ---------------------------
