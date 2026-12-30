@@ -63,17 +63,14 @@ it from GitHub directly:
 
    pip install git+https://github.com/thegamecracks/little-a2s
 
-Tutorials
----------
+Documentation
+-------------
 
 .. toctree::
    :maxdepth: 1
    :caption: Tutorials
 
    tutorials/query-your-first-server
-
-How-to guides
--------------
 
 .. toctree::
    :maxdepth: 1
@@ -82,9 +79,6 @@ How-to guides
    howto/query-arma3-mods-and-dlc
    howto/monitor-many-servers
    howto/script-server-status
-
-Explanation
------------
 
 .. toctree::
    :maxdepth: 1
@@ -95,9 +89,6 @@ Explanation
    explanation/about-arma3-rules
    explanation/about-error-handling
 
-Reference
----------
-
 .. toctree::
    :maxdepth: 1
    :caption: Reference
@@ -106,9 +97,6 @@ Reference
    reference/client-behaviour
    reference/protocol-behaviour
    reference/arma3-rules-format
-
-API Reference
--------------
 
 .. toctree::
    :maxdepth: 2
