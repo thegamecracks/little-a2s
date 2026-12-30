@@ -29,8 +29,7 @@ When configuring Markdown, link checking, or commit hooks, read the
 docs.
 
 When editing Justfile recipes or release and changelog automation, read the
-[just](https://just.systems/man/en/),
-[keep-a-changelog](https://github.com/oscarotero/keep-a-changelog), or
+[just](https://just.systems/man/en/) or
 [parse-changelog](https://github.com/taiki-e/parse-changelog) docs.
 
 When editing GitHub Actions security or Dependabot update policy, read the

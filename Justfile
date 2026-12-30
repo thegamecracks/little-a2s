@@ -22,10 +22,6 @@ release version:
     set -euo pipefail
     version="{{version}}"
 
-    if ! command -v changelog >/dev/null; then
-        echo "error: the keep-a-changelog CLI is required (npm install -g keep-a-changelog)" >&2
-        exit 1
-    fi
     if [[ -n "$(git status --porcelain)" ]]; then
         echo "error: working tree must be clean before cutting a release" >&2
         exit 1
@@ -49,8 +45,42 @@ release version:
     fi
 
     uv version "${version_args[@]}"
-    changelog --format markdownlint --release --version "$next_version"
-    changelog --format markdownlint --create none
+    python3 - "$next_version" <<'PY'
+    import re
+    import sys
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    version = sys.argv[1]
+    path = Path("CHANGELOG.md")
+    text = path.read_text()
+
+    unreleased_heading = "## [Unreleased]\n"
+    if unreleased_heading not in text:
+        raise SystemExit("error: CHANGELOG.md has no [Unreleased] section")
+    if f"## [{version}]" in text:
+        raise SystemExit(f"error: CHANGELOG.md already has an entry for {version}")
+
+    release_date = datetime.now(timezone.utc).date().isoformat()
+    release_heading = f"## [{version}] - {release_date}\n"
+    text = text.replace(unreleased_heading, f"{unreleased_heading}\n{release_heading}", 1)
+
+    match = re.search(
+        r"^\[Unreleased\]: ([^ \n]+)/compare/([^\n]+?)\.\.\.HEAD$",
+        text,
+        re.MULTILINE,
+    )
+    if match is None:
+        raise SystemExit("error: CHANGELOG.md has no [Unreleased] comparison link")
+
+    base, previous = match.group(1), match.group(2)
+    links = (
+        f"[Unreleased]: {base}/compare/v{version}...HEAD\n"
+        f"[{version}]: {base}/compare/{previous}...v{version}"
+    )
+    text = text[: match.start()] + links + text[match.end() :]
+    path.write_text(text)
+    PY
 
     git add pyproject.toml uv.lock CHANGELOG.md
     git commit -m "build: bump version to $next_version"
