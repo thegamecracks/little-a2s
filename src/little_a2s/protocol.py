@@ -83,11 +83,8 @@ class MultiPartResponse:
     Keyword-only and slotted, with mutable public state. This stateful utility
     is excluded from the frozen value-object contract.
 
-    ``id`` retains the full raw response ID, including the Source compression
-    bit, and ``compressed`` retains the compression metadata from the response.
-    ``payloads`` is a public dict that callers may mutate. :meth:`add` and
-    :meth:`assemble` validate its contents and leave it unchanged when they
-    fail.
+    For validation and assembly rules, see
+    :doc:`/reference/protocol-behaviour`.
 
     .. versionchanged:: 1.0.0
 
@@ -97,7 +94,6 @@ class MultiPartResponse:
     .. versionchanged:: 0.2.0
 
         Removed the ``current`` attribute.
-
     """
 
     id: int
@@ -112,18 +108,8 @@ class MultiPartResponse:
     def add(self, header: MultiAnyHeader, payload: bytes) -> None:
         """Add a payload with the given header to the response.
 
-        Before storing the payload under ``header.current``, this checks the
-        response metadata and packet index:
-
-        - ``total > 0``
-        - ``header.id == self.id``
-        - ``header.total == self.total``
-        - ``0 <= header.current < self.total``
-        - ``header.current`` is not already in ``payloads``
-        - for a :class:`MultiHeader`, ``header.compressed == self.compressed``
-
-        If any check fails, it raises a :class:`PayloadError` subclass and
-        leaves ``payloads`` unchanged.
+        See :doc:`/reference/protocol-behaviour` for the validation checks and the
+        :class:`PayloadError` subclasses raised on failure.
 
         .. versionchanged:: 1.0.0
 
@@ -137,7 +123,6 @@ class MultiPartResponse:
         :raises ResponsePartIndexRangeError: ``header.current`` is out of range.
         :raises DuplicateResponsePartError: The packet index was already received.
         :raises CompressionMismatchError: Source compression metadata differs.
-
         """
         if self.total <= 0:
             raise NonPositiveResponseTotalError(self.total)
@@ -157,17 +142,8 @@ class MultiPartResponse:
     def assemble(self) -> bytes | None:
         """Assemble the payload together if all parts have been received.
 
-        Raises :class:`NonPositiveResponseTotalError` when ``total <= 0`` and
-        :class:`PayloadIndicesOutOfRangeError` if any stored key is not an
-        integer in ``0..total - 1``. Returns ``None`` while the stored keys are
-        a proper subset of ``0..total - 1``.
-
-        When all indices are present, concatenates payloads in ascending index
-        order. Compressed responses are decompressed with bz2 and validated
-        against ``compressed.size`` and the unsigned CRC32
-        ``compressed.checksum``. Repeated calls on a complete response are
-        idempotent and return the same bytes without mutating parts; failed
-        calls leave parts unchanged.
+        See :doc:`/reference/protocol-behaviour` for completeness, decompression,
+        idempotency, and validation rules.
 
         .. versionchanged:: 1.0.0
 
@@ -179,7 +155,6 @@ class MultiPartResponse:
         :raises DecompressionError: The compressed payload could not be decompressed.
         :raises PayloadSizeMismatchError: The decompressed size does not match.
         :raises PayloadChecksumMismatchError: The decompressed CRC32 does not match.
-
         """
         if self.total <= 0:
             raise NonPositiveResponseTotalError(self.total)
@@ -226,13 +201,11 @@ class A2SClientProtocol:
     """Implements the client-side protocol for A2S.
 
     This follows the Source format. For the Goldsource equivalent,
-    see :class:`A2SGoldsourceClientProtocol`. Both variants recognize every
-    payload type; only multipart header decoding differs by dialect.
+    see :class:`A2SGoldsourceClientProtocol`.
 
-    The public ``challenge`` attribute starts at ``-1`` and controls the
-    challenge field of every subsequent packet created by this protocol. The
-    public ``dialect`` attribute defaults to :attr:`Dialect.SOURCE`. Neither
-    attribute is filtered or validated against incoming payload types.
+    For how framing, assembly, and atomic reception fit together, see
+    :doc:`/explanation/about-protocol-processing`. For the exact state-machine
+    contract, see :doc:`/reference/protocol-behaviour`.
 
     :param challenge:
         The initial challenge sequence to use for requests.
@@ -247,7 +220,6 @@ class A2SClientProtocol:
     .. versionchanged:: 0.7.0
 
         Removed the ``packets_to_send()`` method.
-
     """
 
     _events: list[ClientEvent]
@@ -277,24 +249,9 @@ class A2SClientProtocol:
     def receive_datagram(self, data: bytes) -> None:
         """Process a packet from the server.
 
-        Processes one received datagram atomically and emits at most one event.
-        On success, it may update ``challenge``, buffered multipart responses,
-        and the event queue.
-
-        A complete multipart response emits its event only after all parts are
-        assembled and the payload is parsed successfully. The buffered response
-        is removed before its event is queued. Partial parts do not produce
-        events. Incoming payloads are not filtered by which request method
-        created the last packet. Some servers nest a redundant simple-response
-        header (``0xFFFFFFFF``) at the start of a multipart payload; after
-        assembly and decompression, one such leading header is stripped before
-        payload selector dispatch. Simple responses are not normalized.
-
-        On failure, ``challenge``, every buffered multipart response, and the
-        event queue are identical to their state before the call. Malformed
-        framing, metadata, payloads, compression, or trailing bytes raise a
-        :class:`PayloadError` subclass, never a raw :class:`EOFError` or
-        :class:`ValueError`.
+        If you're debugging malformed responses, buffered parts, or protocol state,
+        see :doc:`/explanation/about-protocol-processing`. For the atomicity, event
+        queueing, and validation contract, see :doc:`/reference/protocol-behaviour`.
 
         .. versionchanged:: 1.0.0
 
@@ -313,7 +270,6 @@ class A2SClientProtocol:
             :class:`PayloadIndicesOutOfRangeError`, :class:`DecompressionError`,
             :class:`PayloadSizeMismatchError`, or
             :class:`PayloadChecksumMismatchError`.
-
         """
         log.debug("Receiving datagram: %r", data)
         reader = Reader(data)
@@ -395,10 +351,7 @@ class A2SClientProtocol:
     def invalidate_response(self, response_id: int) -> MultiPartResponse | None:
         """Invalidate an incomplete multi-part response with the given ID.
 
-        Removes and returns the buffered :class:`MultiPartResponse` for the
-        exact ``response_id``, or returns ``None`` when none is stored. Other
-        response IDs are unaffected. This should be invoked after some sort of
-        timeout.
+        See :doc:`/reference/protocol-behaviour` for the buffered state it clears.
 
         .. versionchanged:: 1.0.0
 
@@ -407,7 +360,6 @@ class A2SClientProtocol:
 
         :param response_id: The exact raw response ID to discard.
         :returns: The removed response, or ``None`` if none was buffered.
-
         """
         response = self._responses.pop(response_id, None)
         self._source_sizes.pop(response_id, None)
@@ -521,10 +473,9 @@ class A2SClientProtocol:
 class A2SGoldsourceClientProtocol(A2SClientProtocol):
     """The Goldsource variant of the A2S client protocol used by older games.
 
-    Pins ``dialect=Dialect.GOLDSOURCE``, decoding Goldsource multipart headers
-    where the high nibble is the zero-based current index and the low nibble is
-    the total. It otherwise shares the Source protocol's payload parsing,
-    validation, atomic reception, and event queue semantics.
+    Pins ``dialect=Dialect.GOLDSOURCE`` and otherwise shares the Source protocol's
+    payload parsing, validation, atomic reception, and event queue semantics. See
+    :doc:`/explanation/about-protocol-processing` for the framing differences.
 
     .. versionchanged:: 1.0.0
 
@@ -535,7 +486,6 @@ class A2SGoldsourceClientProtocol(A2SClientProtocol):
     .. versionchanged:: 0.2.0
 
         Renamed to A2SGoldsourceClientProtocol from A2SClientGoldsourceProtocol.
-
     """
 
     def __init__(self, *, challenge: int = -1) -> None:

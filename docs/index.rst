@@ -70,6 +70,7 @@ Explanation
    :maxdepth: 1
 
    explanation/about-client-lifecycles
+   explanation/about-protocol-processing
 
 Reference
 ---------
@@ -79,6 +80,7 @@ Reference
 
    compatibility
    reference/client-behaviour
+   reference/protocol-behaviour
 
 API Reference
 -------------
