@@ -25,8 +25,10 @@ async with asyncio.timeout(3), AsyncA2S.from_ipv4() as a2s:
     rules = await a2s.rules(addr)
 ```
 
-Read the [documentation] or see the [examples] directory to get started!
+Read [Query your first server][tutorial] for a guided introduction, or see the
+[documentation] and [examples] directory to get started!
 
+[tutorial]: https://little-a2s.rtfd.io/en/latest/tutorials/query-your-first-server.html
 [documentation]: https://little-a2s.rtfd.io/
 [examples]: https://github.com/thegamecracks/little-a2s/tree/main/examples
 

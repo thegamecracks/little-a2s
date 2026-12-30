@@ -63,6 +63,14 @@ it from GitHub directly:
 
    pip install git+https://github.com/thegamecracks/little-a2s
 
+Tutorials
+---------
+
+.. toctree::
+   :maxdepth: 1
+
+   tutorials/query-your-first-server
+
 Explanation
 -----------
 
