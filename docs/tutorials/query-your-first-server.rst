@@ -61,7 +61,7 @@ The output should look something like this:
    Escalation Co-op as PALA
    3/24 players on Nuclear Option Server
 
-This makes an `A2S_INFO <https://developer.valvesoftware.com/wiki/Server_queries#A2S_INFO>`__
+This makes an `A2S_INFO <https://developer.valvesoftware.com/wiki/Server_queries#A2S_INFO>`_
 request to the server using :meth:`A2S.info()`.
 
 If the script exits with :exc:`TimeoutError`, the server failed to respond.
