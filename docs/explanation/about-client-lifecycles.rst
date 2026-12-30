@@ -10,9 +10,10 @@ little-a2s provides a synchronous client (:class:`A2S`) and an asyncio client
 server address, and retry challenged requests, but they make different choices
 about who drives the event loop and who owns the connection.
 
-This page explains how those choices shape a client's lifetime. For exact
-rules, exception types, and method contracts, see
-:doc:`/reference/client-behaviour`.
+This page explains how those choices shape a client's lifetime. For a
+task-oriented recipe that shares clients across many servers, see
+:doc:`/howto/monitor-many-servers`. For exact rules, exception types, and
+method contracts, see :doc:`/reference/client-behaviour`.
 
 Connected and unconnected clients
 ---------------------------------

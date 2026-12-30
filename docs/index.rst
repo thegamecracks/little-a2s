@@ -78,6 +78,7 @@ How-to guides
    :maxdepth: 1
 
    howto/query-arma3-mods-and-dlc
+   howto/monitor-many-servers
 
 Explanation
 -----------
