@@ -68,6 +68,7 @@ Tutorials
 
 .. toctree::
    :maxdepth: 1
+   :caption: Tutorials
 
    tutorials/query-your-first-server
 
@@ -76,6 +77,7 @@ How-to guides
 
 .. toctree::
    :maxdepth: 1
+   :caption: How-to guides
 
    howto/query-arma3-mods-and-dlc
    howto/monitor-many-servers
@@ -86,6 +88,7 @@ Explanation
 
 .. toctree::
    :maxdepth: 1
+   :caption: Explanation
 
    explanation/about-client-lifecycles
    explanation/about-protocol-processing
@@ -97,6 +100,7 @@ Reference
 
 .. toctree::
    :maxdepth: 1
+   :caption: Reference
 
    compatibility
    reference/client-behaviour
@@ -108,6 +112,7 @@ API Reference
 
 .. toctree::
    :maxdepth: 2
+   :caption: API Reference
 
    sync
    async

@@ -20,6 +20,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Group documentation pages under section headings in the sidebar.
 - Hide inherited `add_note` and `with_traceback` methods from the exception API docs.
 - Move detailed client lifecycle, address, retry, concurrency, and shutdown documentation out of client docstrings into dedicated explanation and reference pages.
 - Move wire format and multipart processing documentation out of protocol docstrings into dedicated explanation and reference pages.
