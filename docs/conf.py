@@ -72,6 +72,11 @@ always_use_bars_union = True
 # warning; sphinx-llm still preserves the node's source in the Markdown output.
 llms_txt_suppress_unknown_node_warnings = ["abbreviation"]
 
+# Build Markdown after the HTML build so it can reuse the HTML doctrees. The
+# default parallel subprocess performs a separate full read, including fetching
+# intersphinx inventories again, which makes incremental doc builds much slower.
+llms_txt_build_parallel = False
+
 
 class SphinxLlmAdmonitionTranslator(SphinxLlmMarkdownTranslator):
     """Render generic admonitions as titled Markdown blockquotes."""
