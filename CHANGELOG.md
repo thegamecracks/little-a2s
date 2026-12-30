@@ -21,6 +21,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Document parsing exceptions and add troubleshooting guidance for malformed server responses.
 - Document how timeout placement affects async startup, show how to give startup its own timeout, and add a regression test for cancellation rollback.
 - Fail documentation builds on broken cross-references and check them in pre-commit.
+- Reuse Sphinx's doctree cache and build documentation in parallel in pre-commit.
 
 ### Fixed
 
