@@ -11,7 +11,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 > [!CAUTION]
 >
-> This release was automated by an agent.
+> This release was heavily AI-assisted.
 
 little-a2s 1.0.0b1 adds a command-line interface, a structured exception hierarchy, dialect-aware multipart framing, and optional DayZ server descriptions. It also brings the sync, async, sans-I/O, parser, and CLI behavior in line with the documented contracts.
 
