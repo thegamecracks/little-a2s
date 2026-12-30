@@ -5,64 +5,6 @@ All library-defined exceptions inherit from :class:`Error`, which subclasses
 exception they refine, so handlers for :class:`ValueError`, :class:`TypeError`,
 :class:`RuntimeError`, or :class:`OSError` remain compatible.
 
-The public exception hierarchy is:
-
-* :class:`Error`
-
-  * :class:`PayloadError` (also a :class:`ValueError`)
-
-    * :class:`NonPositiveResponseTotalError`
-    * :class:`ResponseIDMismatchError`
-    * :class:`ResponseTotalMismatchError`
-    * :class:`ResponsePartIndexRangeError`
-    * :class:`DuplicateResponsePartError`
-    * :class:`CompressionMismatchError`
-    * :class:`PayloadIndicesOutOfRangeError`
-    * :class:`DecompressionError`
-    * :class:`PayloadSizeMismatchError`
-    * :class:`PayloadChecksumMismatchError`
-    * :class:`IncompletePayloadError`
-    * :class:`MalformedPayloadError`
-    * :class:`PacketSizeMismatchError`
-    * :class:`UnknownPayloadHeaderError`
-
-  * :class:`ChallengeError`
-  * :class:`UnknownExtraDataFlagError` (also a :class:`ValueError`)
-  * :class:`UnknownModPresenceError` (also a :class:`ValueError`)
-  * :class:`UnknownEnumValueError` (also a :class:`ValueError`)
-  * :class:`InvalidReaderInputError` (also a :class:`TypeError`)
-  * :class:`ExpectedNullByteError` (also a :class:`ValueError`)
-  * :class:`SeparatorTypeError` (also a :class:`TypeError`)
-  * :class:`SeparatorRangeError` (also a :class:`ValueError`)
-  * :class:`UnexpectedTrailingDataError` (also a :class:`ValueError`)
-  * :class:`UnsupportedArma3VersionError` (also a :class:`ValueError`)
-  * :class:`ChunkTotalMismatchError` (also a :class:`ValueError`)
-  * :class:`DuplicateChunkError` (also a :class:`ValueError`)
-  * :class:`NoArma3ChunksError` (also a :class:`ValueError`)
-  * :class:`MissingArma3ChunksError` (also a :class:`ValueError`)
-  * :class:`IncompleteEscapeSequenceError` (also a :class:`ValueError`)
-  * :class:`UnknownEscapeSequenceError` (also a :class:`ValueError`)
-  * :class:`DifficultyRangeError` (also a :class:`ValueError`)
-  * :class:`SteamIDLengthError` (also a :class:`ValueError`)
-  * :class:`AddressTupleTypeError` (also a :class:`TypeError`)
-  * :class:`AddressLengthError` (also a :class:`TypeError`)
-  * :class:`AddressFieldTypeError` (also a :class:`TypeError`)
-  * :class:`AddressFieldRangeError` (also a :class:`ValueError`)
-  * :class:`AddressHostTypeError` (also a :class:`TypeError`)
-  * :class:`AddressPortTypeError` (also a :class:`TypeError`)
-  * :class:`AddressPortRangeError` (also a :class:`ValueError`)
-  * :class:`AddressHostFormatError` (also a :class:`ValueError`)
-  * :class:`NonIPv6TupleError` (also a :class:`TypeError`)
-  * :class:`InvalidSocketTypeError` (also a :class:`TypeError`)
-  * :class:`AddressResolutionError` (also an :class:`OSError`)
-  * :class:`RemoteAddressDisallowedError` (also a :class:`TypeError`)
-  * :class:`MissingRemoteAddressError` (also a :class:`TypeError`)
-  * :class:`EventLoopMismatchError` (also a :class:`RuntimeError`)
-  * :class:`ClientAlreadyStartedError` (also a :class:`RuntimeError`)
-  * :class:`ConnectorDidNotConnectError` (also a :class:`RuntimeError`)
-  * :class:`TransportNotConnectedError` (also a :class:`RuntimeError`)
-  * :class:`TransportAlreadyConnectedError` (also a :class:`RuntimeError`)
-
 Concrete exceptions set their message as both ``str(exc)`` and the sole item
 in ``exc.args``. Contextual values are exposed as public attributes, and
 :meth:`Error.__reduce__` preserves both the message and public attributes when
@@ -95,10 +37,9 @@ def _format_expected_members(enum_cls: type[Enum]) -> str:
 class Error(Exception):
     """The base class for A2S exceptions.
 
-    All library-defined exceptions inherit from this class. Concrete
-    exceptions expose their message as ``str(exc)``, with the same value as the
-    sole item in :attr:`BaseException.args`, and expose contextual values as
-    public attributes.
+    All library-defined exceptions inherit from this class. For the hierarchy and
+    guidance on handling failures, see :doc:`/explanation/about-error-handling` and
+    :doc:`/errors`.
 
     .. versionadded:: 0.6.0
 
@@ -106,20 +47,14 @@ class Error(Exception):
 
         Added the concrete exception hierarchy and pickle support through
         :meth:`__reduce__`.
-
     """
 
     def __reduce__(self) -> str | tuple[object, ...]:
         """Rebuild an exception from its public field values when unpickling.
 
-        Exception classes that declare public fields in their class annotations
-        are reconstructed by passing those field values back to the exception
-        class. This preserves both the message and contextual attributes when
-        the exception is unpickled. Exception classes without public fields use
-        the default exception pickling behavior.
+        See :doc:`/errors` for how messages and public fields are preserved.
 
         .. versionadded:: 1.0.0
-
         """
         fields = type(self).__annotations__
         if not fields:

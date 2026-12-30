@@ -72,6 +72,7 @@ Explanation
    explanation/about-client-lifecycles
    explanation/about-protocol-processing
    explanation/about-arma3-rules
+   explanation/about-error-handling
 
 Reference
 ---------

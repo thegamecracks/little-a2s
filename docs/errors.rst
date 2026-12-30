@@ -1,38 +1,23 @@
-Exceptions
-==========
+.. _errors:
 
 .. currentmodule:: little_a2s
+
+Exceptions
+==========
 
 This page covers the exception classes provided by little-a2s.
 
 Every library-defined exception derives from :class:`Error`. Payload parsing
 errors also derive from :class:`ValueError`, while argument, address, and
 lifecycle errors refine the matching Python built-in exception type, so
-existing ``except`` clauses keep working.
+existing ``except`` clauses keep working. For the reasoning behind the
+hierarchy and guidance on diagnosing malformed responses, see
+:doc:`/explanation/about-error-handling`.
 
-.. _exception-troubleshooting:
-
-Troubleshooting malformed server responses
-------------------------------------------
-
-If a query fails with a parsing exception, the game server or one of its mods
-usually sent a response that does not match the A2S wire format. Custom server
-implementations, modded servers, and older games that extend the protocol are
-common sources. Retrying the query can help when a single response was corrupt,
-and updating or restarting the server can help when the problem persists.
-
-Report the problem to the server or game maintainers when the server sends
-malformed data for its own response type. File an issue on the
-`little-a2s issue tracker <https://github.com/thegamecracks/little-a2s/issues>`_
-if the payload follows the documented protocol and little-a2s rejects it, or if
-the error points to a parser or client bug.
-
-Include the exception class and message, any public context attributes (such as
-``UnexpectedTrailingDataError.data`` or ``MissingArma3ChunksError.missing``),
-the response type (``A2S_INFO``, ``A2S_PLAYER``, ``A2S_RULES``, and so on), the
-game and server version if known, and the raw response bytes or debug logs if
-available. Protocol errors often wrap an underlying parser error in
-``__cause__``; include that cause too.
+Concrete exceptions set their message as both ``str(exc)`` and the sole item in
+``exc.args``. Contextual values are exposed as public attributes, and
+:meth:`Error.__reduce__` preserves both the message and public attributes when
+an exception is pickled.
 
 Base classes
 ------------
