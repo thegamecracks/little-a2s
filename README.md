@@ -25,28 +25,10 @@ async with asyncio.timeout(3), AsyncA2S.from_ipv4() as a2s:
     rules = await a2s.rules(addr)
 ```
 
-Read [Query your first server][tutorial] for a guided introduction, or see the
-[documentation] and [examples] directory to get started!
+Read the [documentation] or see the [examples] directory to get started!
 
-[tutorial]: https://little-a2s.rtfd.io/en/latest/tutorials/query-your-first-server.html
 [documentation]: https://little-a2s.rtfd.io/
 [examples]: https://github.com/thegamecracks/little-a2s/tree/main/examples
-
-## Command-line interface
-
-You can query a server without writing any Python:
-
-```sh
-python -m little_a2s 127.0.0.1:27015
-python -m little_a2s --players --no-rules --format json example.com:27015
-```
-
-The CLI queries INFO, PLAYER, and RULES by default and prints text output. Use
-`--goldsource` for Goldsource servers, `--strict` to fail on query errors, and
-`-t`/`--timeout` to change the 1.0 second timeout. See the [CLI documentation]
-for output formats, JSON fields, and exit codes.
-
-[CLI documentation]: https://little-a2s.rtfd.io/en/latest/cli.html
 
 ## Installation
 
