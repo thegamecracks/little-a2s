@@ -28,8 +28,8 @@ When configuring Markdown, link checking, or commit hooks, read the
 [conventional-pre-commit](https://github.com/compilerla/conventional-pre-commit)
 docs.
 
-When editing Justfile recipes or release and changelog automation, read the
-[just](https://just.systems/man/en/) or
+When editing Justfile recipes, read the [just](https://just.systems/man/en/)
+docs. When editing release automation or changelogs, read the
 [parse-changelog](https://github.com/taiki-e/parse-changelog) docs.
 
 When editing GitHub Actions security or Dependabot update policy, read the

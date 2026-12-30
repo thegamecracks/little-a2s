@@ -1,10 +1,10 @@
 # Release
 
-Cut releases with `just release <version>`, where `<version>` is `major`,
-`minor`, `patch`, or an explicit PEP 440 version. The working tree must be
-clean.
+Cut releases with `uv run scripts/release.py <version>`, where `<version>` is
+`major`, `minor`, `patch`, or an explicit PEP 440 version. The working tree must
+be clean.
 
-The recipe uses `uv version` to bump `pyproject.toml` and `uv.lock`, updates the
+The script uses `uv version` to bump `pyproject.toml` and `uv.lock`, updates the
 `[Unreleased]` heading and comparison links in `CHANGELOG.md`, then commits
 `build: bump version to <version>` and tags `v<version>`.
 
@@ -13,5 +13,4 @@ and smoke-tests the wheel and source distribution, validates the tagged release
 entry with `parse-changelog`, publishes to PyPI, and creates the GitHub release
 from `CHANGELOG.md`.
 
-See [tooling](tooling.md) for the `just` and `parse-changelog` documentation
-links.
+See [tooling](tooling.md) for the `parse-changelog` documentation link.
