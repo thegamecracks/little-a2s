@@ -5,21 +5,16 @@
 Query your first server
 =======================
 
-In this tutorial, we will write a Python script that queries a game server with
-little-a2s and prints its name, map, player list, and rules.
+In this tutorial, we'll write a Python script to query a game server and print
+its name, map, player list, and rules.
 
 Before we start
 ---------------
 
-We need:
+Make sure you have these prerequisites:
 
 - Python 3.11 or newer.
-- little-a2s installed.
-- A reachable A2S-speaking game server. We will use its ``HOST:PORT`` address
-  and replace the placeholder values in the script below.
-
-The example output in this tutorial comes from a live Nuclear Option server.
-Your server's values will differ.
+- An A2S-compatible game server. It can be your own game server or a public one.
 
 Step 1: Install little-a2s
 ---------------------------
@@ -66,18 +61,16 @@ The output should look something like this:
    Escalation Co-op as PALA
    3/24 players on Nuclear Option Server
 
-Notice that the fields come straight from the server's A2S_INFO response. The
-``with`` statement closes the client when the block exits, and ``timeout=1``
-sets the socket timeout in seconds.
+This makes an `A2S_INFO <https://developer.valvesoftware.com/wiki/Server_queries#A2S_INFO>`__
+request to the server using :meth:`A2S.info()`.
 
-If the script finishes with ``TimeoutError``, the server did not respond. Check
-the host, port, and network first. For the full list of failure types, see
-:doc:`/errors`.
+If the script exits with :exc:`TimeoutError`, the server failed to respond.
+For the full list of failure types, see :doc:`/errors`.
 
 Step 3: List the players
 ------------------------
 
-Now we will also query the player list inside the ``with`` block:
+Let's also query the player list using :meth:`A2S.players()`:
 
 .. code-block:: python
 
@@ -114,13 +107,10 @@ The output should now include one line per player:
    - (unnamed) (score 0, 1002s)
    - (unnamed) (score 0, 633s)
 
-Notice that ``player.duration`` is in seconds. Some servers do not publish
-player names, which is why these lines show ``(unnamed)``.
-
 Step 4: Read the server rules
 -----------------------------
 
-Finally, we will query the rules and print the first few entries:
+Finally, let's query the rules with :meth:`A2S.rules()` and print the first few entries:
 
 .. code-block:: python
 
@@ -142,10 +132,9 @@ Finally, we will query the rules and print the first few entries:
        print(f"- {player.name or '(unnamed)'} (score {player.score}, {player.duration:.0f}s)")
 
    print(f"{len(rules)} rules received")
-   for name, value in list(rules.items())[:4]:
-       decoded_name = name.decode(errors="replace")
-       decoded_value = value.decode(errors="replace")
-       print(f"- {decoded_name} = {decoded_value[:30]!r}")
+   decoded = rules.decode()
+   for name, value in list(decoded.items())[:4]:
+       print(f"- {name} = {value[:30]!r}")
 
 Run the script one more time:
 
@@ -169,17 +158,17 @@ The output should end with the rule count and a few rule entries:
    - d2 = '\n\nVictory is acheived when all'
    - d3 = 'e midway through the battle, i'
 
-Notice that rule names and values are raw ``bytes``, so we decode them and
-limit each value to 30 characters with ``repr`` to keep the output readable.
-Some games put binary data in rules; see :class:`ClientEventRules` for the
-available helpers and :doc:`/reference/arma3-rules-format` for Arma 3's binary
-rules format.
+The ``rules()`` method returns a :class:`ClientEventRules` event which mimics
+a regular dictionary/mapping. Rule names and values are normally :class:`bytes`
+since not all games return text data. However, most games do return text rules,
+so you can use its :meth:`.decode() <ClientEventRules.decode>` method to decode
+as UTF-8.
 
-What we built
--------------
+Next steps
+----------
 
 We queried a server's INFO, PLAYER, and RULES responses with the synchronous
-:class:`A2S` client, examined their fields, and closed the client cleanly.
+:class:`A2S` client, examined their fields, and closed the client.
 
 Next, read the how-to guides for :doc:`/howto/query-arma3-mods-and-dlc`,
 :doc:`/howto/monitor-many-servers`, or :doc:`/howto/script-server-status`, or
