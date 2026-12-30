@@ -67,7 +67,6 @@ little-a2s 1.0.0b1 adds a command-line interface, a structured exception hierarc
 - Accept Rust `A2S_PLAYER` responses that use `0xFF` as an overflow sentinel and append standard player records until EOF beyond the 255-player count limit.
 - Accept uppercase ASCII server type and environment bytes in Goldsource `A2S_INFO` responses, mapping them to the existing enum members while still rejecting unknown values.
 - Strip one optional nested `0xFFFFFFFF` simple-response header from assembled multipart payloads, after decompression and before selector dispatch, for both Source and Goldsource framing.
-- Fix stale `publish.yml` release workflow badges in `README.md` and the documentation.
 
 ## [0.7.3] - 2026-04-29
 
