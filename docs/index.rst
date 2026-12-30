@@ -79,6 +79,7 @@ How-to guides
 
    howto/query-arma3-mods-and-dlc
    howto/monitor-many-servers
+   howto/script-server-status
 
 Explanation
 -----------

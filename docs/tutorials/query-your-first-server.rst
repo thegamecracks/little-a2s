@@ -181,6 +181,7 @@ What we built
 We queried a server's INFO, PLAYER, and RULES responses with the synchronous
 :class:`A2S` client, examined their fields, and closed the client cleanly.
 
-Next, read :doc:`/explanation/about-client-lifecycles` to understand how
-clients manage connections and retries, or browse the API reference for
-:class:`A2S` and :class:`ClientEventInfo`.
+Next, read the how-to guides for :doc:`/howto/query-arma3-mods-and-dlc`,
+:doc:`/howto/monitor-many-servers`, or :doc:`/howto/script-server-status`, or
+read :doc:`/explanation/about-client-lifecycles` to understand how clients
+manage connections and retries.

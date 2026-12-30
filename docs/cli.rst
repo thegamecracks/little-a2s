@@ -6,7 +6,8 @@ Command-line interface
 .. versionadded:: 1.0.0
 
 You can run the CLI with ``python -m little_a2s HOST:PORT``. The same behavior
-is available in-process through :func:`little_a2s.cli.main`.
+is available in-process through :func:`little_a2s.cli.main`. For a
+task-oriented recipe, see :doc:`/howto/script-server-status`.
 
 Arguments
 ---------

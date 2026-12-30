@@ -12,6 +12,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Add a "Query your first server" tutorial for new users.
 - Add a how-to guide for querying Arma 3 server mods, DLC, and signatures.
 - Add a how-to guide for monitoring many servers with shared async clients.
+- Add a how-to guide for scripting server status checks from the CLI.
 - Add `UnknownEnumValueError` for invalid enum values in parsed payloads, with the enum name, invalid value, and expected members.
 - Add a `just docs` recipe for building the HTML documentation with warnings as errors.
 - Generate `llms.txt` and Markdown context files with `sphinx-llm` for agent-friendly documentation.
