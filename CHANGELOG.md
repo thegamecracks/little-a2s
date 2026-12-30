@@ -11,6 +11,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - Add `UnknownEnumValueError` for invalid enum values in parsed payloads, with the enum name, invalid value, and expected members.
 - Add a `just docs` recipe for building the HTML documentation with warnings as errors.
+- Generate `llms.txt` and Markdown context files with `sphinx-llm` for agent-friendly documentation.
 - Add context attributes to strict parsing exceptions: trailing bytes on `UnexpectedTrailingDataError`, missing and unexpected chunk indices on `MissingArma3ChunksError`, invalid indices on `PayloadIndicesOutOfRangeError`, and escape offsets on Arma 3 escape errors.
 
 ### Changed

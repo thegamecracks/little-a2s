@@ -25,6 +25,7 @@ extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.intersphinx",
     "sphinx_autodoc_typehints",
+    "sphinx_llm.txt",
 ]
 
 templates_path = ["_templates"]
@@ -62,6 +63,11 @@ intersphinx_mapping = {
 # https://github.com/tox-dev/sphinx-autodoc-typehints
 always_document_param_types = True
 always_use_bars_union = True
+
+# sphinx-markdown-builder has no visitor for abbreviation nodes, which Sphinx 9
+# uses for the "*" keyword-only parameter separator in signatures. Suppress the
+# warning; sphinx-llm still preserves the node's source in the Markdown output.
+llms_txt_suppress_unknown_node_warnings = ["abbreviation"]
 
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
