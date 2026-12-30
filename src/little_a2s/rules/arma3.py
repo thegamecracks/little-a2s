@@ -28,10 +28,9 @@ class Arma3Rules:
 
     Includes support for similar Real Virtuality games such as DayZ.
 
-    Instances are keyword-only, slotted, and mutable. Collection fields are
-    annotated as :class:`~collections.abc.Sequence` and keep the backing
-    collection passed to the constructor without copying. Manual construction
-    does no validation; :meth:`from_rules` validates payloads.
+    For how chunks, escapes, and payload versions fit together, see
+    :doc:`/explanation/about-arma3-rules`. For the exact parsing and construction
+    contract, see :doc:`/reference/arma3-rules-format`.
 
     Reference: https://community.bistudio.com/wiki/Arma_3:_ServerBrowserProtocol3
 
@@ -50,7 +49,6 @@ class Arma3Rules:
         payloads and stricter validation with specific ``ValueError``
         subclasses. The class is now slotted and its collection fields are
         annotated as :class:`~collections.abc.Sequence`.
-
     """
 
     version: int
@@ -75,9 +73,7 @@ class Arma3Rules:
     """The optional DayZ server description from a version 2 payload.
 
     This is ``None`` when no description is present or when the payload version
-    is 3. A version 2 description is a ``read_varchar1()`` byte string decoded
-    as UTF-8 with replacement. It must consume all bytes remaining after the
-    signatures.
+    is 3. See :doc:`/reference/arma3-rules-format` for how it is parsed.
 
     .. versionadded:: 1.0.0
 
@@ -87,50 +83,9 @@ class Arma3Rules:
     def from_rules(cls, rules: Mapping[bytes, bytes] | ClientEventRules) -> Self:
         """Parse this class from a rules mapping.
 
-        Passing a :class:`ClientEventRules` uses its ``rules`` mapping. Mapping
-        keys and values are read as raw bytes; they are not decoded as UTF-8.
-
-        Entries whose keys are not exactly two bytes are ignored. Two-byte keys
-        are one-based ``(current, final)`` chunks collected independently of
-        mapping order. Every index from 1 through ``final`` must appear exactly
-        once, with ``final >= 1``. Values are concatenated in ascending index
-        order.
-
-        After concatenation, escape sequences are translated in a single
-        left-to-right pass:
-
-        - ``01 01`` becomes ``01``.
-        - ``01 02`` becomes ``00``.
-        - ``01 03`` becomes ``FF``.
-
-        Other bytes pass through unchanged. An incomplete or unknown escape
-        sequence is malformed.
-
-        The payload supports versions 2 and 3:
-
-        - Version 2 reads a 16-bit DLC flag and forces the difficulty to
-          ``Arma3Difficulty.from_int(0)``.
-        - Version 3 reads a 16-bit DLC flag, then a 16-bit difficulty decoded
-          with :meth:`Arma3Difficulty.from_int`.
-
-        One 32-bit hash is read for each set DLC bit, including bits without
-        an :class:`Arma3DLC` member. Next comes a mod count and that many mod
-        records (see :meth:`Arma3Mod.from_reader`), then a signature count and
-        that many variable-length signatures. Mod names and signatures are
-        decoded as UTF-8 with replacement. Zero mods and zero signatures are
-        valid.
-
-        After all signatures, version 2 payloads may contain an optional DayZ
-        description. No remaining bytes produce ``description=None``.
-        Otherwise, a single ``read_varchar1()`` byte string is decoded as UTF-8
-        with replacement and must consume all remaining bytes. A short
-        description body raises :class:`EOFError`; bytes left after the
-        description are malformed. Version 3 payloads always set
-        ``description=None`` and reject any trailing bytes.
-
-        As a top-level parser seam, this method rejects trailing data after
-        parsing all fields. Truncated data raises :class:`EOFError`; malformed
-        data raises a :class:`ValueError` subclass.
+        If you're checking chunk assembly, escape handling, or the version 2/3 payload
+        layout, see :doc:`/explanation/about-arma3-rules`. For the exact format and
+        error contract, see :doc:`/reference/arma3-rules-format`.
 
         :raises EOFError: Not enough bytes could be read, including a short
             DayZ description body.
@@ -156,7 +111,6 @@ class Arma3Rules:
             Added optional DayZ version 2 descriptions and stricter validation
             of chunks, escapes, versions, mod lengths, and trailing data using
             the specific exceptions listed above.
-
         """
         if isinstance(rules, ClientEventRules):
             rules = rules.rules
@@ -298,10 +252,9 @@ class Arma3DLC(IntFlag):
 class Arma3Difficulty:
     """The difficulty options defined by the server.
 
-    Instances are keyword-only, slotted, and frozen value objects, so their
-    fields can't be reassigned. They're hashable when all field values are
-    hashable. Manual construction does no validation; use :meth:`from_int` to
-    decode the 16-bit difficulty integer from a payload.
+    Instances are keyword-only, slotted, and frozen value objects. For how the
+    16-bit value is decoded, see :doc:`/explanation/about-arma3-rules` and
+    :doc:`/reference/arma3-rules-format`.
 
     .. versionadded:: 0.3.0
 
@@ -310,7 +263,6 @@ class Arma3Difficulty:
         Instances are now slotted and frozen, and :meth:`from_int` accepts the
         full 16-bit range including ``0xFFFF`` and raises
         :class:`DifficultyRangeError` for out-of-range values.
-
     """
 
     difficulty: int
@@ -328,10 +280,7 @@ class Arma3Difficulty:
     def from_int(cls, n: int) -> Self:
         """Parse this class from a 16-bit unsigned integer.
 
-        Accepts ``0 <= n <= 0xFFFF``. It decodes ``difficulty`` from bits 0..2,
-        ``skill`` from bits 3..5, ``advanced_flight_model`` from bit 6,
-        ``third_person_view`` from bit 7, and ``weapon_crosshair`` from bit 8.
-        Higher bits within the 16-bit input are ignored.
+        See :doc:`/reference/arma3-rules-format` for the bit layout.
 
         :raises DifficultyRangeError: The value was outside ``0..0xFFFF``.
 
@@ -339,7 +288,6 @@ class Arma3Difficulty:
 
             Accepts ``0xFFFF`` and raises :class:`DifficultyRangeError` instead
             of an assertion failure for out-of-range values.
-
         """
         if not 0 <= n <= 0xFFFF:
             raise DifficultyRangeError(n)
@@ -357,10 +305,9 @@ class Arma3Difficulty:
 class Arma3Mod:
     """A mod required by the server.
 
-    Instances are keyword-only, slotted, and frozen value objects, so their
-    fields can't be reassigned. They're hashable when all field values are
-    hashable. Manual construction does no validation; payload records are
-    parsed by :meth:`from_reader`.
+    Instances are keyword-only, slotted, and frozen value objects. For how mod
+    records are parsed, see :doc:`/explanation/about-arma3-rules` and
+    :doc:`/reference/arma3-rules-format`.
 
     .. versionadded:: 0.3.0
 
@@ -368,7 +315,6 @@ class Arma3Mod:
 
         Instances are now slotted and frozen, and :meth:`from_reader` validates
         Steam ID lengths and decodes names as UTF-8 with replacement.
-
     """
 
     hash: int
@@ -384,19 +330,7 @@ class Arma3Mod:
     def from_reader(cls, reader: Reader) -> Self:
         """Parse this class from a reader.
 
-        This nested record helper consumes exactly one mod record and leaves
-        any enclosing fields for the caller. It does not check for trailing
-        data.
-
-        The record contains:
-
-        - A 32-bit ``hash``.
-        - A length byte whose bit ``0x10`` is the ``dlc`` flag and whose low
-          nibble is the Steam ID length. Only bit ``0x10`` and the low nibble
-          are defined.
-        - A Steam ID stored as an unsigned little-endian integer of that
-          length.
-        - A ``read_varchar1()`` name decoded as UTF-8 with replacement.
+        See :doc:`/reference/arma3-rules-format` for the record layout.
 
         :raises EOFError: Not enough bytes could be read.
         :raises SteamIDLengthError: The Steam ID length nibble was outside
@@ -406,7 +340,6 @@ class Arma3Mod:
 
             Validates the Steam ID length with :class:`SteamIDLengthError` and
             decodes names as UTF-8 with replacement.
-
         """
         hash_ = reader.read_ulong()
 

@@ -7,6 +7,10 @@ This provides a few classes for parsing some game-specific rules, in particular
 Arma 3 and its relatives like DayZ, which uses the A2S_RULES response to send
 a binarized list of game details, mods, and signatures.
 
+For how the binary rules payload is put together, see
+:doc:`/explanation/about-arma3-rules`. For the exact parsing contract and
+exception list, see :doc:`/reference/arma3-rules-format`.
+
 Arma 3
 ------
 

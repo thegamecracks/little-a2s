@@ -71,6 +71,7 @@ Explanation
 
    explanation/about-client-lifecycles
    explanation/about-protocol-processing
+   explanation/about-arma3-rules
 
 Reference
 ---------
@@ -81,6 +82,7 @@ Reference
    compatibility
    reference/client-behaviour
    reference/protocol-behaviour
+   reference/arma3-rules-format
 
 API Reference
 -------------

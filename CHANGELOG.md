@@ -19,6 +19,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Hide inherited `add_note` and `with_traceback` methods from the exception API docs.
 - Move detailed client lifecycle, address, retry, concurrency, and shutdown documentation out of client docstrings into dedicated explanation and reference pages.
 - Move wire format and multipart processing documentation out of protocol docstrings into dedicated explanation and reference pages.
+- Move Arma 3 rules format and parsing documentation out of rules docstrings into dedicated explanation and reference pages.
 - Remove the internal malformed-response wiki now that all observed clusters are resolved.
 - Document game compatibility, including tested server counts, supported game-specific A2S variations, and strict-rejection behavior.
 - Include the affected response, field, and observed values in parsing exception messages, and include a summary of the underlying cause in `MalformedPayloadError` messages.
