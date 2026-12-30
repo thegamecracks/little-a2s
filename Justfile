@@ -9,7 +9,6 @@ clean:
     rm -rf .venvs
 
 # Build the HTML documentation with warnings as errors.
-# --locked: use the exact dependency versions from uv.lock.
 # -j auto: parallelize reading and writing across available CPUs.
 # -W: turn Sphinx warnings into errors.
 # --keep-going: report all warnings instead of stopping at the first.
