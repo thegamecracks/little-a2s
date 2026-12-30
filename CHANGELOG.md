@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Add a tutorial for querying several servers concurrently with asyncio.
+
 ## [1.0.0b1] - 2026-12-30
 
 > [!CAUTION]

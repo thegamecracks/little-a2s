@@ -71,6 +71,7 @@ Documentation
    :caption: Tutorials
 
    tutorials/query-your-first-server
+   tutorials/query-servers-concurrently
 
 .. toctree::
    :maxdepth: 1
