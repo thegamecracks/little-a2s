@@ -12,6 +12,7 @@
 from docutils import nodes
 from sphinx.application import Sphinx
 from sphinx_llm.markdown_builder import SphinxLlmMarkdownTranslator
+from sphinx_markdown_builder.contexts import IndentContext
 
 import little_a2s
 
@@ -73,23 +74,20 @@ llms_txt_suppress_unknown_node_warnings = ["abbreviation"]
 
 
 class SphinxLlmAdmonitionTranslator(SphinxLlmMarkdownTranslator):
-    """Render generic admonitions as titled Markdown sections."""
+    """Render generic admonitions as titled Markdown blockquotes."""
 
     def visit_admonition(self, node: nodes.admonition) -> None:
-        """Start a titled section for an admonition."""
-        title = next(
-            (child.astext() for child in node.children if isinstance(child, nodes.title)),
-            "",
-        )
-        self._push_box(title)
+        """Start a blockquote for an admonition."""
+        self._push_context(IndentContext("> ", empty=True))
 
     def depart_admonition(self, node: nodes.admonition) -> None:
-        """End an admonition section."""
+        """End an admonition blockquote."""
         self._pop_context(node)
 
     def visit_title(self, node: nodes.title) -> None:
-        """Skip admonition titles already emitted by visit_admonition."""
+        """Render an admonition title as a bold blockquote paragraph."""
         if isinstance(node.parent, nodes.admonition):
+            self.add(f"**{node.astext()}**", prefix_eol=1, suffix_eol=2)
             raise nodes.SkipNode
         super().visit_title(node)
 
