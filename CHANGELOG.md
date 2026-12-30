@@ -10,6 +10,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Add a tutorial for querying several servers concurrently with asyncio.
+- Add an explanation of why unconnected clients reject hostname request addresses, including the asyncio datagram endpoint matrix from opengsq/opengsq-python#51, and link it from the concurrent servers tutorial.
 
 ## [1.0.0b1] - 2026-12-30
 

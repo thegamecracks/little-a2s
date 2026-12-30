@@ -86,6 +86,7 @@ Documentation
    :caption: Explanation
 
    explanation/about-client-lifecycles
+   explanation/about-hostname-resolution
    explanation/about-protocol-processing
    explanation/about-arma3-rules
    explanation/about-error-handling

@@ -96,23 +96,12 @@ Step 3: Query several servers with a task group
 to the address you passed to it. To query several servers with one client, use
 :meth:`AsyncA2S.from_ipv4()` and :meth:`~AsyncA2S.from_ipv6` instead. These
 create unconnected clients that let you specify different addresses for each
-request call. The main limitation is you don't get hostname resolution that
-``from_addr()`` does, so you'll need to pass IP addresses directly.
+request call. The main limitation is you don't get ``from_addr()``'s hostname
+resolution, so you'll need to pass IP addresses directly
+(:doc:`/explanation/about-hostname-resolution`).
 
-.. note::
-
-   *Why can't I just pass a hostname like gameserver.example.com?*
-
-   The proactor and selector event loops don't like to resolve hostnames
-   correctly when using unconnected sockets
-   (see `opengsq/opengsq-python#51 <https://github.com/opengsq/opengsq-python/issues/51#issuecomment-3503920192>`_).
-   Don't ask me why it does that, but to avoid people falling into this trap,
-   the library will validate addresses with :func:`~ipaddress.ip_address()` and
-   raise :exc:`AddressHostFormatError` if it's a hostname.
-
-Anyway, try writing the following code to use ``AsyncA2S.from_ipv4()``
-and an :class:`asyncio.TaskGroup`.
-Add your servers to ``SERVERS`` like so:
+Try writing the following code to use ``AsyncA2S.from_ipv4()`` and an
+:class:`asyncio.TaskGroup`. Add your servers to ``SERVERS`` like so:
 
 .. code-block:: python
 
