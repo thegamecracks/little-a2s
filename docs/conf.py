@@ -9,7 +9,9 @@
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
+from docutils import nodes
 from sphinx.application import Sphinx
+from sphinx_llm.markdown_builder import SphinxLlmMarkdownTranslator
 
 import little_a2s
 
@@ -69,6 +71,33 @@ always_use_bars_union = True
 # warning; sphinx-llm still preserves the node's source in the Markdown output.
 llms_txt_suppress_unknown_node_warnings = ["abbreviation"]
 
+
+class SphinxLlmAdmonitionTranslator(SphinxLlmMarkdownTranslator):
+    """Render generic admonitions as titled Markdown sections."""
+
+    def visit_admonition(self, node: nodes.admonition) -> None:
+        """Start a titled section for an admonition."""
+        title = next(
+            (child.astext() for child in node.children if isinstance(child, nodes.title)),
+            "",
+        )
+        self._push_box(title)
+
+    def depart_admonition(self, node: nodes.admonition) -> None:
+        """End an admonition section."""
+        self._pop_context(node)
+
+    def visit_title(self, node: nodes.title) -> None:
+        """Skip admonition titles already emitted by visit_admonition."""
+        if isinstance(node.parent, nodes.admonition):
+            raise nodes.SkipNode
+        super().visit_title(node)
+
+    def depart_title(self, node: nodes.title) -> None:
+        """End a non-admonition title section."""
+        self._pop_context(node)
+
+
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
@@ -90,4 +119,5 @@ def skip_init(app: Sphinx, what: str, name: str, obj, skip: bool, options) -> bo
 
 
 def setup(app: Sphinx) -> None:
+    app.set_translator("llms-markdown", SphinxLlmAdmonitionTranslator, override=True)
     app.connect("autodoc-skip-member", skip_init)
