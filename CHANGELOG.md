@@ -17,12 +17,10 @@ little-a2s 1.0.0b1 is the first beta of the 1.0 series. It adds a command-line i
 
 **Migration from 0.7.x:**
 
-- Replace keyword calls `invalidate_response(id=...)` with `response_id=...`. Positional calls are unchanged.
-- Stop mutating frozen value objects such as events, headers, packets, and `Player`; construct new instances instead. Collection-bearing events and rules remain mutable.
-- Catch `Error`, `PayloadError`, `ValueError`, `TypeError`, `RuntimeError`, or `OSError` rather than exact exception classes. Specific subclasses provide contextual attributes where available.
-- Pass numeric UDP addresses to sync and async request methods, or use `from_addr()` for hostname resolution. Synchronous clients detect connected sockets through `getpeername()`.
-- Create a new async client after closing one or leaving its context manager, and keep all operations for an instance on the same event loop.
-- Place `asyncio.timeout()` before the async client context manager when it should also bound startup; placing it inside the context only bounds requests.
+- If you use `.from_ipv4()` or `.from_ipv6()` unconnected clients, make sure you resolve hostnames to IP addresses before passing it to the `info()` / `players()` / `rules()` request methods, since hostnames are now explicitly forbidden to avoid [unreliable requests](https://github.com/opengsq/opengsq-python/issues/51#issuecomment-3503920192) across proactor and selector event loops. The `.from_addr()` factory still resolves hostnames as normal.
+- Events, headers, packets, and `Player` dataclasses are now frozen and hashable. No mutation allowed.
+- `A2SClientProtocol.invalidate_response(id=...)` is renamed to `response_id=...`.
+- If you were sharing the async client across two event loops... don't do that
 
 ### Added
 
