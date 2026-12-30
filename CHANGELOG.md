@@ -50,6 +50,7 @@ little-a2s 1.0.0b1 is the first beta of the 1.0 series. It adds a command-line i
 - Catch `Error`, `PayloadError`, `ValueError`, `TypeError`, `RuntimeError`, or `OSError` rather than exact exception classes. Specific subclasses provide contextual attributes where available.
 - Pass numeric UDP addresses to sync and async request methods, or use `from_addr()` for hostname resolution. Synchronous clients detect connected sockets through `getpeername()`.
 - Create a new async client after closing one or leaving its context manager, and keep all operations for an instance on the same event loop.
+- Place `asyncio.timeout()` before the async client context manager when it should also bound startup; placing it inside the context only bounds requests.
 
 ### Added
 
