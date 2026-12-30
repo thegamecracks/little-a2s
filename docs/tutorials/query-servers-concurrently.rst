@@ -5,6 +5,9 @@
 Query servers with asyncio
 ==========================
 
+.. meta::
+   :description: Query several game servers concurrently with the little-a2s asyncio client.
+
 In this tutorial, we'll use the asynchronous client to query several servers
 concurrently.
 

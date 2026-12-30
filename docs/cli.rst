@@ -1,6 +1,9 @@
 Command-line interface
 ======================
 
+.. meta::
+   :description: Usage and API reference for the little-a2s command-line interface.
+
 .. currentmodule:: little_a2s
 
 .. versionadded:: 1.0.0

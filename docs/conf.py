@@ -76,6 +76,10 @@ llms_txt_suppress_unknown_node_warnings = ["abbreviation"]
 class SphinxLlmAdmonitionTranslator(SphinxLlmMarkdownTranslator):
     """Render generic admonitions as titled Markdown blockquotes."""
 
+    def visit_meta(self, node: nodes.meta) -> None:
+        """Skip document metadata nodes in Markdown output."""
+        raise nodes.SkipNode
+
     def visit_admonition(self, node: nodes.admonition) -> None:
         """Start a blockquote for an admonition."""
         self._push_context(IndentContext("> ", empty=True))

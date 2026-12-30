@@ -5,6 +5,9 @@
 Exceptions
 ==========
 
+.. meta::
+   :description: API reference for the little-a2s exception hierarchy.
+
 This page covers the exception classes provided by little-a2s.
 
 Every library-defined exception derives from :class:`Error`. Payload parsing

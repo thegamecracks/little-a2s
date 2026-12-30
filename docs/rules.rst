@@ -1,6 +1,9 @@
 Game-Specific Rules
 ===================
 
+.. meta::
+   :description: API reference for little-a2s game-specific rule parsers such as Arma3Rules.
+
 .. versionadded:: 0.3.0
 
 This provides a few classes for parsing some game-specific rules, in particular

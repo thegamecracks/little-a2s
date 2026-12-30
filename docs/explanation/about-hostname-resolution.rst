@@ -5,6 +5,9 @@
 Why can't I use hostnames with unconnected clients?
 ===================================================
 
+.. meta::
+   :description: Why little-a2s rejects hostnames for unconnected clients and how to resolve addresses yourself.
+
 The proactor event loop doesn't like to resolve hostnames correctly when using
 unconnected sockets. Don't ask me why it does that, but to avoid people falling
 into this trap, the library will validate addresses with

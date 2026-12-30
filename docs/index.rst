@@ -1,6 +1,9 @@
 little-a2s documentation
 ========================
 
+.. meta::
+   :description: A sync, async, and sans-I/O Python library for the Valve Source Query (A2S) protocol.
+
 |pypi| |readthedocs| |release| |pytest| |pyright-lint| |ruff-check| |ruff-format|
 
 .. |pypi| image:: https://img.shields.io/pypi/v/little-a2s?style=flat-square&logo=pypi

@@ -5,6 +5,9 @@
 Query your first server
 =======================
 
+.. meta::
+   :description: Query a game server with little-a2s and print its name, map, player list, and rules.
+
 In this tutorial, we'll write a Python script to query a game server and print
 its name, map, player list, and rules.
 

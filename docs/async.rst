@@ -1,6 +1,9 @@
 Asynchronous Clients
 ====================
 
+.. meta::
+   :description: API reference for the asynchronous little-a2s client, AsyncA2S and AsyncA2SGoldsource.
+
 .. versionadded:: 0.5.0
 
 This covers the asynchronous I/O client provided by little-a2s.

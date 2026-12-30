@@ -5,6 +5,9 @@
 Protocol Classes
 ================
 
+.. meta::
+   :description: API reference for the little-a2s sans-I/O protocol classes, readers, and response helpers.
+
 This covers the Sans-I/O interface provided by little-a2s.
 
 For the wire format and how datagrams are assembled and validated, see

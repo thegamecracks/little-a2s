@@ -1,6 +1,9 @@
 Game compatibility
 ==================
 
+.. meta::
+   :description: Game compatibility results for little-a2s across A2S-supported Valve, Source, and Arma 3 servers.
+
 .. currentmodule:: little_a2s
 
 .. admonition:: AI Disclosure
