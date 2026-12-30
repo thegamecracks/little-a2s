@@ -7,40 +7,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added
-
-- Add a "Query your first server" tutorial for new users.
-- Add a how-to guide for querying Arma 3 server mods, DLC, and signatures.
-- Add a how-to guide for monitoring many servers with shared async clients.
-- Add a how-to guide for scripting server status checks from the CLI.
-- Add `UnknownEnumValueError` for invalid enum values in parsed payloads, with the enum name, invalid value, and expected members.
-- Add a `just docs` recipe for building the HTML documentation with warnings as errors.
-- Generate `llms.txt` and Markdown context files with `sphinx-llm` for agent-friendly documentation.
-- Add context attributes to strict parsing exceptions: trailing bytes on `UnexpectedTrailingDataError`, missing and unexpected chunk indices on `MissingArma3ChunksError`, invalid indices on `PayloadIndicesOutOfRangeError`, and escape offsets on Arma 3 escape errors.
-
-### Changed
-
-- Group documentation pages under section headings in the sidebar.
-- Hide inherited `add_note` and `with_traceback` methods from the exception API docs.
-- Move detailed client lifecycle, address, retry, concurrency, and shutdown documentation out of client docstrings into dedicated explanation and reference pages.
-- Move wire format and multipart processing documentation out of protocol docstrings into dedicated explanation and reference pages.
-- Move Arma 3 rules format and parsing documentation out of rules docstrings into dedicated explanation and reference pages.
-- Move the exception model and malformed-response troubleshooting guidance from the exception reference into an explanation page.
-- Remove the internal malformed-response wiki now that all observed clusters are resolved.
-- Document game compatibility, including tested server counts, supported game-specific A2S variations, and strict-rejection behavior.
-- Include the affected response, field, and observed values in parsing exception messages, and include a summary of the underlying cause in `MalformedPayloadError` messages.
-- Document parsing exceptions and add troubleshooting guidance for malformed server responses.
-- Document how timeout placement affects async startup, show how to give startup its own timeout, and add a regression test for cancellation rollback.
-- Fail documentation builds on broken cross-references and check them in pre-commit.
-- Reuse Sphinx's doctree cache and build documentation in parallel in pre-commit.
-
-### Fixed
-
-- Accept Rust `A2S_PLAYER` responses that use `0xFF` as an overflow sentinel and append standard player records until EOF beyond the 255-player count limit.
-- Accept uppercase ASCII server type and environment bytes in Goldsource `A2S_INFO` responses, mapping them to the existing enum members while still rejecting unknown values.
-- Strip one optional nested `0xFFFFFFFF` simple-response header from assembled multipart payloads, after decompression and before selector dispatch, for both Source and Goldsource framing.
-
-## [1.0.0b1] - 2026-12-29
+## [1.0.0b1] - 2026-12-30
 
 > [!CAUTION]
 >
@@ -59,22 +26,37 @@ little-a2s 1.0.0b1 is the first beta of the 1.0 series. It adds a command-line i
 
 ### Added
 
-- Add the `python -m little_a2s HOST:PORT` command-line interface and the callable `little_a2s.cli.main(argv=None, *, client_factory=None)` entry point. It supports section toggles, `text`/`json`/`none` output formats, `--goldsource`, `--strict`, `--timeout` (default 1.0 second), and `-v`/`--verbose`.
+- Add the `python -m little_a2s HOST:PORT` command-line interface and the callable `little_a2s.cli.main(argv=None, *, client_factory=None)` entry point. It supports section toggles (`--info`/`--no-info`, `--players`/`--no-players`, `--rules`/`--no-rules`), `text`/`json`/`none` output formats, `--goldsource`, `--strict`, `--timeout` (default 1.0 second), and `-v`/`--verbose`. Logs use INFO level by default, non-strict mode logs query failures and continues, `--strict` aborts on the first failure with exit status 1, and JSON output preserves UTF-8.
 - Add `Dialect` (`SOURCE`, `GOLDSOURCE`) and the keyword-only `A2SClientProtocol(dialect=...)` option for selecting Source or Goldsource multipart framing. `A2SGoldsourceClientProtocol` pins the Goldsource dialect.
-- Add 48 concrete public exception subclasses for multipart/payload, reader, Arma 3, address, socket, and client lifecycle failures. They are exported from `little_a2s` with public context attributes and pickle support. The hierarchy refines the existing `Error`, `PayloadError`, and standard exception types, so broad `except` clauses keep working. See the API documentation for the full hierarchy.
+- Add 49 concrete public exception subclasses for multipart/payload, reader, Arma 3, address, socket, and client lifecycle failures, including `UnknownEnumValueError` for invalid enum values. They are exported from `little_a2s` with public context attributes (such as trailing bytes, missing or unexpected chunk indices, invalid indices, and escape offsets) and pickle support. The hierarchy refines the existing `Error`, `PayloadError`, and standard exception types, so broad `except` clauses keep working. See the API documentation for the full hierarchy.
 - Add `Arma3Rules.description` for the optional DayZ version 2 server description.
 - Add return-type overloads for `A2SGoldsource.info()` and `AsyncA2SGoldsource.info()`.
 - Annotate collection fields on `ClientEventPlayers`, `ClientEventRules`, and `Arma3Rules` with `Sequence` or `Mapping`, while retaining caller-provided backing collections.
+- Add a "Query your first server" tutorial for new users.
+- Add a how-to guide for querying Arma 3 server mods, DLC, and signatures.
+- Add a how-to guide for monitoring many servers with shared async clients.
+- Add a how-to guide for scripting server status checks from the CLI.
+- Generate `llms.txt` and Markdown context files with `sphinx-llm` for agent-friendly documentation.
 
 ### Changed
 
 - **Breaking:** Exported value-object dataclasses are now keyword-only and slotted. Immutable value objects are frozen and hashable, `Event` and `ClientEvent` are plain slotted marker bases, and `MultiPartResponse` remains mutable with slots. Update code that mutates value objects or relies on `__dict__`.
 - **Breaking:** `A2SClientProtocol.invalidate_response(id=...)` keyword calls are renamed to `response_id=...`; positional calls are unchanged.
-- **Breaking:** Parsers and protocol interfaces now reject trailing data, unknown enum values, unknown extra-data flags, invalid mod presence bytes, invalid multipart metadata, and malformed compressed payloads. Protocol and client failures raise specific `PayloadError` subclasses, and `receive_datagram()` is atomic, so failed datagrams leave challenge, buffers, and queued events unchanged.
+- **Breaking:** Parsers and protocol interfaces now reject trailing data, unknown enum values, unknown extra-data flags, invalid mod presence bytes, invalid multipart metadata, and malformed compressed payloads. Protocol and client failures raise specific `PayloadError` subclasses with contextual messages (including the affected response, field, and observed values; `MalformedPayloadError` also summarizes the underlying cause), and `receive_datagram()` is atomic, so failed datagrams leave challenge, buffers, and queued events unchanged.
 - **Breaking:** Sync and async clients now validate and canonicalize numeric request addresses and ignore IPv6 flow-info and scope-id differences for address identity. Synchronous clients additionally infer connected sockets with `getpeername()` and drop non-request-source datagrams before protocol lookup.
 - **Breaking:** Async clients enforce single-loop lifecycle and loop affinity, roll back failed startup, close idempotently, and do not permit reuse after close. Same-address requests queue FIFO, and malformed-datagram `PayloadError` failures fan out to active requests for that address.
 - **Breaking:** `Reader` loops over short reads for exact byte counts, validates separator arguments strictly (`0..255`), rejects non-readable inputs with `TypeError`, and raises specific parser errors. Direct parser methods still raise `EOFError` for truncation and `ValueError` for malformed data.
 - **Breaking:** Arma 3 rule parsing validates complete one-based chunk sets independently of mapping order. It rejects unsupported versions, duplicate or missing chunks, malformed escape sequences, and invalid Steam ID lengths, and raises `DifficultyRangeError` from `Arma3Difficulty.from_int()` instead of an assertion failure. `Arma3Difficulty.from_int(0xFFFF)` is accepted, and mod names and signatures decode with UTF-8 replacement.
+- Group documentation pages under section headings in the sidebar.
+- Hide inherited `add_note` and `with_traceback` methods from the exception API docs.
+- Move detailed client lifecycle, address, retry, concurrency, and shutdown documentation out of client docstrings into dedicated explanation and reference pages.
+- Move wire format and multipart processing documentation out of protocol docstrings into dedicated explanation and reference pages.
+- Move Arma 3 rules format and parsing documentation out of rules docstrings into dedicated explanation and reference pages.
+- Move the exception model and malformed-response troubleshooting guidance from the exception reference into an explanation page.
+- Document game compatibility, including tested server counts, supported game-specific A2S variations, and strict-rejection behavior.
+- Document parsing exceptions and add troubleshooting guidance for malformed server responses.
+- Document how timeout placement affects async startup and show how to give startup its own timeout.
+- Document the project's AI-assistance disclosures in README and documentation.
 - Document the CLI, full exception hierarchy, wire format, value-object semantics, lifecycle/concurrency contracts, and version history across the API reference and README.
 
 ### Fixed
@@ -84,6 +66,9 @@ little-a2s 1.0.0b1 is the first beta of the 1.0 series. It adds a command-line i
 - Fix multipart reception atomicity, duplicate and out-of-range part validation, decompression/size/checksum errors, and stale buffered state after malformed datagrams.
 - Fix sync and async client address validation, source-address filtering, async request scheduling, cancellation, transport loss, and challenge fanout edge cases.
 - Fix Arma 3 chunk assembly order independence, escape translation, DayZ version 2 description parsing, and malformed UTF-8 handling in mod names and signatures.
+- Accept Rust `A2S_PLAYER` responses that use `0xFF` as an overflow sentinel and append standard player records until EOF beyond the 255-player count limit.
+- Accept uppercase ASCII server type and environment bytes in Goldsource `A2S_INFO` responses, mapping them to the existing enum members while still rejecting unknown values.
+- Strip one optional nested `0xFFFFFFFF` simple-response header from assembled multipart payloads, after decompression and before selector dispatch, for both Source and Goldsource framing.
 - Fix stale `publish.yml` release workflow badges in `README.md` and the documentation.
 
 ## [0.7.3] - 2026-04-29
