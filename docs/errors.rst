@@ -19,6 +19,65 @@ Concrete exceptions set their message as both ``str(exc)`` and the sole item in
 :meth:`Error.__reduce__` preserves both the message and public attributes when
 an exception is pickled.
 
+Exception hierarchy
+-------------------
+
+* :class:`Error`
+
+  * :class:`AddressFieldRangeError` (also :exc:`ValueError`)
+  * :class:`AddressFieldTypeError` (also :exc:`TypeError`)
+  * :class:`AddressHostFormatError` (also :exc:`ValueError`)
+  * :class:`AddressHostTypeError` (also :exc:`TypeError`)
+  * :class:`AddressLengthError` (also :exc:`TypeError`)
+  * :class:`AddressPortRangeError` (also :exc:`ValueError`)
+  * :class:`AddressPortTypeError` (also :exc:`TypeError`)
+  * :class:`AddressResolutionError` (also :exc:`OSError`)
+  * :class:`AddressTupleTypeError` (also :exc:`TypeError`)
+  * :class:`ChallengeError`
+  * :class:`ChunkTotalMismatchError` (also :exc:`ValueError`)
+  * :class:`ClientAlreadyStartedError` (also :exc:`RuntimeError`)
+  * :class:`ConnectorDidNotConnectError` (also :exc:`RuntimeError`)
+  * :class:`DifficultyRangeError` (also :exc:`ValueError`)
+  * :class:`DuplicateChunkError` (also :exc:`ValueError`)
+  * :class:`EventLoopMismatchError` (also :exc:`RuntimeError`)
+  * :class:`ExpectedNullByteError` (also :exc:`ValueError`)
+  * :class:`IncompleteEscapeSequenceError` (also :exc:`ValueError`)
+  * :class:`InvalidReaderInputError` (also :exc:`TypeError`)
+  * :class:`InvalidSocketTypeError` (also :exc:`TypeError`)
+  * :class:`MissingArma3ChunksError` (also :exc:`ValueError`)
+  * :class:`MissingRemoteAddressError` (also :exc:`TypeError`)
+  * :class:`NoArma3ChunksError` (also :exc:`ValueError`)
+  * :class:`NonIPv6TupleError` (also :exc:`TypeError`)
+  * :class:`PayloadError` (also :exc:`ValueError`)
+
+    * :class:`CompressionMismatchError`
+    * :class:`DecompressionError`
+    * :class:`DuplicateResponsePartError`
+    * :class:`IncompletePayloadError`
+    * :class:`MalformedPayloadError`
+    * :class:`NonPositiveResponseTotalError`
+    * :class:`PacketSizeMismatchError`
+    * :class:`PayloadChecksumMismatchError`
+    * :class:`PayloadIndicesOutOfRangeError`
+    * :class:`PayloadSizeMismatchError`
+    * :class:`ResponseIDMismatchError`
+    * :class:`ResponsePartIndexRangeError`
+    * :class:`ResponseTotalMismatchError`
+    * :class:`UnknownPayloadHeaderError`
+
+  * :class:`RemoteAddressDisallowedError` (also :exc:`TypeError`)
+  * :class:`SeparatorRangeError` (also :exc:`ValueError`)
+  * :class:`SeparatorTypeError` (also :exc:`TypeError`)
+  * :class:`SteamIDLengthError` (also :exc:`ValueError`)
+  * :class:`TransportAlreadyConnectedError` (also :exc:`RuntimeError`)
+  * :class:`TransportNotConnectedError` (also :exc:`RuntimeError`)
+  * :class:`UnexpectedTrailingDataError` (also :exc:`ValueError`)
+  * :class:`UnknownEnumValueError` (also :exc:`ValueError`)
+  * :class:`UnknownEscapeSequenceError` (also :exc:`ValueError`)
+  * :class:`UnknownExtraDataFlagError` (also :exc:`ValueError`)
+  * :class:`UnknownModPresenceError` (also :exc:`ValueError`)
+  * :class:`UnsupportedArma3VersionError` (also :exc:`ValueError`)
+
 Base classes
 ------------
 
