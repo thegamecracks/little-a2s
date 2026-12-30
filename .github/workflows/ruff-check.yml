@@ -4,11 +4,13 @@ on:
   push:
     paths:
       - '**.py'
+      - .github/workflows/ruff-check.yml
       - pyproject.toml
       - uv.lock
   pull_request:
     paths:
       - '**.py'
+      - .github/workflows/ruff-check.yml
       - pyproject.toml
       - uv.lock
 
