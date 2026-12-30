@@ -49,53 +49,9 @@ class A2S:
     This follows the Source format. For the Goldsource equivalent,
     see :class:`A2SGoldsource`.
 
-    The client uses UDP datagram sockets and is not thread-safe. It takes
-    ownership of ``sock`` and closes it when the context manager exits. There
-    is no separate public ``close()`` method.
-
-    The constructor requires a socket of type :data:`socket.SOCK_DGRAM`; any
-    other type raises ``InvalidSocketTypeError`` (a :exc:`TypeError` subclass).
-    It infers whether the socket is connected with
-    :meth:`socket.socket.getpeername`. Success records the normalized peer as
-    the default address. An :exc:`OSError` with :data:`errno.ENOTCONN` means
-    the socket is unconnected, and any other error propagates. Connected
-    sockets forbid an explicit ``addr`` argument; unconnected sockets require
-    one on every request.
-
-    Unconnected request addresses must be numeric IP addresses rather than
-    hostnames (use :meth:`from_addr` to resolve hostnames). The client accepts
-    IPv4 ``(host, port)`` addresses and IPv6 ``(host, port)`` or OS-style
-    ``(host, port, flowinfo, scopeid)`` addresses. Protocol state and response
-    matching use the canonical numeric host and port as the address identity,
-    ignoring IPv6 flow-info and scope-id.
-
-    Invalid address forms raise a :exc:`TypeError` or :exc:`ValueError`
-    subclass before sending:
-
-    - ``AddressTupleTypeError``, ``AddressLengthError``,
-      ``AddressHostTypeError``, ``AddressPortTypeError``, and
-      ``NonIPv6TupleError`` are type errors.
-    - ``AddressHostFormatError``, ``AddressPortRangeError``, and
-      ``AddressFieldRangeError`` are value errors.
-
-    Request methods block according to the socket timeout and process one
-    datagram at a time. Datagrams from a source other than the request address
-    are dropped before protocol lookup and never affect protocol state.
-    Well-formed events from the request address that are neither the target
-    event nor a challenge are ignored while waiting continues. Each address
-    keeps its own protocol instance, latest challenge, and multipart state. On
-    a challenge the client updates that stored challenge and resends. A request
-    may send at most three times total (the initial send plus two retries),
-    raising :exc:`ChallengeError` if all three sends are challenged. A socket
-    timeout raises :exc:`TimeoutError`, socket send/receive failures propagate
-    as :exc:`OSError`, and malformed datagrams from the request address raise
-    :exc:`PayloadError` without corrupting protocol state.
-
-    Entering the context manager acquires the socket and returns the client.
-    Exiting closes the socket without suppressing exceptions from the context
-    body. Sequential requests may be issued within one context. After exit,
-    the underlying socket operations fail and the client is not reusable with
-    a new socket.
+    For how socket ownership, addressing, and challenge retries fit together, see
+    :doc:`/explanation/about-client-lifecycles`. For the exact contract, see
+    :doc:`/reference/client-behaviour`.
 
     :param sock:
         The UDP socket to send and receive queries from.
@@ -128,7 +84,6 @@ class A2S:
         from other source addresses before protocol lookup, and raises
         specific exception subclasses that remain compatible with the previous
         standard types.
-
     """
 
     buffer_size = 32768  # probably overkill?
@@ -139,18 +94,13 @@ class A2S:
     def __init__(self, sock: socket.socket) -> None:
         """Initialize the client with the given UDP socket.
 
-        The socket must be a :data:`socket.SOCK_DGRAM` socket, otherwise
-        ``InvalidSocketTypeError`` is raised. A connected socket is detected
-        with :meth:`socket.socket.getpeername` and its normalized peer address
-        becomes the default remote address; an :exc:`OSError` with
-        :data:`errno.ENOTCONN` leaves the socket unconnected, and any other
-        error propagates.
+        See :doc:`/reference/client-behaviour` for socket validation and connected
+        socket detection.
 
         .. versionchanged:: 1.0.0
 
             Raises ``InvalidSocketTypeError`` and infers connected sockets with
             :meth:`socket.socket.getpeername`.
-
         """
         if sock.type != socket.SOCK_DGRAM:
             raise InvalidSocketTypeError
@@ -181,8 +131,8 @@ class A2S:
     ) -> None:
         """Close the underlying socket without suppressing exceptions.
 
-        The client is not reusable with a new socket after exiting.
-
+        See :doc:`/explanation/about-client-lifecycles` for what happens to the
+        client after the context exits.
         """
         return self._sock.__exit__(exc_type, exc_val, tb)
 
@@ -206,25 +156,15 @@ class A2S:
                 print(a2s.players())
                 print(a2s.rules())
 
-        The hostname is resolved for UDP and a socket is connected to the
-        selected address. With ``prefer_ipv4=True``, the first IPv4 result is
-        chosen when present, otherwise the first result. With ``False``, the
-        first result is used. If resolution returns no addresses,
-        ``AddressResolutionError`` (an :exc:`OSError` subclass) is raised.
-
-        ``timeout`` defaults to ``3.0`` and is passed directly to
-        :meth:`socket.socket.settimeout` without extra validation. ``None``
-        blocks, ``0`` is non-blocking, and invalid values raise according to
-        Python socket semantics.
+        If you're choosing between hostname resolution and a prebuilt socket, see
+        :doc:`/explanation/about-client-lifecycles`. For resolution ordering and
+        timeout rules, see :doc:`/reference/client-behaviour`.
 
         :param host: The IPv4 address, IPv6 address, or domain name to query.
         :param port: The port to query.
         :param timeout: The timeout to set on the socket.
         :param prefer_ipv4:
             If True, prefer to resolve hostnames to IPv4 addresses.
-            This may still connect the socket to an IPv6 address so if you
-            need more control, consider using :func:`socket.getaddrinfo()`
-            to manually create a socket and pass it to the constructor.
 
             .. versionadded:: 0.2.1
         :raises AddressResolutionError: No address was returned for the host.
@@ -233,7 +173,6 @@ class A2S:
 
             Canonicalizes the resolved address identity and raises
             ``AddressResolutionError`` when resolution returns no results.
-
         """
         addresses = socket.getaddrinfo(
             host,
@@ -261,9 +200,7 @@ class A2S:
                 info = a2s.info(("127.0.0.1", 2303))
                 info = a2s.info(("127.0.0.1", 27015))
 
-        ``timeout`` defaults to ``3.0`` and is passed directly to
-        :meth:`socket.socket.settimeout` without extra validation. Request
-        addresses for the unconnected socket must be numeric IPv4 addresses.
+        See :doc:`/reference/client-behaviour` for the timeout and address rules.
 
         :param timeout: The timeout to set on the socket.
 
@@ -272,7 +209,6 @@ class A2S:
         .. versionchanged:: 1.0.0
 
             Request addresses are validated and canonicalized.
-
         """
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         sock.settimeout(timeout)
@@ -288,11 +224,7 @@ class A2S:
                 info = a2s.info(("::1", 2303))
                 info = a2s.info(("::1", 27015))
 
-        ``timeout`` defaults to ``3.0`` and is passed directly to
-        :meth:`socket.socket.settimeout` without extra validation. Request
-        addresses for the unconnected socket must be numeric IPv6 addresses,
-        in either two-element or OS-style four-element tuple form; identity
-        uses canonical host plus port and ignores flow-info and scope-id.
+        See :doc:`/reference/client-behaviour` for the timeout and address rules.
 
         :param timeout: The timeout to set on the socket.
 
@@ -301,7 +233,6 @@ class A2S:
         .. versionchanged:: 1.0.0
 
             Request addresses are validated and canonicalized.
-
         """
         sock = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         sock.settimeout(timeout)
@@ -324,11 +255,9 @@ class A2S:
     ) -> ClientEventInfo | ClientEventGoldsourceInfo:
         """Send an A2S_INFO request and wait for a response.
 
-        The request is blocking and uses the socket timeout. A challenge
-        response updates the address's stored challenge and retries, up to
-        three sends total. Datagrams from other sources are ignored, and
-        unrelated events from the request address do not end the wait. See
-        :class:`A2S` for the full address, retry, and error contract.
+        If you're troubleshooting a timeout, stuck retry, or unexpected response,
+        see :doc:`/explanation/about-client-lifecycles`. For the blocking, filtering,
+        and retry contract, see :doc:`/reference/client-behaviour`.
 
         .. versionchanged:: 0.5.0
 
@@ -356,7 +285,6 @@ class A2S:
             The socket is unconnected and ``addr`` was omitted.
         :raises TypeError: ``addr`` has an invalid shape or field type.
         :raises ValueError: ``addr`` has an invalid host, port, or IPv6 field value.
-
         """
         identity, destination = self._get_addr(addr)
         proto = self._core.protocol_for(identity)
@@ -368,8 +296,7 @@ class A2S:
     def players(self, addr: Address | None = None) -> ClientEventPlayers:
         """Send an A2S_PLAYER request and wait for a response.
 
-        Shares the blocking request, address, challenge retry, filtering, and
-        error behavior described for :meth:`info` and :class:`A2S`.
+        Shares the behavior described for :meth:`info`.
 
         .. versionchanged:: 0.5.0
 
@@ -397,7 +324,6 @@ class A2S:
             The socket is unconnected and ``addr`` was omitted.
         :raises TypeError: ``addr`` has an invalid shape or field type.
         :raises ValueError: ``addr`` has an invalid host, port, or IPv6 field value.
-
         """
         identity, destination = self._get_addr(addr)
         proto = self._core.protocol_for(identity)
@@ -406,8 +332,7 @@ class A2S:
     def rules(self, addr: Address | None = None) -> ClientEventRules:
         """Send an A2S_RULES request and wait for a response.
 
-        Shares the blocking request, address, challenge retry, filtering, and
-        error behavior described for :meth:`info` and :class:`A2S`.
+        Shares the behavior described for :meth:`info`.
 
         .. versionchanged:: 0.5.0
 
@@ -435,7 +360,6 @@ class A2S:
             The socket is unconnected and ``addr`` was omitted.
         :raises TypeError: ``addr`` has an invalid shape or field type.
         :raises ValueError: ``addr`` has an invalid host, port, or IPv6 field value.
-
         """
         identity, destination = self._get_addr(addr)
         proto = self._core.protocol_for(identity)

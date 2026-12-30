@@ -63,13 +63,22 @@ it from GitHub directly:
 
    pip install git+https://github.com/thegamecracks/little-a2s
 
-Game compatibility
-------------------
+Explanation
+-----------
+
+.. toctree::
+   :maxdepth: 1
+
+   explanation/about-client-lifecycles
+
+Reference
+---------
 
 .. toctree::
    :maxdepth: 1
 
    compatibility
+   reference/client-behaviour
 
 API Reference
 -------------
