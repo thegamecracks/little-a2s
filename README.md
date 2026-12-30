@@ -52,6 +52,11 @@ download it from GitHub directly:
 pip install git+https://github.com/thegamecracks/little-a2s
 ```
 
+## AI Disclosure
+
+This project has received assistance from AI. The last version of this project
+to be LLM-free is [v0.7.3](https://little-a2s.readthedocs.io/en/v0.7.3/).
+
 ## License
 
 This project is written under the [MIT License].
