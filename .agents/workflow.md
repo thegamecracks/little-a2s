@@ -1,5 +1,10 @@
 # Workflow
 
+Before implementing an issue, check that maintainers have agreed on the design
+or approach in the issue or a linked discussion. If that is unclear, stop and
+ask the user instead of guessing. Also follow the
+[AI usage policy](../CONTRIBUTING.md#ai-usage).
+
 When changing user-visible behaviour, record the change under `[Unreleased]` in
 `CHANGELOG.md` following the criteria in
 [CONTRIBUTING.md](../CONTRIBUTING.md#changelogs).
