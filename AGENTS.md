@@ -7,5 +7,7 @@ documentation. Read the matching document before working in that area:
 - Before writing or changing tests, read [testing](.agents/testing.md).
 - When configuring or troubleshooting tooling, read
   [tooling](.agents/tooling.md).
+- When setting up the environment or changing dependencies, read
+  [CONTRIBUTING.md](CONTRIBUTING.md).
 - When cutting a release or editing release automation, read
-  [release](.agents/release.md).
+  [CONTRIBUTING.md](CONTRIBUTING.md#releases).

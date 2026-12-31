@@ -1,7 +1,8 @@
 # Workflow
 
-When making user-visible changes, add an entry under `[Unreleased]` in
-`CHANGELOG.md`.
+When changing user-visible behaviour, record the change under `[Unreleased]` in
+`CHANGELOG.md` following the criteria in
+[CONTRIBUTING.md](../CONTRIBUTING.md#changelogs).
 
 When finishing any change, stage new files before running pre-commit hooks, then
 run `prek run -q --all-files`. If hooks modify files, run it again, then stage

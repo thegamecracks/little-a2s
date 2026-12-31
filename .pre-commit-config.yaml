@@ -20,6 +20,14 @@ repos:
       - id: fix-byte-order-marker
       - id: trailing-whitespace
 
+  # uv tool install md-toc
+  # md_toc --in-place github README.md
+  - repo: https://github.com/frnmst/md-toc
+    rev: 3a04f5059fcb6e7a221ec896e51de5c3d56c8f33  # frozen: 9.1.0
+    hooks:
+      - id: md-toc
+        args: [-p, github]  # options: github, gitlab, redcarpet, commonmarker
+
   - repo: https://github.com/rvben/rumdl-pre-commit
     rev: 1f6f8de598174a974d62541e46694dfa52d6b563  # frozen: v0.4.3
     hooks:
