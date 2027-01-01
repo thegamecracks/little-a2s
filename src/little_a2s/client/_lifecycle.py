@@ -17,6 +17,8 @@ from little_a2s.errors import (
     TransportNotConnectedError,
 )
 
+__all__ = ("ConnectionLifecycle",)
+
 log = logging.getLogger(__name__)
 
 

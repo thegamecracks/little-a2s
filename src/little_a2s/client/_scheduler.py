@@ -19,6 +19,8 @@ from little_a2s.client._exchange import (
 from little_a2s.client.types import AddressIdentity, ClientEventT
 from little_a2s.events import ClientEvent
 
+__all__ = ("RequestScheduler",)
+
 log = logging.getLogger(__name__)
 
 RequestKey = tuple[AddressIdentity, type[ClientEvent]]

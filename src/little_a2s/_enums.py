@@ -1,5 +1,7 @@
 """Shared enum helpers."""
 
+__all__ = ("EnumReprMixin",)
+
 
 class EnumReprMixin:
     def __repr__(self) -> str:

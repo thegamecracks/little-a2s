@@ -26,6 +26,17 @@ from little_a2s.errors import (
 from little_a2s.events import ClientEvent, ClientEventChallenge
 from little_a2s.protocol import A2SClientProtocol
 
+__all__ = (
+    "ClientCore",
+    "RequestExchange",
+    "RequestFailed",
+    "RequestSend",
+    "RequestSucceeded",
+    "RequestWait",
+    "normalize_address",
+    "resolve_endpoint",
+)
+
 log = logging.getLogger(__name__)
 
 

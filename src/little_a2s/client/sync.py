@@ -34,12 +34,12 @@ from little_a2s.events import (
 from little_a2s.packets import ClientPacket
 from little_a2s.protocol import A2SClientProtocol, Dialect
 
-log = logging.getLogger(__name__)
-
 __all__ = (
     "A2S",
     "A2SGoldsource",
 )
+
+log = logging.getLogger(__name__)
 
 
 class A2S:

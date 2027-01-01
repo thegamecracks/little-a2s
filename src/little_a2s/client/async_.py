@@ -33,6 +33,11 @@ from little_a2s.events import (
 from little_a2s.packets import ClientPacket
 from little_a2s.protocol import A2SClientProtocol, Dialect
 
+__all__ = (
+    "AsyncA2S",
+    "AsyncA2SGoldsource",
+)
+
 log = logging.getLogger(__name__)
 
 if not TYPE_CHECKING:
@@ -44,11 +49,6 @@ if not TYPE_CHECKING:
 
 if TYPE_CHECKING:
     from typing_extensions import override
-
-__all__ = (
-    "AsyncA2S",
-    "AsyncA2SGoldsource",
-)
 
 
 class AsyncA2S(asyncio.DatagramProtocol):

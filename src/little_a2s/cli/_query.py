@@ -28,6 +28,14 @@ from little_a2s import (
 
 Address = tuple[str, int]
 
+__all__ = (
+    "Address",
+    "ClientFactory",
+    "QueryFlags",
+    "QueryOutcome",
+    "query",
+)
+
 log = logging.getLogger(__name__)
 
 

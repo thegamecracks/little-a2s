@@ -18,6 +18,8 @@ from little_a2s import Error
 from ._output import OutputFormat, build_result_view, render
 from ._query import Address, ClientFactory, QueryFlags, query
 
+__all__ = ("main",)
+
 log = logging.getLogger(__name__)
 
 
