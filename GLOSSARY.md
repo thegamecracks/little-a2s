@@ -95,6 +95,10 @@ endpoint
 **Connected client**: A client tied to one default remote address that forbids
 explicit request addresses. _Avoid_: Bound client
 
+**Connection lifecycle**: The phases an asynchronous client connection moves
+through: unstarted, starting, started, closing, and retired. _Avoid_: Session,
+connection state machine
+
 **Unconnected client**: A client with no default remote address that requires an
 explicit **request address** for every **request**. _Avoid_: Bound socket,
 serverless client
