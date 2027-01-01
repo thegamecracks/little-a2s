@@ -5,12 +5,16 @@ import logging
 import socket
 from collections.abc import Callable
 from types import TracebackType
-from typing import ClassVar, Self, cast, overload
+from typing import ClassVar, Self, assert_never, cast, overload
 
 from little_a2s.client.constants import DEFAULT_TIMEOUT
 from little_a2s.client.exchange import (
     ClientCore,
     RequestExchange,
+    RequestFailed,
+    RequestSend,
+    RequestSucceeded,
+    RequestWait,
     normalize_address,
     select_addrinfo,
 )
@@ -19,7 +23,7 @@ from little_a2s.client.types import (
     AddressIdentity,
     ClientEventT,
 )
-from little_a2s.errors import InvalidSocketTypeError
+from little_a2s.errors import Error, InvalidSocketTypeError
 from little_a2s.events import (
     ClientEvent,
     ClientEventGoldsourceInfo,
@@ -394,16 +398,28 @@ class A2S:
 
         """
         exchange = RequestExchange(t)
+        action = exchange.start()
         while True:
-            exchange.begin_send()
-            self._sock.sendto(bytes(payload()), destination)
-
-            while True:
-                target, challenge = exchange.classify(self._recv(identity))
-                if target is not None:
-                    return target
-                if challenge:
-                    break
+            if isinstance(action, RequestSend):
+                try:
+                    self._sock.sendto(bytes(payload()), destination)
+                except (Error, OSError) as exc:
+                    action = exchange.fail(exc)
+                else:
+                    action = RequestWait()
+            elif isinstance(action, RequestWait):
+                try:
+                    events = self._recv(identity)
+                except (Error, OSError) as exc:
+                    action = exchange.fail(exc)
+                else:
+                    action = exchange.receive(events)
+            elif isinstance(action, RequestSucceeded):
+                return action.event
+            elif isinstance(action, RequestFailed):
+                raise action.error
+            else:
+                assert_never(action)
 
     def _recv(self, identity: AddressIdentity) -> list[ClientEvent]:
         """Read one matching datagram and pass it to the protocol.

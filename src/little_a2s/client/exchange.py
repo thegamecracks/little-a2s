@@ -3,6 +3,7 @@
 import logging
 import socket
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
 from ipaddress import IPv6Address, ip_address
 from typing import Generic
 
@@ -226,12 +227,36 @@ class ClientCore:
         return proto.events_received()
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RequestSend:
+    """Action requesting that the adapter send the current request packet."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RequestWait:
+    """Action requesting that the adapter wait for more response events."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RequestSucceeded(Generic[ClientEventT]):
+    """Outcome holding the target event received by the exchange."""
+
+    event: ClientEventT
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RequestFailed:
+    """Outcome holding the error that ended the exchange."""
+
+    error: BaseException
+
+
 class RequestExchange(Generic[ClientEventT]):
     """Transport-independent state of one request exchange.
 
-    Tracks the send count for a single request and enforces the three-send
-    retry cap. Classifies parsed events into the target event and whether a
-    challenge was received.
+    Drives a single request from its initial send through challenge retries to a
+    target event or failure. The adapter performs each returned action and
+    supplies parsed events back to the exchange.
 
     """
 
@@ -242,29 +267,47 @@ class RequestExchange(Generic[ClientEventT]):
         """Initialize an exchange waiting for the given target event."""
         self._target = target
         self._sends = 0
+        self._outcome: RequestSucceeded[ClientEventT] | RequestFailed | None = None
 
-    def begin_send(self) -> None:
-        """Count one outbound send and raise once the retry budget is spent.
+    def start(self) -> RequestSend:
+        """Start the exchange and return the initial send action."""
+        self._sends = 1
+        return RequestSend()
 
-        :raises ChallengeError: Three sends have already been used.
-
-        """
-        if self._sends >= self.max_attempts:
-            raise ChallengeError
-        self._sends += 1
-
-    def classify(
+    def receive(
         self,
         events: Iterable[ClientEvent],
-    ) -> tuple[ClientEventT | None, bool]:
-        """Return the target event and whether a challenge was received.
+    ) -> RequestSend | RequestWait | RequestSucceeded[ClientEventT] | RequestFailed:
+        """Process a batch of parsed events and return the next action or outcome.
 
-        The target event is taken from the parsed events if present. Any
-        challenge event sets the challenge flag even when a target event is
-        also present.
+        A target event wins over a challenge event in the same batch. A
+        challenge event requests another send until the retry budget is spent.
+        Once an outcome is reached it is retained for repeat calls.
 
         """
+        if self._outcome is not None:
+            return self._outcome
+
         event_list = list(events)
         target = first(self._target, event_list)
-        challenge = any(isinstance(event, ClientEventChallenge) for event in event_list)
-        return target, challenge
+        if target is not None:
+            outcome = RequestSucceeded(event=target)
+            self._outcome = outcome
+            return outcome
+
+        if any(isinstance(event, ClientEventChallenge) for event in event_list):
+            if self._sends >= self.max_attempts:
+                outcome = RequestFailed(error=ChallengeError())
+                self._outcome = outcome
+                return outcome
+
+            self._sends += 1
+            return RequestSend()
+
+        return RequestWait()
+
+    def fail(self, error: BaseException) -> RequestFailed | RequestSucceeded[ClientEventT]:
+        """Complete the exchange with the given adapter-side error."""
+        if self._outcome is None:
+            self._outcome = RequestFailed(error=error)
+        return self._outcome

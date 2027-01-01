@@ -58,6 +58,22 @@ class _FailingCloseTransport(FakeDatagramTransport):
         raise self.exc
 
 
+class _FailingSendTransport(FakeDatagramTransport):
+    """Fake transport whose sendto() raises the configured exception."""
+
+    def __init__(self, exc: Exception) -> None:
+        super().__init__()
+        self.exc = exc
+
+    def sendto(
+        self,
+        data: bytes | bytearray | memoryview,
+        addr: object = None,
+    ) -> None:
+        del data, addr
+        raise self.exc
+
+
 @pytest.fixture(autouse=True)
 async def _cancel_lingering_tasks() -> AsyncIterator[None]:
     """Cancel tasks left pending by a failing assertion."""
@@ -1902,4 +1918,23 @@ async def test_second_connection_made_raises_runtime_error() -> None:
     with pytest.raises(RuntimeError):
         client.connection_made(other)
     assert client.transport is transport
+    await client.close()
+
+
+async def test_send_failure_is_raised_from_request() -> None:
+    """A transport send failure is raised from the pending request."""
+    loss = OSError("send failed")
+    transport = _FailingSendTransport(loss)
+    client: AsyncA2S
+
+    async def connector(target: AsyncA2S) -> Address:
+        target.connection_made(transport)
+        return ("127.0.0.1", 27015)
+
+    client = AsyncA2S(connector)
+    transport.on_close = lambda: client.connection_lost(None)
+    await client.start()
+    with pytest.raises(OSError) as excinfo:  # noqa: PT011
+        await asyncio.wait_for(client.info(), 1.0)
+    assert excinfo.value is loss
     await client.close()
