@@ -82,6 +82,7 @@ Documentation
 
    howto/query-arma3-mods-and-dlc
    howto/script-server-status
+   howto/migrate
 
 .. toctree::
    :maxdepth: 1

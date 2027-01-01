@@ -7,8 +7,18 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+**Migration from 0.7.x:**
+
+See the [migration guide](https://little-a2s.readthedocs.io/en/latest/howto/migrate.html#migrate-v1-0) for complete upgrade steps. The breaking changes most likely to affect you are:
+
+- Value objects are frozen and slotted. Use `dataclasses.replace()` or build a new object instead of mutating them.
+- Unconnected clients reject hostname request addresses. Use `.from_addr()` or resolve the hostname first.
+- Parsing and Arma 3 rules validation are stricter, and failures raise specific exception subclasses.
+- `little_a2s.enums` and `little_a2s.client.constants` moved to internal module names, and public submodules define `__all__`.
+
 ### Added
 
+- Add a migration guide covering v0.7.x to v1.0.0.
 - Export `ClientFactory` from `little_a2s.cli`, and export `Address` and `MultiAnyHeader` from `little_a2s`.
 - Add a full exception hierarchy overview to the errors reference.
 - Add a tutorial for querying several servers concurrently with asyncio.
