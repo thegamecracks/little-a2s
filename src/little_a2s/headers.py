@@ -4,10 +4,10 @@
 from dataclasses import dataclass
 from enum import IntEnum
 
-from little_a2s.enums import _EnumReprMixin
+from little_a2s._enums import EnumReprMixin
 
 
-class HeaderType(_EnumReprMixin, IntEnum):
+class HeaderType(EnumReprMixin, IntEnum):
     """Indicates whether an A2S response is split across packets."""
 
     SIMPLE = -1

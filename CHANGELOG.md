@@ -18,6 +18,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Breaking:** Mark `little_a2s.enums` module as internal, renaming to `little_a2s._enums`.
 - Replace the monitoring how-to guide with per-server timeout and dual-stack guidance in the concurrent servers tutorial and client lifecycle explanation.
 
 ### Fixed

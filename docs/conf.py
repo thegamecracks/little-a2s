@@ -50,7 +50,7 @@ nitpicky = True
 nitpick_ignore = [
     # Private mixin and protocol appear in annotations or inheritance lines,
     # but are not part of the public API.
-    ("py:class", "little_a2s.enums._EnumReprMixin"),
+    ("py:class", "little_a2s._enums.EnumReprMixin"),
     ("py:class", "little_a2s.cli._query.ClientFactory"),
     # autodoc resolves these to their runtime modules, but Python's inventory
     # exports them under the public asyncio aliases.

@@ -20,7 +20,7 @@ from typing import (
     overload,
 )
 
-from little_a2s.enums import _EnumReprMixin
+from little_a2s._enums import EnumReprMixin
 from little_a2s.errors import (
     UnknownEnumValueError,
     UnknownExtraDataFlagError,
@@ -68,7 +68,7 @@ def _read_ascii_case_insensitive_enum(reader: Reader, enum_cls: type[_EnumT]) ->
 
 
 # ClientEventInfo types
-class ServerType(_EnumReprMixin, IntEnum):
+class ServerType(EnumReprMixin, IntEnum):
     """Indicates the type of server."""
 
     DEDICATED = ord("d")
@@ -76,7 +76,7 @@ class ServerType(_EnumReprMixin, IntEnum):
     RELAY = ord("p")
 
 
-class Environment(_EnumReprMixin, IntEnum):
+class Environment(EnumReprMixin, IntEnum):
     """Indicates the operating system of the server."""
 
     LINUX = ord("l")
@@ -85,14 +85,14 @@ class Environment(_EnumReprMixin, IntEnum):
     MACOS_O = ord("o")
 
 
-class Visibility(_EnumReprMixin, IntEnum):
+class Visibility(EnumReprMixin, IntEnum):
     """Indicates whether the server requires a password."""
 
     PUBLIC = 0
     PRIVATE = 1
 
 
-class VAC(_EnumReprMixin, IntEnum):
+class VAC(EnumReprMixin, IntEnum):
     """Specifies whether the server uses Valve Anti Cheat."""
 
     INSECURE = 0
@@ -173,14 +173,14 @@ class ExtraInfo:
 
 
 # ClientEventGoldsourceInfo types
-class GoldsourceModType(_EnumReprMixin, IntEnum):
+class GoldsourceModType(EnumReprMixin, IntEnum):
     """Indicates the type of mod for :class:`GoldsourceMod`."""
 
     SINGLE_AND_MULTIPLAYER = 0
     MULTIPLAYER_ONLY = 1
 
 
-class GoldsourceModDLL(_EnumReprMixin, IntEnum):
+class GoldsourceModDLL(EnumReprMixin, IntEnum):
     """Indicates whether a :class:`GoldsourceMod` uses its own DLL."""
 
     NATIVE = 0

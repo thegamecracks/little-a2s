@@ -4,7 +4,7 @@ import logging
 from enum import StrEnum
 from typing import assert_never
 
-from little_a2s.enums import _EnumReprMixin
+from little_a2s._enums import EnumReprMixin
 from little_a2s.errors import (
     IncompletePayloadError,
     MalformedPayloadError,
@@ -46,7 +46,7 @@ def _malformed_payload_message(cause: Exception) -> str:
     return f"Server sent malformed A2S payload: {detail}"
 
 
-class Dialect(_EnumReprMixin, StrEnum):
+class Dialect(EnumReprMixin, StrEnum):
     """The multipart framing dialect used by a protocol.
 
     Select ``Dialect.SOURCE`` for Source multipart headers (ID, total, current,
