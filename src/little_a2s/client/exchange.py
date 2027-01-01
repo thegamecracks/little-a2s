@@ -326,12 +326,8 @@ class RequestExchange(Generic[ClientEventT]):
 
         A target event wins over a challenge event in the same batch. A
         challenge event requests another send until the retry budget is spent.
-        Once an outcome is reached it is retained for repeat calls.
 
         """
-        if self._outcome is not None:
-            return self._outcome
-
         event_list = list(events)
         target = first(self._target, event_list)
         if target is not None:

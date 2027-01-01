@@ -1370,6 +1370,23 @@ async def test_malformed_datagram_is_atomic_and_later_requests_proceed() -> None
         await client.close()
 
 
+async def test_target_event_wins_over_same_wake_malformed_datagram() -> None:
+    """A target event succeeds even if malformed data arrives before it resumes."""
+    client, transport = await _connected_fake_client(remote=None)
+    addr = ("127.0.0.1", 27015)
+    try:
+        task = asyncio.create_task(client.info(addr))
+        await wait_until(lambda: len(transport.sent) == 1)
+        client.datagram_received(simple(source_info_payload(name="Target")), addr)
+        client.datagram_received(b"\xff\xff\xff\xff\x00", addr)
+
+        event = await asyncio.wait_for(task, 1.0)
+        assert isinstance(event, ClientEventInfo)
+        assert event.name == "Target"
+    finally:
+        await client.close()
+
+
 async def test_malformed_datagram_after_challenge_fails_active_request() -> None:
     """A malformed datagram after a challenge fails the active request."""
     client, transport = await _connected_fake_client(remote=None)
