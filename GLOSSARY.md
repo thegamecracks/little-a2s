@@ -68,8 +68,8 @@ every subsequent **request**; receiving a **challenge payload** replaces it.
 _Avoid_: Nonce, token
 
 **Multipart buffer**: An in-progress **multipart response** stored by response
-ID until all **parts** arrive, it is invalidated, or it is removed after
-assembly.
+ID until all **parts** arrive and yield a parsed **event**, or it is
+invalidated.
 
 ## Events
 
