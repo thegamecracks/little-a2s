@@ -6,7 +6,6 @@ import asyncio
 import logging
 import socket
 from collections.abc import Awaitable, Callable
-from enum import Enum, auto
 from functools import partial
 from types import TracebackType
 from typing import TYPE_CHECKING, ClassVar, Self, cast, overload
@@ -16,20 +15,14 @@ from little_a2s.client.exchange import (
     normalize_address,
     resolve_endpoint,
 )
+from little_a2s.client.lifecycle import ConnectionLifecycle
 from little_a2s.client.scheduler import RequestScheduler
 from little_a2s.client.types import (
     Address,
     AddressIdentity,
     ClientEventT,
 )
-from little_a2s.errors import (
-    ClientAlreadyStartedError,
-    ConnectorDidNotConnectError,
-    EventLoopMismatchError,
-    PayloadError,
-    TransportAlreadyConnectedError,
-    TransportNotConnectedError,
-)
+from little_a2s.errors import PayloadError
 from little_a2s.events import (
     ClientEvent,
     ClientEventGoldsourceInfo,
@@ -51,16 +44,6 @@ if not TYPE_CHECKING:
 
 if TYPE_CHECKING:
     from typing_extensions import override
-
-
-class _State(Enum):
-    """Lifecycle phases of an asynchronous client connection."""
-
-    UNSTARTED = auto()
-    STARTING = auto()
-    STARTED = auto()
-    CLOSING = auto()
-    RETIRED = auto()
 
 
 class AsyncA2S(asyncio.DatagramProtocol):
@@ -105,8 +88,6 @@ class AsyncA2S(asyncio.DatagramProtocol):
         standard types.
     """
 
-    _remote_addr: Address | None = None
-    _transport: asyncio.DatagramTransport | None = None
     _dialect: ClassVar[Dialect] = Dialect.SOURCE
     _info_event_type: ClassVar[type[ClientEvent]] = ClientEventInfo
     _scheduler: RequestScheduler | None
@@ -122,40 +103,14 @@ class AsyncA2S(asyncio.DatagramProtocol):
         connection.
         """
         self.connector = connector
-        self._loop: asyncio.AbstractEventLoop | None = None
-        self._state = _State.UNSTARTED
-        self._remote_addr = None
-        self._transport = None
+        self._lifecycle = ConnectionLifecycle()
         self._core = ClientCore(self._create_protocol, subject="Transport")
         self._scheduler = None
-        self._teardown_fut: asyncio.Future[None] | None = None
-        self._start_done: asyncio.Future[None] | None = None
-        self._loss_exc: BaseException | None = None
 
     def _reset(self) -> None:
         self._core.reset()
         self._scheduler = None
-        self._transport = None
-        self._remote_addr = None
-        self._teardown_fut = None
-        self._start_done = None
-        self._loss_exc = None
-        self._state = _State.RETIRED
-
-    def _operation_loop(self) -> asyncio.AbstractEventLoop:
-        loop = asyncio.get_running_loop()
-        if self._loop is not None and loop is not self._loop:
-            raise EventLoopMismatchError
-
-        return loop
-
-    def _callback_loop_is_current(self) -> bool:
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:  # pragma: no cover - no-loop callbacks allowed
-            return True
-
-        return self._loop is None or loop is self._loop
+        self._lifecycle.reset()
 
     # Connection methods
 
@@ -218,50 +173,18 @@ class AsyncA2S(asyncio.DatagramProtocol):
             after failed start, single-use connections, and specific
             exceptions.
         """
-        loop = self._operation_loop()
-        if self._state is not _State.UNSTARTED:
-            raise ClientAlreadyStartedError
 
-        self._loop = loop
-        self._state = _State.STARTING
-        self._scheduler = RequestScheduler(loop)
-        self._teardown_fut = loop.create_future()
-        start_done = self._start_done = loop.create_future()
+        async def connect() -> Address | None:
+            self._scheduler = RequestScheduler(asyncio.get_running_loop())
+            return await self.connector(self)
+
         try:
-            remote_addr = await self.connector(self)
+            await self._lifecycle.start(connect)
         except BaseException:
-            self._rollback_start(start_done)
+            if self._lifecycle.is_unstarted:
+                self._scheduler = None
+                self._core.reset()
             raise
-
-        if self._transport is None:
-            self._rollback_start(start_done)
-            raise ConnectorDidNotConnectError
-
-        self._remote_addr = remote_addr
-        self._state = _State.STARTED
-        self._start_done = None
-        if not start_done.done():  # pragma: no branch - resolved once on completion
-            start_done.set_result(None)
-
-    def _rollback_start(self, start_done: asyncio.Future[None]) -> None:
-        transport = self._transport
-        self._remote_addr = None
-        self._transport = None
-        self._core.reset()
-        self._scheduler = None
-        self._teardown_fut = None
-        self._loss_exc = None
-        self._loop = None
-        self._state = _State.UNSTARTED
-        self._start_done = None
-        if not start_done.done():  # pragma: no branch - resolved once on rollback
-            start_done.set_result(None)
-
-        if transport is not None:
-            try:
-                transport.close()
-            except Exception:
-                log.debug("Failed to close rolled-back transport", exc_info=True)
 
     async def close(self) -> None:
         """Close the current datagram transport and wait for teardown.
@@ -282,59 +205,16 @@ class AsyncA2S(asyncio.DatagramProtocol):
             retired the client after close, and propagated transport-loss
             exceptions only from the first close.
         """
-        self._operation_loop()
-        if self._state in (_State.UNSTARTED, _State.RETIRED):
-            return
+        outcome = await self._lifecycle.close()
+        if outcome.request_error is not None and self._scheduler is not None:
+            self._scheduler.fail_all(outcome.request_error)
 
-        if self._state is _State.STARTING and not await self._wait_for_start():
-            return
+        if self._lifecycle.is_retired:
+            self._core.reset()
+            self._scheduler = None
 
-        if self._state is _State.CLOSING:
-            await self._wait_for_teardown()
-            return
-
-        self._state = _State.CLOSING
-        self._close_transport()
-        await self._wait_for_teardown()
-        self._finish_close()
-
-    async def _wait_for_start(self) -> bool:
-        start_done = self._start_done
-        if start_done is not None:  # pragma: no branch - set for whole STARTING phase
-            await asyncio.shield(start_done)
-
-        return self._state not in (_State.UNSTARTED, _State.RETIRED)
-
-    async def _wait_for_teardown(self) -> None:
-        teardown = self._teardown_fut
-        if teardown is not None:  # pragma: no branch - teardown exists until retired
-            await asyncio.shield(teardown)
-
-    def _close_transport(self) -> None:
-        transport = self._transport
-        if transport is None:
-            return
-
-        try:
-            transport.close()
-        except Exception as exc:  # noqa: BLE001
-            self._transport = None
-            self._loss_exc = exc
-            assert self._scheduler is not None
-            self._scheduler.fail_all(exc)
-            self._resolve_teardown()
-
-    def _finish_close(self) -> None:
-        self._state = _State.RETIRED
-        self._transport = None
-        self._remote_addr = None
-        self._core.reset()
-        self._scheduler = None
-        self._teardown_fut = None
-        loss = self._loss_exc
-        self._loss_exc = None
-        if loss is not None:
-            raise loss
+        if outcome.close_error is not None:
+            raise outcome.close_error
 
     @property
     def transport(self) -> asyncio.DatagramTransport:
@@ -352,11 +232,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
             Clears the transport on close or loss, checks loop affinity, and
             raises :exc:`TransportNotConnectedError`.
         """
-        if self._transport is None:
-            raise TransportNotConnectedError
-
-        self._operation_loop()
-        return self._transport
+        return self._lifecycle.transport
 
     # Constructor methods
 
@@ -600,11 +476,11 @@ class AsyncA2S(asyncio.DatagramProtocol):
         addr: Address | None,
     ) -> tuple[AddressIdentity, Address]:
         """Validate lifecycle, loop affinity, and address rules for a request."""
-        self._operation_loop()
-        if self._state is not _State.STARTED or self._transport is None:
-            raise TransportNotConnectedError
-
-        return self._core.normalize_request_address(self._remote_addr, addr)
+        self._lifecycle.require_started()
+        return self._core.normalize_request_address(
+            self._lifecycle.default_remote_addr,
+            addr,
+        )
 
     def _create_protocol(self) -> A2SClientProtocol:
         """Create the A2S protocol for this client's dialect."""
@@ -627,13 +503,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
             Enforced the starting-phase-only contract and loop affinity, and
             raised :exc:`TransportAlreadyConnectedError` on misuse.
         """
-        if not self._callback_loop_is_current():
-            return
-
-        if self._state is not _State.STARTING or self._transport is not None:
-            raise TransportAlreadyConnectedError
-
-        self._transport = transport
+        self._lifecycle.connection_made(transport)
 
     @override
     def connection_lost(self, exc: Exception | None) -> None:
@@ -649,23 +519,10 @@ class AsyncA2S(asyncio.DatagramProtocol):
             loss exception or :exc:`ConnectionError`, and enforces loop
             affinity.
         """
-        if not self._callback_loop_is_current():
-            return
-
-        if self._state in (_State.UNSTARTED, _State.RETIRED):
-            return
-
-        self._transport = None
-        self._loss_exc = exc
-        error = exc if exc is not None else ConnectionError("Connection closed")
-        assert self._scheduler is not None
-        self._scheduler.fail_all(error)
-        self._resolve_teardown()
-
-    def _resolve_teardown(self) -> None:
-        teardown = self._teardown_fut
-        if teardown is not None and not teardown.done():  # pragma: no branch - resolves once
-            teardown.set_result(None)
+        outcome = self._lifecycle.connection_lost(exc)
+        if outcome is not None and outcome.request_error is not None:
+            assert self._scheduler is not None
+            self._scheduler.fail_all(outcome.request_error)
 
     @override
     def datagram_received(self, data: bytes, addr: Address) -> None:
@@ -681,9 +538,9 @@ class AsyncA2S(asyncio.DatagramProtocol):
             challenge updates, and shared malformed-datagram fanout to active
             same-address requests.
         """
-        if not self._callback_loop_is_current():
+        if not self._lifecycle.callback_loop_is_current():
             return
-        if self._state is not _State.STARTED or self._transport is None:
+        if not self._lifecycle.accepts_datagrams():
             return
 
         identity = self._normalize_rx_address(addr)
@@ -728,11 +585,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         assert scheduler is not None
 
         def send() -> None:
-            transport = self._transport
-            if transport is None:  # pragma: no cover - loss sets fail_exc first
-                raise TransportNotConnectedError
-
-            transport.sendto(bytes(payload()), destination)
+            self._lifecycle.transport.sendto(bytes(payload()), destination)
 
         return await scheduler.exchange(identity, t, send)
 
