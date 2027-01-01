@@ -74,21 +74,18 @@ class TrioA2S:
         """Request the server's information."""
         event = await self._send_or_challenge(self._protocol.info)
         assert isinstance(event, ClientEventInfo)
-
         return event
 
     async def players(self) -> ClientEventPlayers:
         """Request the server's player list."""
         event = await self._send_or_challenge(self._protocol.players)
         assert isinstance(event, ClientEventPlayers)
-
         return event
 
     async def rules(self) -> ClientEventRules:
         """Request the server's rules."""
         event = await self._send_or_challenge(self._protocol.rules)
         assert isinstance(event, ClientEventRules)
-
         return event
 
     async def _send_or_challenge(
