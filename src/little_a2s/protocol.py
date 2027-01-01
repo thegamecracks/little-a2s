@@ -39,7 +39,7 @@ __all__ = (
     "A2SClientProtocol",
     "A2SGoldsourceClientProtocol",
     "Dialect",
-    "MultiPartResponse",
+    "MultiPartResponse",  # backwards compatibility
 )
 
 log = logging.getLogger(__name__)

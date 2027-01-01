@@ -90,7 +90,10 @@ from .headers import (
     MultiHeader as MultiHeader,
     SimpleHeader as SimpleHeader,
 )
-from .multipart import MultiAnyHeader as MultiAnyHeader
+from .multipart import (
+    MultiAnyHeader as MultiAnyHeader,
+    MultiPartResponse as MultiPartResponse,
+)
 from .packets import (
     ClientPacket as ClientPacket,
     ClientPacketInfo as ClientPacketInfo,
@@ -102,7 +105,6 @@ from .protocol import (
     A2SClientProtocol as A2SClientProtocol,
     A2SGoldsourceClientProtocol as A2SGoldsourceClientProtocol,
     Dialect as Dialect,
-    MultiPartResponse as MultiPartResponse,
 )
 from .reader import Readable as Readable, Reader as Reader
 from .rules import (
