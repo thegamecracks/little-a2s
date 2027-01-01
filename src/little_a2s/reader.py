@@ -88,6 +88,21 @@ class Reader:
 
         return bytes(data)
 
+    def ensure_eof(self) -> None:
+        """Reject any unread bytes remaining on the reader.
+
+        Top-level parsers call this after consuming one complete payload. Nested
+        record helpers leave the reader open for enclosing fields instead.
+
+        .. versionadded:: 1.0.0
+
+        :raises UnexpectedTrailingDataError: Unread bytes remain on the reader.
+
+        """
+        data = self.read()
+        if data:
+            raise UnexpectedTrailingDataError(data)
+
     def read_byte(self) -> int:
         """Read a single unsigned byte.
 
@@ -250,10 +265,3 @@ class Reader:
         """
         length = self.read_uint64()
         return self.read(length)
-
-
-def _ensure_eof(reader: Reader) -> None:
-    """Reject any unread bytes remaining on a terminal parser's reader."""
-    data = reader.read()
-    if data:
-        raise UnexpectedTrailingDataError(data)

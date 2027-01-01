@@ -14,6 +14,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Add an explanation of why unconnected clients reject hostname request addresses, including the asyncio datagram endpoint matrix from opengsq/opengsq-python#51, and link it from the concurrent servers tutorial.
 - Add per-page meta descriptions to the documentation so generated `llms.txt` summaries describe each page accurately.
 - Reuse the HTML doctrees for the Markdown sub-build to speed up documentation builds.
+- Add `Reader.ensure_eof()` for top-level parsers to reject unread trailing bytes through the public reader interface.
 
 ### Changed
 

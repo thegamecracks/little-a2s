@@ -19,7 +19,7 @@ from little_a2s.errors import (
     UnsupportedArma3VersionError,
 )
 from little_a2s.events import ClientEventRules
-from little_a2s.reader import Reader, _ensure_eof
+from little_a2s.reader import Reader
 
 
 @dataclass(kw_only=True, slots=True)
@@ -145,7 +145,7 @@ class Arma3Rules:
         if version == 2:
             description = _parse_dayz_description(reader)
         else:
-            _ensure_eof(reader)
+            reader.ensure_eof()
             description = None
 
         return cls(
@@ -367,6 +367,6 @@ def _parse_dayz_description(reader: Reader) -> str | None:
         return None
 
     description = reader.read(length).decode(errors="replace")
-    _ensure_eof(reader)
+    reader.ensure_eof()
 
     return description

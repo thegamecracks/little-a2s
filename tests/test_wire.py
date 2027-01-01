@@ -1145,6 +1145,24 @@ def test_reader_read_eof_on_empty_stream_raises_for_positive_n() -> None:
     _expect_raises(EOFError, lambda: Reader(b"").read(1))
 
 
+def test_reader_ensure_eof_accepts_exhausted_reader() -> None:
+    """Reader.ensure_eof returns when no unread bytes remain."""
+    reader = Reader(b"ab")
+    assert reader.read(2) == b"ab"
+    reader.ensure_eof()
+    reader.ensure_eof()
+
+
+def test_reader_ensure_eof_rejects_unread_bytes() -> None:
+    """Reader.ensure_eof raises UnexpectedTrailingDataError with remaining bytes."""
+    reader = Reader(b"abcd")
+    assert reader.read(2) == b"ab"
+    with pytest.raises(UnexpectedTrailingDataError) as exc_info:
+        reader.ensure_eof()
+
+    assert exc_info.value.data == b"cd"
+
+
 @pytest.mark.parametrize(
     ("method", "data", "expected"),
     [

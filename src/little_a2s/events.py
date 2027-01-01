@@ -26,7 +26,7 @@ from little_a2s.errors import (
     UnknownExtraDataFlagError,
     UnknownModPresenceError,
 )
-from little_a2s.reader import Reader, _ensure_eof
+from little_a2s.reader import Reader
 
 if not TYPE_CHECKING:
 
@@ -382,7 +382,7 @@ class ClientEventInfo(ClientEvent):
         else:
             extra = ExtraInfo.from_reader(reader, extra_flag)
 
-        _ensure_eof(reader)
+        reader.ensure_eof()
 
         return cls(
             protocol=protocol,
@@ -484,7 +484,7 @@ class ClientEventGoldsourceInfo(ClientEvent):
 
         vac = _read_enum(reader, VAC)
         bots = reader.read_byte()
-        _ensure_eof(reader)
+        reader.ensure_eof()
 
         return cls(
             address=address,
@@ -583,7 +583,7 @@ class ClientEventPlayers(ClientEvent, Sequence[Player]):
             return cls(players=players)
 
         players = [_read_player(reader, reader.read_byte()) for _ in range(count)]
-        _ensure_eof(reader)
+        reader.ensure_eof()
 
         return cls(players=players)
 
@@ -660,7 +660,7 @@ class ClientEventRules(ClientEvent, Mapping[bytes, bytes]):
             value = reader.read_null_string()
             rules[name] = value
 
-        _ensure_eof(reader)
+        reader.ensure_eof()
 
         return cls(rules=rules)
 
@@ -717,6 +717,6 @@ class ClientEventChallenge(ClientEvent):
 
         """
         challenge = reader.read_long()
-        _ensure_eof(reader)
+        reader.ensure_eof()
 
         return cls(challenge=challenge)
