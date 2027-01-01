@@ -20,9 +20,13 @@ from little_a2s.errors import (
 )
 from little_a2s.headers import Compression, MultiGoldsourceHeader, MultiHeader
 
-__all__ = ("MultiPartResponse",)
+__all__ = (
+    "MultiAnyHeader",
+    "MultiPartResponse",
+)
 
 MultiAnyHeader = MultiHeader | MultiGoldsourceHeader
+"""A Source or Goldsource multipart response header."""
 T = TypeVar("T")
 
 log = logging.getLogger(__name__)

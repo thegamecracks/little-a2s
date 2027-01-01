@@ -71,6 +71,7 @@ from little_a2s import (
 PUBLIC_EXPORTS = [
     "A2S",
     "A2SGoldsource",
+    "Address",
     "AsyncA2S",
     "AsyncA2SGoldsource",
     "filter_type",
@@ -98,6 +99,7 @@ PUBLIC_EXPORTS = [
     "Compression",
     "Header",
     "HeaderType",
+    "MultiAnyHeader",
     "MultiGoldsourceHeader",
     "MultiHeader",
     "SimpleHeader",

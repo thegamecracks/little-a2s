@@ -3,6 +3,7 @@
 from .client import (
     A2S as A2S,
     A2SGoldsource as A2SGoldsource,
+    Address as Address,
     AsyncA2S as AsyncA2S,
     AsyncA2SGoldsource as AsyncA2SGoldsource,
     filter_type as filter_type,
@@ -89,6 +90,7 @@ from .headers import (
     MultiHeader as MultiHeader,
     SimpleHeader as SimpleHeader,
 )
+from .multipart import MultiAnyHeader as MultiAnyHeader
 from .packets import (
     ClientPacket as ClientPacket,
     ClientPacketInfo as ClientPacketInfo,

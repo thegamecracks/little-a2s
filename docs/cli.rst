@@ -110,3 +110,4 @@ Python API
 ----------
 
 .. autofunction:: little_a2s.cli.main
+.. autoclass:: little_a2s.cli.ClientFactory

@@ -6,12 +6,14 @@ from typing import TypeVar
 from little_a2s.events import ClientEvent
 
 __all__ = (
+    "Address",
     "filter_type",
     "first",
     "last",
 )
 
 Address = tuple[str, int] | tuple[str, int, int, int] | tuple[int, bytes]
+"""A UDP address accepted by the clients."""
 AddressIdentity = tuple[str, int]
 """The canonical numeric host and port used to identify per-address state."""
 T = TypeVar("T")

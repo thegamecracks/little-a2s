@@ -9,3 +9,9 @@ supports ``text``, ``json``, and ``none`` output formats.
 """
 
 from ._main import main as main
+from ._query import ClientFactory as ClientFactory
+
+__all__ = (
+    "ClientFactory",
+    "main",
+)

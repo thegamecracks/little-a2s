@@ -44,7 +44,8 @@ class ClientFactory(Protocol):
 
     The callable receives the resolved host and port plus keyword arguments
     ``timeout``, ``prefer_ipv4=True``, and ``goldsource``, and returns a
-    connected :class:`A2S` or :class:`A2SGoldsource` client.
+    connected :class:`~little_a2s.A2S` or :class:`~little_a2s.A2SGoldsource`
+    client.
     """
 
     def __call__(

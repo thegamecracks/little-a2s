@@ -10,6 +10,7 @@ clients, and the event filtering helpers :func:`~little_a2s.filter_type`,
 from .async_ import AsyncA2S as AsyncA2S, AsyncA2SGoldsource as AsyncA2SGoldsource
 from .sync import A2S as A2S, A2SGoldsource as A2SGoldsource
 from .types import (
+    Address as Address,
     filter_type as filter_type,
     first as first,
     last as last,
@@ -18,6 +19,7 @@ from .types import (
 __all__ = (
     "A2S",
     "A2SGoldsource",
+    "Address",
     "AsyncA2S",
     "AsyncA2SGoldsource",
     "filter_type",
