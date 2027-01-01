@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections import deque
 from collections.abc import AsyncGenerator, Callable, Iterable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import assert_never
 
 from little_a2s.client.exchange import (
@@ -25,21 +25,44 @@ RequestKey = tuple[AddressIdentity, type[ClientEvent]]
 """The canonical address identity and target event type for a request."""
 
 
-class _RequestSlot:
-    granted: asyncio.Future[None]
-    wakeup: asyncio.Event
-    events: list[ClientEvent]
-    fail_exc: BaseException | None
-    active: bool
+class _ActiveRequest:
+    """The asyncio delivery state for one active request."""
 
-    __slots__ = ("active", "events", "fail_exc", "granted", "wakeup")
+    __slots__ = ("events", "fail_exc", "wakeup")
 
-    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
-        self.granted = loop.create_future()
+    def __init__(self) -> None:
         self.wakeup = asyncio.Event()
-        self.events = []
-        self.fail_exc = None
-        self.active = False
+        self.events: list[ClientEvent] = []
+        self.fail_exc: BaseException | None = None
+
+    def deliver(self, events: list[ClientEvent]) -> None:
+        self.events.extend(events)
+        self.wakeup.set()
+
+    def fail(self, exc: BaseException) -> None:
+        if self.fail_exc is None:  # pragma: no branch - first error retained
+            self.fail_exc = exc
+
+        self.wakeup.set()
+
+
+class _WaiterFailure:
+    """A failure handed directly to a queued request."""
+
+    __slots__ = ("error",)
+
+    def __init__(self, error: BaseException) -> None:
+        self.error = error
+
+
+class _KeyState:
+    """The active request and queued waiters for one request key."""
+
+    __slots__ = ("active", "waiters")
+
+    def __init__(self, active: _ActiveRequest) -> None:
+        self.active = active
+        self.waiters: deque[asyncio.Future[_ActiveRequest | _WaiterFailure]] = deque()
 
 
 class RequestScheduler:
@@ -49,7 +72,7 @@ class RequestScheduler:
     At most one request is active per key; additional requests wait in FIFO
     order.
 
-    The scheduler routes received events to the matching active request, wakes
+    The scheduler routes received events to the matching active requests, wakes
     active same-address requests on challenges, and fans failures out to active
     or all pending requests.
 
@@ -58,7 +81,7 @@ class RequestScheduler:
     def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
         """Initialize the scheduler on its connection's event loop."""
         self._loop = loop
-        self._queues: dict[RequestKey, deque[_RequestSlot]] = {}
+        self._keys: dict[RequestKey, _KeyState] = {}
 
     async def exchange(
         self,
@@ -81,7 +104,7 @@ class RequestScheduler:
         key = (identity, target)
         exchange = RequestExchange(target)
 
-        async with self._claim_request(key) as slot:
+        async with self._claim_request(key) as active:
             action = exchange.start()
             while True:
                 if isinstance(action, RequestSend):
@@ -92,16 +115,11 @@ class RequestScheduler:
                     else:
                         action = RequestWait()
                 elif isinstance(action, RequestWait):
-                    slot.wakeup.clear()
-                    await slot.wakeup.wait()
-                    events = slot.events
-                    slot.events = []
+                    events, failure = await self._wait_for_active(active)
                     if events:
                         action = exchange.receive(events)
 
-                    failure = slot.fail_exc
                     if failure is not None:
-                        slot.fail_exc = None
                         action = exchange.fail(failure)
                 elif isinstance(action, RequestSucceeded):
                     return action.event
@@ -109,6 +127,20 @@ class RequestScheduler:
                     raise action.error
                 else:
                     assert_never(action)
+
+    async def _wait_for_active(
+        self,
+        active: _ActiveRequest,
+    ) -> tuple[list[ClientEvent], BaseException | None]:
+        while not active.events and active.fail_exc is None:
+            active.wakeup.clear()
+            await active.wakeup.wait()
+
+        events = active.events
+        active.events = []
+        failure = active.fail_exc
+        active.fail_exc = None
+        return events, failure
 
     def deliver(
         self,
@@ -124,16 +156,11 @@ class RequestScheduler:
         """
         event_list = list(events)
         delivered = False
-        for (addr, _), queue in list(self._queues.items()):
+        for (addr, _), state in list(self._keys.items()):
             if addr != identity:
                 continue
 
-            slot = queue[0]
-            if not slot.active:  # pragma: no cover - head becomes active when granted
-                continue
-
-            slot.events.extend(event_list)
-            slot.wakeup.set()
+            state.active.deliver(event_list)
             delivered = True
 
         if not delivered:
@@ -152,70 +179,85 @@ class RequestScheduler:
         when their slot opens.
 
         """
-        for (addr, _), queue in list(self._queues.items()):
+        for (addr, _), state in list(self._keys.items()):
             if addr != identity:
                 continue
 
-            for slot in list(queue):
-                if slot.active:
-                    self._fail_active_slot(slot, exc)
+            state.active.fail(exc)
 
     def fail_all(self, exc: BaseException) -> None:
         """Fail every active and queued request with the given exception.
 
-        Active requests receive the exception and queued requests retain it
-        until they are granted their slot.
+        Active requests receive the exception through their wakeup state.
+        Queued requests fail directly through their waiter.
 
         """
-        for queue in list(self._queues.values()):
-            for slot in list(queue):
-                if slot.active:
-                    self._fail_active_slot(slot, exc)
-                else:
-                    if slot.fail_exc is None:  # pragma: no branch - first error retained
-                        slot.fail_exc = exc
+        for state in list(self._keys.values()):
+            state.active.fail(exc)
+            while state.waiters:
+                waiter = state.waiters.popleft()
+                if not waiter.done():  # pragma: no branch - cancellation removes waiters
+                    waiter.set_result(_WaiterFailure(exc))
 
-                    if not slot.granted.done():  # pragma: no branch - grant pending until wake
-                        slot.granted.set_result(None)
+    def _release_active(
+        self,
+        key: RequestKey,
+        state: _KeyState,
+        active: _ActiveRequest,
+    ) -> None:
+        assert state.active is active
+        active.events.clear()
+        active.fail_exc = None
 
-    def _fail_active_slot(self, slot: _RequestSlot, exc: BaseException) -> None:
-        if slot.fail_exc is None:  # pragma: no branch - first error retained
-            slot.fail_exc = exc
+        while state.waiters:
+            waiter = state.waiters.popleft()
+            if waiter.done():  # pragma: no cover - cancellation races handoff
+                continue
 
-        slot.wakeup.set()
+            next_active = _ActiveRequest()
+            state.active = next_active
+            waiter.set_result(next_active)
+            return
+
+        self._keys.pop(key, None)
 
     @asynccontextmanager
     async def _claim_request(
         self,
         key: RequestKey,
-    ) -> AsyncGenerator[_RequestSlot]:
-        """Acquire the key's active slot or wait in FIFO order.
+    ) -> AsyncGenerator[_ActiveRequest]:
+        """Acquire the key's active request or wait in FIFO order.
 
-        Yields an active slot after all earlier queued requests finish. On
-        exit, cancellation, or failure, removes the slot and grants the next
-        queued request.
+        Yields an active request after all earlier queued requests finish. On
+        exit, cancellation, or failure, releases the active request and grants
+        the next queued waiter.
         """
-        slot = _RequestSlot(self._loop)
-        queue = self._queues.setdefault(key, deque())
-        queue.append(slot)
-        if len(queue) == 1:
-            slot.granted.set_result(None)
+        state = self._keys.get(key)
+        if state is None:
+            active = _ActiveRequest()
+            state = _KeyState(active)
+            self._keys[key] = state
+        else:
+            waiter = self._loop.create_future()
+            state.waiters.append(waiter)
+            try:
+                outcome = await waiter
+            except BaseException:
+                if waiter.cancelled():
+                    with suppress(ValueError):
+                        state.waiters.remove(waiter)
+                elif waiter.done():  # pragma: no cover - cancellation races handoff
+                    result = waiter.result()
+                    if isinstance(result, _ActiveRequest):
+                        self._release_active(key, state, result)
+                raise
+
+            if isinstance(outcome, _WaiterFailure):
+                raise outcome.error
+
+            active = outcome
 
         try:
-            await slot.granted
-            if slot.fail_exc is not None:
-                raise slot.fail_exc
-
-            slot.active = True
-            yield slot
+            yield active
         finally:
-            slot.active = False
-            slot.events.clear()
-            if slot in queue:  # pragma: no branch - removed only here
-                queue.remove(slot)
-
-            if queue:
-                if not queue[0].granted.done():  # pragma: no branch - granted once
-                    queue[0].granted.set_result(None)
-            else:
-                self._queues.pop(key, None)
+            self._release_active(key, state, active)
