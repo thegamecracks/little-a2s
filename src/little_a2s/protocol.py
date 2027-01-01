@@ -35,6 +35,13 @@ from little_a2s.packets import (
 )
 from little_a2s.reader import Reader
 
+__all__ = (
+    "A2SClientProtocol",
+    "A2SGoldsourceClientProtocol",
+    "Dialect",
+    "MultiPartResponse",
+)
+
 log = logging.getLogger(__name__)
 
 _INCOMPLETE_PAYLOAD_MESSAGE = "Server sent incomplete A2S payload"

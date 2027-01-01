@@ -5,6 +5,12 @@ from typing import TypeVar
 
 from little_a2s.events import ClientEvent
 
+__all__ = (
+    "filter_type",
+    "first",
+    "last",
+)
+
 Address = tuple[str, int] | tuple[str, int, int, int] | tuple[int, bytes]
 AddressIdentity = tuple[str, int]
 """The canonical numeric host and port used to identify per-address state."""

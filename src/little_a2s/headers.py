@@ -6,6 +6,15 @@ from enum import IntEnum
 
 from little_a2s._enums import EnumReprMixin
 
+__all__ = (
+    "Compression",
+    "Header",
+    "HeaderType",
+    "MultiGoldsourceHeader",
+    "MultiHeader",
+    "SimpleHeader",
+)
+
 
 class HeaderType(EnumReprMixin, IntEnum):
     """Indicates whether an A2S response is split across packets."""

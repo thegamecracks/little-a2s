@@ -38,6 +38,25 @@ if not TYPE_CHECKING:
 if TYPE_CHECKING:
     from typing_extensions import override
 
+__all__ = (
+    "VAC",
+    "ClientEvent",
+    "ClientEventChallenge",
+    "ClientEventGoldsourceInfo",
+    "ClientEventInfo",
+    "ClientEventPlayers",
+    "ClientEventRules",
+    "Environment",
+    "Event",
+    "ExtraInfo",
+    "GoldsourceMod",
+    "GoldsourceModDLL",
+    "GoldsourceModType",
+    "Player",
+    "ServerType",
+    "Visibility",
+)
+
 _EnumT = TypeVar("_EnumT", bound=IntEnum)
 
 

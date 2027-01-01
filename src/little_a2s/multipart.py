@@ -20,6 +20,8 @@ from little_a2s.errors import (
 )
 from little_a2s.headers import Compression, MultiGoldsourceHeader, MultiHeader
 
+__all__ = ("MultiPartResponse",)
+
 MultiAnyHeader = MultiHeader | MultiGoldsourceHeader
 T = TypeVar("T")
 

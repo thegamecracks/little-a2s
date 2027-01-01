@@ -12,6 +12,11 @@ from little_a2s.errors import (
     UnexpectedTrailingDataError,
 )
 
+__all__ = (
+    "Readable",
+    "Reader",
+)
+
 
 @runtime_checkable
 class Readable(Protocol):

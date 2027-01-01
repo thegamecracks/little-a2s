@@ -45,6 +45,11 @@ if not TYPE_CHECKING:
 if TYPE_CHECKING:
     from typing_extensions import override
 
+__all__ = (
+    "AsyncA2S",
+    "AsyncA2SGoldsource",
+)
+
 
 class AsyncA2S(asyncio.DatagramProtocol):
     """An asynchronous client for A2S queries.

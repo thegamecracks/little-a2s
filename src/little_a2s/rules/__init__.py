@@ -29,3 +29,10 @@ from .arma3 import (
     Arma3Mod as Arma3Mod,
     Arma3Rules as Arma3Rules,
 )
+
+__all__ = (
+    "Arma3DLC",
+    "Arma3Difficulty",
+    "Arma3Mod",
+    "Arma3Rules",
+)

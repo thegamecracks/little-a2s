@@ -36,6 +36,11 @@ from little_a2s.protocol import A2SClientProtocol, Dialect
 
 log = logging.getLogger(__name__)
 
+__all__ = (
+    "A2S",
+    "A2SGoldsource",
+)
+
 
 class A2S:
     """A synchronous client for A2S queries.

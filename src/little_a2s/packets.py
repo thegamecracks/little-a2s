@@ -2,6 +2,14 @@
 
 from dataclasses import dataclass, field
 
+__all__ = (
+    "ClientPacket",
+    "ClientPacketInfo",
+    "ClientPacketPlayers",
+    "ClientPacketRules",
+    "Packet",
+)
+
 
 @dataclass(kw_only=True, slots=True, frozen=True)
 class Packet:
