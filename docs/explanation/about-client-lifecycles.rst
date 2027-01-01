@@ -36,8 +36,8 @@ A client is either connected to one default remote address or unconnected.
 The synchronous client takes an existing socket, so it decides whether it is
 connected by asking ``getpeername()``. The async client wraps a transport, and
 its constructors decide whether startup creates a connected or unconnected
-endpoint. In both cases :meth:`A2S.from_addr()` and
-:meth:`AsyncA2S.from_addr()` resolve a hostname for you, while the ``from_ipv4``
+endpoint. In both cases :meth:`A2S.from_addr` and
+:meth:`AsyncA2S.from_addr` resolve a hostname for you, while the ``from_ipv4``
 and ``from_ipv6`` constructors create unconnected clients.
 
 If an application talks to both IPv4 and IPv6 servers, create one unconnected
@@ -111,8 +111,8 @@ suppressing exceptions from the context body. Sequential requests can share one
 context, but once the context exits the socket is closed and the client is not
 useful for a new connection.
 
-Constructors such as :meth:`A2S.from_addr()` create and connect the socket for
-you, while :meth:`A2S.from_ipv4()` and :meth:`A2S.from_ipv6()` create
+Constructors such as :meth:`A2S.from_addr` create and connect the socket for
+you, while :meth:`A2S.from_ipv4` and :meth:`A2S.from_ipv6` create
 unconnected sockets. The timeout is passed straight to the socket, so normal
 Python socket timeout rules apply, including ``None`` for blocking mode and
 zero for non-blocking mode.
@@ -122,7 +122,7 @@ Asynchronous client lifetime
 
 An async client moves through five phases: unstarted, starting, started,
 closing, and retired. Constructing the client does not create a transport or
-bind an event loop; :meth:`AsyncA2S.start()` does both. This matters because
+bind an event loop; :meth:`AsyncA2S.start` does both. This matters because
 ``from_addr()`` resolves the hostname during startup, and you may want a
 different timeout for startup than for requests::
 
@@ -146,7 +146,7 @@ transport it created, and returns the client to the unstarted state. Starting
 an already started, starting, closing, or retired client raises
 :class:`ClientAlreadyStartedError`.
 
-Closing is one-way. :meth:`AsyncA2S.close()` is idempotent and waits for
+Closing is one-way. :meth:`AsyncA2S.close` is idempotent and waits for
 teardown without an internal timeout; concurrent closes share the same
 teardown. Once the client has closed, it is retired and cannot be started
 again. A transport that closes on its own leaves the client ready for close

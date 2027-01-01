@@ -59,6 +59,11 @@ repos:
         stages: [commit-msg]
         args: []  # allow scopes using [--scopes, "api,backend,cli,frontend"]
 
+  - repo: https://github.com/sphinx-contrib/sphinx-lint
+    rev: 753f5c6d22c5a06d55494a3b1388f9af88258502  # frozen: v1.1.0
+    hooks:
+      - id: sphinx-lint
+
   - repo: local
     hooks:
       - id: rst-python-syntax

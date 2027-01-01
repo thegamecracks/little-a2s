@@ -59,7 +59,7 @@ run other tasks while waiting for the A2S responses.
 Step 2: Send several requests at once
 -------------------------------------
 
-Try replacing the three sequential requests with :func:`asyncio.gather()`:
+Try replacing the three sequential requests with :func:`asyncio.gather`:
 
 .. code-block:: python
 
@@ -95,9 +95,9 @@ same idea to dispatch requests for several servers in a task group.
 Step 3: Query several servers with a task group
 -----------------------------------------------
 
-:meth:`AsyncA2S.from_addr()` creates a connected client that only sends requests
+:meth:`AsyncA2S.from_addr` creates a connected client that only sends requests
 to the address you passed to it. To query several servers with one client, use
-:meth:`AsyncA2S.from_ipv4()` and :meth:`~AsyncA2S.from_ipv6` instead. These
+:meth:`AsyncA2S.from_ipv4` and :meth:`~AsyncA2S.from_ipv6` instead. These
 create unconnected clients that let you specify different addresses for each
 request call. The main limitation is you don't get ``from_addr()``'s hostname
 resolution, so you'll need to pass IP addresses directly

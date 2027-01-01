@@ -11,11 +11,11 @@ Why can't I use hostnames with unconnected clients?
 The proactor event loop doesn't like to resolve hostnames correctly when using
 unconnected sockets. Don't ask me why it does that, but to avoid people falling
 into this trap, the library will validate addresses with
-:func:`~ipaddress.ip_address()` and raise :exc:`AddressHostFormatError` if it's
+:func:`~ipaddress.ip_address` and raise :exc:`AddressHostFormatError` if it's
 a hostname.
 
-This applies to clients created with :meth:`AsyncA2S.from_ipv4()` and
-:meth:`~AsyncA2S.from_ipv6()`. The :meth:`AsyncA2S.from_addr()` factory resolves
+This applies to clients created with :meth:`AsyncA2S.from_ipv4` and
+:meth:`~AsyncA2S.from_ipv6`. The :meth:`AsyncA2S.from_addr` factory resolves
 hostnames with :meth:`getaddrinfo() <asyncio.loop.getaddrinfo>` and passes that
 to the underlying socket, so it doesn't apply here.
 
@@ -184,7 +184,7 @@ Here were the test results I originally reported in
 - ❌: the request timed out with no response.
 - ⚠️: an error was raised, like an invalid address or lookup error.
 
-:meth:`AsyncA2S.from_ipv4()` and :meth:`~AsyncA2S.from_ipv6()` uses
+:meth:`AsyncA2S.from_ipv4` and :meth:`~AsyncA2S.from_ipv6` uses
 ``local_addr=`` and leaves ``remote_addr=`` unset, so these rows apply:
 
 .. list-table::

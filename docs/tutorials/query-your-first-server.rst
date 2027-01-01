@@ -65,7 +65,7 @@ The output should look something like this:
    3/24 players on Nuclear Option Server
 
 This makes an `A2S_INFO <https://developer.valvesoftware.com/wiki/Server_queries#A2S_INFO>`_
-request to the server using :meth:`A2S.info()`.
+request to the server using :meth:`A2S.info`.
 
 If the script exits with :exc:`TimeoutError`, the server failed to respond.
 For the full list of failure types, see :doc:`/errors`.
@@ -73,7 +73,7 @@ For the full list of failure types, see :doc:`/errors`.
 Step 3: List the players
 ------------------------
 
-Let's also query the player list using :meth:`A2S.players()`:
+Let's also query the player list using :meth:`A2S.players`:
 
 .. code-block:: python
 
@@ -113,7 +113,7 @@ The output should now include one line per player:
 Step 4: Read the server rules
 -----------------------------
 
-Finally, let's query the rules with :meth:`A2S.rules()` and print the first few entries:
+Finally, let's query the rules with :meth:`A2S.rules` and print the first few entries:
 
 .. code-block:: python
 
