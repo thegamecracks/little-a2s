@@ -19,6 +19,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - Replace the monitoring how-to guide with per-server timeout and dual-stack guidance in the concurrent servers tutorial and client lifecycle explanation.
 
+### Fixed
+
+- Preserve IPv6 flow-info and scope-id when connected async clients resolve hostnames with `from_addr()`.
+
 ## [1.0.0b1] - 2026-12-30
 
 > [!CAUTION]

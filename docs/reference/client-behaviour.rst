@@ -54,11 +54,12 @@ Connected sockets forbid an explicit ``addr`` argument and raise
 request and raise :class:`MissingRemoteAddressError` when it is omitted.
 
 The ``from_addr()`` constructor resolves the hostname for UDP and connects the
-socket to the selected address. With ``prefer_ipv4=True`` the first IPv4 result
-is chosen when present, otherwise the first result; with ``False`` the first
-result is used. No results raises :class:`AddressResolutionError`, an
-:exc:`OSError` subclass. Its ``timeout`` defaults to ``3.0`` and is passed
-directly to :meth:`socket.socket.settimeout` without extra validation.
+socket to the selected destination, preserving IPv6 flow-info and scope-id.
+With ``prefer_ipv4=True`` the first IPv4 result is chosen when present,
+otherwise the first result; with ``False`` the first result is used. No results
+raises :class:`AddressResolutionError`, an :exc:`OSError` subclass. Its
+``timeout`` defaults to ``3.0`` and is passed directly to
+:meth:`socket.socket.settimeout` without extra validation.
 ``from_ipv4()`` and ``from_ipv6()`` create unconnected sockets and apply the
 same timeout semantics.
 
@@ -201,9 +202,10 @@ running loop or the request raises :class:`TransportNotConnectedError`.
 
 The ``from_addr()`` constructor resolves the hostname when :meth:`AsyncA2S.start` runs,
 not when the constructor returns. A connected endpoint is created with the
-resolved address as its default remote address. Resolution follows the same
-``prefer_ipv4`` rules as the synchronous client and raises
-:class:`AddressResolutionError` when no addresses are returned. No packets are
+resolved destination as its default remote address, preserving IPv6 flow-info
+and scope-id. Resolution follows the same ``prefer_ipv4`` rules as the
+synchronous client and raises :class:`AddressResolutionError` when no addresses
+are returned. No packets are
 sent until you make a request. ``from_ipv4()`` and ``from_ipv6()`` create
 unconnected endpoints bound to an ephemeral local port and apply no internal
 timeout.

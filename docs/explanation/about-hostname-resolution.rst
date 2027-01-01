@@ -16,8 +16,9 @@ a hostname.
 
 This applies to clients created with :meth:`AsyncA2S.from_ipv4` and
 :meth:`~AsyncA2S.from_ipv6`. The :meth:`AsyncA2S.from_addr` factory resolves
-hostnames with :meth:`getaddrinfo() <asyncio.loop.getaddrinfo>` and passes that
-to the underlying socket, so it doesn't apply here.
+hostnames with :meth:`getaddrinfo() <asyncio.loop.getaddrinfo>` and connects
+the underlying socket to the resolved destination, preserving IPv6 flow-info
+and scope-id, so it doesn't apply here.
 
 Test results
 ------------

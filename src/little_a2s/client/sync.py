@@ -16,7 +16,7 @@ from little_a2s.client.exchange import (
     RequestSucceeded,
     RequestWait,
     normalize_address,
-    select_addrinfo,
+    resolve_endpoint,
 )
 from little_a2s.client.types import (
     Address,
@@ -184,13 +184,8 @@ class A2S:
             type=socket.SOCK_DGRAM,
             proto=socket.IPPROTO_UDP,
         )
-        family, sock_type, proto, _, destination = select_addrinfo(
-            addresses,
-            prefer_ipv4=prefer_ipv4,
-        )
-        sock = socket.socket(family, sock_type, proto)
-        sock.settimeout(timeout)
-        sock.connect(destination)
+        endpoint = resolve_endpoint(addresses, prefer_ipv4=prefer_ipv4)
+        sock = endpoint.connect_socket(timeout=timeout)
 
         return cls(sock)
 

@@ -101,17 +101,56 @@ def normalize_address(addr: object) -> tuple[AddressIdentity, Address]:
     return identity, destination
 
 
-def select_addrinfo(
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ResolvedEndpoint:
+    """A resolved UDP endpoint ready to be connected.
+
+    The destination preserves IPv6 flow-info and scope-id for connecting and
+    sending. Address identity is derived separately with
+    :func:`normalize_address` when protocol state is stored or matched.
+
+    """
+
+    family: socket.AddressFamily
+    """The UDP address family of the endpoint."""
+    sock_type: socket.SocketKind
+    """The socket type of the endpoint."""
+    protocol: int
+    """The socket protocol of the endpoint."""
+    destination: Address
+    """The canonical destination address preserving IPv6 flow-info and scope-id."""
+
+    def connect_socket(self, *, timeout: float | None = None) -> socket.socket:
+        """Create a UDP socket connected to :attr:`destination`.
+
+        The socket timeout is passed directly to :meth:`socket.socket.settimeout`
+        before connecting. A timeout of ``0.0`` creates the nonblocking socket
+        required by asyncio transports.
+
+        """
+        sock = socket.socket(self.family, self.sock_type, self.protocol)
+        try:
+            sock.settimeout(timeout)
+            sock.connect(self.destination)
+        except BaseException:
+            sock.close()
+            raise
+
+        return sock
+
+
+def resolve_endpoint(
     addresses: Sequence[tuple[socket.AddressFamily, socket.SocketKind, int, str, object]],
     *,
     prefer_ipv4: bool,
-) -> tuple[socket.AddressFamily, socket.SocketKind, int, AddressIdentity, Address]:
-    """Choose one UDP ``getaddrinfo`` result and canonicalize its address.
+) -> ResolvedEndpoint:
+    """Choose one UDP ``getaddrinfo`` result and resolve its destination.
 
     When ``prefer_ipv4`` is true, the first IPv4 result is chosen if any
     exists, otherwise the first result is used. Otherwise the first result is
-    always used. The selected address is normalized with
-    :func:`normalize_address`.
+    always used. The selected address is validated and canonicalized with
+    :func:`normalize_address`, preserving IPv6 flow-info and scope-id in the
+    returned destination.
 
     :raises AddressResolutionError: No address results were provided.
     :raises TypeError: The selected address has an invalid shape or field type.
@@ -129,8 +168,13 @@ def select_addrinfo(
     else:
         family, sock_type, proto, _, addr = addresses[0]
 
-    identity, destination = normalize_address(addr)
-    return family, sock_type, proto, identity, destination
+    _, destination = normalize_address(addr)
+    return ResolvedEndpoint(
+        family=family,
+        sock_type=sock_type,
+        protocol=proto,
+        destination=destination,
+    )
 
 
 class ClientCore:

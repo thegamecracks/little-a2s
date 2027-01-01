@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import socket
+
+import pytest
+
 from little_a2s import (
+    AddressResolutionError,
     ChallengeError,
     ClientEventChallenge,
     ClientEventPlayers,
@@ -14,6 +19,8 @@ from little_a2s.client.exchange import (
     RequestSend,
     RequestSucceeded,
     RequestWait,
+    ResolvedEndpoint,
+    resolve_endpoint,
 )
 
 
@@ -50,6 +57,69 @@ def test_exchange_retries_challenges_until_budget_exhausted() -> None:
     assert isinstance(outcome, RequestFailed)
     assert isinstance(outcome.error, ChallengeError)
     assert exchange.receive([challenge]) is outcome
+
+
+def test_resolve_endpoint_prefers_ipv4_and_preserves_destination() -> None:
+    """Resolution chooses by preference and keeps the resolved destination."""
+    addresses = [
+        (
+            socket.AF_INET6,
+            socket.SOCK_DGRAM,
+            socket.IPPROTO_UDP,
+            "",
+            ("fe80::1", 27015, 7, 9),
+        ),
+        (
+            socket.AF_INET,
+            socket.SOCK_DGRAM,
+            socket.IPPROTO_UDP,
+            "",
+            ("127.0.0.1", 27015),
+        ),
+    ]
+
+    ipv4 = resolve_endpoint(addresses, prefer_ipv4=True)
+    ipv6 = resolve_endpoint(addresses, prefer_ipv4=False)
+
+    assert ipv4 == ResolvedEndpoint(
+        family=socket.AF_INET,
+        sock_type=socket.SOCK_DGRAM,
+        protocol=socket.IPPROTO_UDP,
+        destination=("127.0.0.1", 27015),
+    )
+    assert ipv6.destination == ("fe80::1", 27015, 7, 9)
+
+
+def test_resolve_endpoint_rejects_empty_results() -> None:
+    """Resolution raises AddressResolutionError when no addresses exist."""
+    with pytest.raises(AddressResolutionError):
+        resolve_endpoint([], prefer_ipv4=True)
+
+
+def test_resolved_endpoint_connect_socket_uses_destination() -> None:
+    """connect_socket creates a UDP socket connected to the destination."""
+    server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        server.bind(("127.0.0.1", 0))
+        destination = server.getsockname()
+        endpoint = ResolvedEndpoint(
+            family=socket.AF_INET,
+            sock_type=socket.SOCK_DGRAM,
+            protocol=socket.IPPROTO_UDP,
+            destination=destination,
+        )
+
+        sock = endpoint.connect_socket(timeout=0.5)
+        try:
+            assert sock.family == socket.AF_INET
+            assert sock.type == socket.SOCK_DGRAM
+            assert sock.proto == socket.IPPROTO_UDP
+            assert sock.getpeername() == destination
+            assert sock.gettimeout() == 0.5
+        finally:
+            sock.close()
+    finally:
+        server.close()
 
 
 def test_exchange_failure_retains_first_error() -> None:

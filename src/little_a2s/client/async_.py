@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, ClassVar, Self, cast, overload
 from little_a2s.client.exchange import (
     ClientCore,
     normalize_address,
-    select_addrinfo,
+    resolve_endpoint,
 )
 from little_a2s.client.scheduler import RequestScheduler
 from little_a2s.client.types import (
@@ -414,17 +414,18 @@ class AsyncA2S(asyncio.DatagramProtocol):
             type=socket.SOCK_DGRAM,
             proto=socket.IPPROTO_UDP,
         )
-        family, _, proto, identity, destination = select_addrinfo(
-            addresses,
-            prefer_ipv4=prefer_ipv4,
-        )
-        await loop.create_datagram_endpoint(
-            lambda: self,
-            remote_addr=identity,
-            family=family,
-            proto=proto,
-        )
-        return destination
+        endpoint = resolve_endpoint(addresses, prefer_ipv4=prefer_ipv4)
+        sock = endpoint.connect_socket(timeout=0.0)
+        try:
+            await loop.create_datagram_endpoint(
+                lambda: self,
+                sock=sock,
+            )
+        except BaseException:  # pragma: no cover - loop only fails before ownership
+            sock.close()
+            raise
+
+        return endpoint.destination
 
     @classmethod
     def from_ipv4(cls) -> Self:
