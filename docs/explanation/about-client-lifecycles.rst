@@ -55,13 +55,13 @@ client for each family and manage them with their context managers::
 
     async def main() -> None:
         async with AsyncA2S.from_ipv4() as ipv4, AsyncA2S.from_ipv6() as ipv6:
-            async with asyncio.TaskGroup() as tasks:
+            async with asyncio.TaskGroup() as tg:
                 for host, port in SERVERS:
                     addr = (host, port)
                     if ipaddress.ip_address(host).version == 4:
-                        tasks.create_task(ipv4.info(addr))
+                        tg.create_task(ipv4.info(addr))
                     else:
-                        tasks.create_task(ipv6.info(addr))
+                        tg.create_task(ipv6.info(addr))
 
     asyncio.run(main())
 

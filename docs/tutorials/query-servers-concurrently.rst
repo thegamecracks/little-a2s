@@ -140,9 +140,9 @@ Try writing the following code to use ``AsyncA2S.from_ipv4()`` and an
 
    async def main() -> None:
        async with AsyncA2S.from_ipv4() as a2s:
-           async with asyncio.TaskGroup() as tasks:
+           async with asyncio.TaskGroup() as tg:
                for host, port in SERVERS:
-                   tasks.create_task(query_server(a2s, host, port))
+                   tg.create_task(query_server(a2s, host, port))
 
    asyncio.run(main())
 
