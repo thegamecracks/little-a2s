@@ -185,5 +185,13 @@ names = [
 ]
 whole-words = true
 
+# https://github.com/crate-ci/typos/blob/main/docs/reference.md#example-configurations
+[tool.typos.default]
+extend-ignore-re = [
+    '(?Rm)^.*(#|//)\s*typos: ignore',
+    '(#|//)\\s*typos: ignore\n.*',
+    '(?s)(#|//|..)\s*typos: disable.*?\n\s*(#|//|..)\s*typos: enable',
+]
+
 [tool.uv]
 exclude-newer = "7 days"

@@ -147,6 +147,8 @@ Run the script one more time:
 
 The output should end with the rule count and a few rule entries:
 
+.. typos: disable
+
 .. code-block:: text
 
    [Dedicated PvE] play.thegamecracks.xyz | Escalation TGC
@@ -160,6 +162,8 @@ The output should end with the rule count and a few rule entries:
    - d1 = 'rful aircraft, and eventually '
    - d2 = '\n\nVictory is acheived when all'
    - d3 = 'e midway through the battle, i'
+
+.. typos: enable
 
 The ``rules()`` method returns a :class:`ClientEventRules` event which mimics
 a regular dictionary/mapping. Rule names and values are normally :class:`bytes`

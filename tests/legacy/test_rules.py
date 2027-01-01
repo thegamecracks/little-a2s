@@ -308,7 +308,7 @@ def test_parse_arma3_rules() -> None:
             "JointCom_Armoury",
             "JointCom_Armoury",
             "JSDFmod",
-            "jsrs_2025_aio_comapt",
+            "jsrs_2025_aio_comapt",  # typos: ignore
             "jsrs_2025_main",
             "jsrs_extra_2020",
             "jsrs_soundmod_2020_v2",

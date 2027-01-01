@@ -670,7 +670,7 @@ def test_json_rules_invalid_utf8_escapes_all_names_and_values(
     """Test the documented behavior."""
     rules = [
         (b"plain", b"ascii"),
-        (b"caf\xc3\xa9", b"na\xc3\xafve"),
+        (b"caf\xc3\xa9", b"na\xc3\xafve"),  # typos: ignore
         (b"bad\xe8", b"x"),
         (b"line\nbreak", b"tab\tvalue"),
     ]
@@ -680,7 +680,7 @@ def test_json_rules_invalid_utf8_escapes_all_names_and_values(
     assert result.returncode == 0
     assert json.loads(result.stdout)["rules"] == {
         "plain": "ascii",
-        "caf\\xc3\\xa9": "na\\xc3\\xafve",
+        "caf\\xc3\\xa9": "na\\xc3\\xafve",  # typos: ignore
         "bad\\xe8": "x",
         "line\\x0abreak": "tab\\x09value",
     }
@@ -755,7 +755,7 @@ def test_text_escapes_newlines_and_controls(capsys: pytest.CaptureFixture[str]) 
 
 def test_text_rules_valid_utf8_not_escaped(capsys: pytest.CaptureFixture[str]) -> None:
     """Test the documented behavior."""
-    rules = [(b"caf\xc3\xa9", b"na\xc3\xafve")]
+    rules = [(b"caf\xc3\xa9", b"na\xc3\xafve")]  # typos: ignore
     with LoopbackServer({"rules": _simple_rules(rules)}) as server:
         result = invoke_cli(capsys, "--no-info", "--no-players", "-f", "text", server.addressee)
 
@@ -771,7 +771,7 @@ def test_text_rules_invalid_utf8_escapes_all_names_and_values(
     """Test the documented behavior."""
     rules = [
         (b"plain", b"ascii"),
-        (b"caf\xc3\xa9", b"na\xc3\xafve"),
+        (b"caf\xc3\xa9", b"na\xc3\xafve"),  # typos: ignore
         (b"bad\xe8", b"x"),
     ]
     with LoopbackServer({"rules": _simple_rules(rules)}) as server:
@@ -780,13 +780,17 @@ def test_text_rules_invalid_utf8_escapes_all_names_and_values(
     assert result.returncode == 0
     assert "plain" in result.stdout
     assert "ascii" in result.stdout
-    assert "caf\\xc3\\xa9" in result.stdout
+    assert "caf\\xc3\\xa9" in result.stdout  # typos: ignore
     assert "na\\xc3\\xafve" in result.stdout
     assert "bad\\xe8" in result.stdout
     assert "café" not in result.stdout
     assert "naïve" not in result.stdout
 
-    rule_lines = [line for line in result.stdout.splitlines() if "caf\\xc3\\xa9" in line]
+    rule_lines = [
+        line
+        for line in result.stdout.splitlines()
+        if "caf\\xc3\\xa9" in line  # typos: ignore
+    ]
     assert len(rule_lines) == 1
     assert "na\\xc3\\xafve" in rule_lines[0]
 
