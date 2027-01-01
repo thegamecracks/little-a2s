@@ -19,6 +19,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **Breaking:** Define `__all__` on public submodules, so wildcard imports only include their documented public exports rather than internal names or imported dependencies.
+- **Breaking:** Mark `little_a2s.client.constants` module as internal, renaming to `little_a2s.client._constants`.
 - **Breaking:** Mark `little_a2s.enums` module as internal, renaming to `little_a2s._enums`.
 - Replace the monitoring how-to guide with per-server timeout and dual-stack guidance in the concurrent servers tutorial and client lifecycle explanation.
 
