@@ -9,7 +9,7 @@ from collections.abc import AsyncGenerator, Callable, Iterable
 from contextlib import asynccontextmanager, suppress
 from typing import assert_never
 
-from little_a2s.client.exchange import (
+from little_a2s.client._exchange import (
     RequestExchange,
     RequestFailed,
     RequestSend,

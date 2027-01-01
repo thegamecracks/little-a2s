@@ -7,8 +7,8 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import ClassVar, Self, assert_never, cast, overload
 
-from little_a2s.client.constants import DEFAULT_TIMEOUT
-from little_a2s.client.exchange import (
+from little_a2s.client._constants import DEFAULT_TIMEOUT
+from little_a2s.client._exchange import (
     ClientCore,
     RequestExchange,
     RequestFailed,

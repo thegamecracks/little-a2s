@@ -10,13 +10,13 @@ from functools import partial
 from types import TracebackType
 from typing import TYPE_CHECKING, ClassVar, Self, cast, overload
 
-from little_a2s.client.exchange import (
+from little_a2s.client._exchange import (
     ClientCore,
     normalize_address,
     resolve_endpoint,
 )
-from little_a2s.client.lifecycle import ConnectionLifecycle
-from little_a2s.client.scheduler import RequestScheduler
+from little_a2s.client._lifecycle import ConnectionLifecycle
+from little_a2s.client._scheduler import RequestScheduler
 from little_a2s.client.types import (
     Address,
     AddressIdentity,
