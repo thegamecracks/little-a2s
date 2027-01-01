@@ -188,8 +188,11 @@ whole-words = true
 # https://github.com/crate-ci/typos/blob/main/docs/reference.md#example-configurations
 [tool.typos.default]
 extend-ignore-re = [
+    # Ignore lines ending with `typos: ignore`
     '(?Rm)^.*(#|//)\s*typos: ignore',
+    # Ignore the line after `typos: ignore`
     '(#|//)\\s*typos: ignore\n.*',
+    # Ignore blocks between `typos: disable` and `typos: enable`
     '(?s)(#|//|..)\s*typos: disable.*?\n\s*(#|//|..)\s*typos: enable',
 ]
 
