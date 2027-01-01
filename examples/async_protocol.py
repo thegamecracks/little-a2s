@@ -106,7 +106,7 @@ class MyA2SProtocol(asyncio.DatagramProtocol):
 
     async def _send(self, packet: ClientPacket) -> list[ClientEvent]:
         # If we send multiple packets at once, we may receive events
-        # out-of-order. For simplicitly, we'll lock send / read entirely.
+        # out-of-order. For simplicity, we'll lock send / read entirely.
         async with self._send_lock:
             self.transport.sendto(bytes(packet))
             print(f"Sent packet: {type(packet).__name__}")
