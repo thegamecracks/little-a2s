@@ -312,6 +312,22 @@ def test_protocols_decode_their_own_multipart_framing() -> None:
     assert gs_events[0].challenge == 34
 
 
+def test_single_part_multipart_response_emits_event_without_buffering() -> None:
+    """Verify a complete one-part multipart response is not left buffered."""
+    protocol = A2SClientProtocol()
+    protocol.receive_datagram(
+        source_multi_datagram(
+            response_id=22,
+            total=1,
+            current=0,
+            payload=challenge_payload(77),
+        ),
+    )
+
+    assert protocol.events_received() == [ClientEventChallenge(challenge=77)]
+    assert protocol.invalidate_response(22) is None
+
+
 def test_multipart_strips_nested_simple_header_for_source_players() -> None:
     """Source multipart players payloads accept a nested 0xFFFFFFFF header.
 

@@ -1,26 +1,14 @@
 """Sans-I/O protocol state machine for A2S queries."""
 
 import logging
-from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import assert_never
 
 from little_a2s.enums import _EnumReprMixin
 from little_a2s.errors import (
-    CompressionMismatchError,
-    DecompressionError,
-    DuplicateResponsePartError,
     IncompletePayloadError,
     MalformedPayloadError,
-    NonPositiveResponseTotalError,
-    PacketSizeMismatchError,
-    PayloadChecksumMismatchError,
     PayloadError,
-    PayloadIndicesOutOfRangeError,
-    PayloadSizeMismatchError,
-    ResponseIDMismatchError,
-    ResponsePartIndexRangeError,
-    ResponseTotalMismatchError,
     UnknownPayloadHeaderError,
 )
 from little_a2s.events import (
@@ -39,14 +27,13 @@ from little_a2s.headers import (
     MultiHeader,
     SimpleHeader,
 )
+from little_a2s.multipart import MultiPartResponse, _MultipartBuffer
 from little_a2s.packets import (
     ClientPacketInfo,
     ClientPacketPlayers,
     ClientPacketRules,
 )
 from little_a2s.reader import Reader
-
-MultiAnyHeader = MultiHeader | MultiGoldsourceHeader
 
 log = logging.getLogger(__name__)
 
@@ -76,127 +63,6 @@ class Dialect(_EnumReprMixin, StrEnum):
     """Goldsource framing."""
 
 
-@dataclass(kw_only=True, slots=True)
-class MultiPartResponse:
-    """A multi-part response waiting to be assembled.
-
-    Keyword-only and slotted, with mutable public state. This stateful utility
-    is excluded from the frozen value-object contract.
-
-    For validation and assembly rules, see
-    :doc:`/reference/protocol-behaviour`.
-
-    .. versionchanged:: 1.0.0
-
-        Made slotted. :meth:`add` and :meth:`assemble` now validate response
-        metadata, packet indices, compression, decompressed size, and checksum.
-
-    .. versionchanged:: 0.2.0
-
-        Removed the ``current`` attribute.
-    """
-
-    id: int
-    """Unique raw response ID assigned by the server per answer, including the compression bit."""
-    total: int
-    """The total number of packets in the response."""
-    compressed: Compression | None
-    """An optional compression header. Mostly present in ~2006-era engines."""
-    payloads: dict[int, bytes] = field(default_factory=dict)
-    """A mapping of zero-based packet indices to payload bytes to be assembled."""
-
-    def add(self, header: MultiAnyHeader, payload: bytes) -> None:
-        """Add a payload with the given header to the response.
-
-        See :doc:`/reference/protocol-behaviour` for the validation checks and the
-        :class:`PayloadError` subclasses raised on failure.
-
-        .. versionchanged:: 1.0.0
-
-            Added validation of nonpositive totals, duplicate or out-of-range
-            indices, and Source compression metadata, raising specific
-            ``PayloadError`` subclasses without mutating ``payloads`` on failure.
-
-        :raises NonPositiveResponseTotalError: ``total`` is not positive.
-        :raises ResponseIDMismatchError: The header ID does not match ``id``.
-        :raises ResponseTotalMismatchError: The header total does not match ``total``.
-        :raises ResponsePartIndexRangeError: ``header.current`` is out of range.
-        :raises DuplicateResponsePartError: The packet index was already received.
-        :raises CompressionMismatchError: Source compression metadata differs.
-        """
-        if self.total <= 0:
-            raise NonPositiveResponseTotalError(self.total)
-        if header.id != self.id:
-            raise ResponseIDMismatchError(self.id, header.id)
-        if header.total != self.total:
-            raise ResponseTotalMismatchError(self.total, header.total)
-        if not 0 <= header.current < self.total:
-            raise ResponsePartIndexRangeError(self.total, header.current)
-        if header.current in self.payloads:
-            raise DuplicateResponsePartError(header.current)
-        if isinstance(header, MultiHeader) and header.compressed != self.compressed:
-            raise CompressionMismatchError(self.compressed, header.compressed)
-
-        self.payloads[header.current] = payload
-
-    def assemble(self) -> bytes | None:
-        """Assemble the payload together if all parts have been received.
-
-        See :doc:`/reference/protocol-behaviour` for completeness, decompression,
-        idempotency, and validation rules.
-
-        .. versionchanged:: 1.0.0
-
-            Added total and index validation, bz2 decompression validation,
-            and specific ``PayloadError`` subclasses.
-
-        :raises NonPositiveResponseTotalError: ``total`` is not positive.
-        :raises PayloadIndicesOutOfRangeError: A stored index is out of range.
-        :raises DecompressionError: The compressed payload could not be decompressed.
-        :raises PayloadSizeMismatchError: The decompressed size does not match.
-        :raises PayloadChecksumMismatchError: The decompressed CRC32 does not match.
-        """
-        if self.total <= 0:
-            raise NonPositiveResponseTotalError(self.total)
-        invalid_indices = tuple(
-            index
-            for index in self.payloads
-            if not isinstance(index, int) or not 0 <= index < self.total
-        )
-        if invalid_indices:
-            raise PayloadIndicesOutOfRangeError(self.total, invalid_indices)
-        if len(self.payloads) < self.total:
-            return None
-
-        payload = b"".join(self.payloads[i] for i in range(self.total))
-        if not self.compressed:
-            return payload
-
-        return self._decompress_payload(payload)
-
-    def _decompress_payload(self, payload: bytes) -> bytes:
-        import bz2  # noqa: PLC0415
-        import zlib  # noqa: PLC0415
-
-        assert self.compressed is not None
-        size = self.compressed.size
-        checksum = self.compressed.checksum
-
-        log.debug("Decompressing bz2 payload")
-        try:
-            payload = bz2.decompress(payload)
-        except (EOFError, OSError, ValueError) as e:
-            raise DecompressionError from e
-
-        if len(payload) != size:
-            raise PayloadSizeMismatchError(size, len(payload))
-        checksum_actual = zlib.crc32(payload)
-        if checksum_actual != checksum:
-            raise PayloadChecksumMismatchError(checksum, checksum_actual)
-
-        return payload
-
-
 class A2SClientProtocol:
     """Implements the client-side protocol for A2S.
 
@@ -223,8 +89,6 @@ class A2SClientProtocol:
     """
 
     _events: list[ClientEvent]
-    _responses: dict[int, MultiPartResponse]
-    _source_sizes: dict[int, int]
 
     def __init__(
         self,
@@ -237,8 +101,7 @@ class A2SClientProtocol:
         self.dialect = dialect
 
         self._events = []
-        self._responses = {}
-        self._source_sizes = {}
+        self._multipart = _MultipartBuffer()
 
     def __repr__(self) -> str:
         type_ = type(self).__name__
@@ -277,34 +140,20 @@ class A2SClientProtocol:
         try:
             header = self._parse_header(reader)
             payload = reader.read()
-            completed_id: int | None = None
 
             if isinstance(header, (MultiHeader, MultiGoldsourceHeader)):
-                response, source_size = self._stage_response(header)
-                log.debug("Adding payload part %d of %d", header.current + 1, header.total)
-                response.add(header, payload)
-                assembled = response.assemble()
-
-                if assembled is None:
-                    self._responses[header.id] = response
-                    if source_size is not None:
-                        self._source_sizes[header.id] = source_size
+                event = self._multipart.receive_part(
+                    header,
+                    payload,
+                    self._parse_multipart_payload,
+                )
+                if event is None:
                     return
-
-                log.debug("Successfully assembled payload")
-                if assembled.startswith(b"\xff\xff\xff\xff"):
-                    log.debug("Stripping nested simple header from multipart payload")
-                    assembled = assembled[4:]
-                payload = assembled
-                completed_id = header.id
-
-            event = self._parse_event(payload)
+            else:
+                event = self._parse_event(payload)
 
             if isinstance(event, ClientEventChallenge):
                 self.challenge = event.challenge
-
-            if completed_id is not None:
-                self.invalidate_response(completed_id)
 
             log.debug("Appending event: %s", type(event).__name__)
             self._events.append(event)
@@ -361,13 +210,7 @@ class A2SClientProtocol:
         :param response_id: The exact raw response ID to discard.
         :returns: The removed response, or ``None`` if none was buffered.
         """
-        response = self._responses.pop(response_id, None)
-        self._source_sizes.pop(response_id, None)
-
-        if response:
-            log.debug("Invalidated response %d", response.id)
-
-        return response
+        return self._multipart.invalidate(response_id)
 
     def _parse_header(self, reader: Reader) -> Header:
         header_type = HeaderType(reader.read_long())
@@ -413,38 +256,12 @@ class A2SClientProtocol:
             compressed=compressed,
         )
 
-    def _stage_response(
-        self,
-        header: MultiAnyHeader,
-    ) -> tuple[MultiPartResponse, int | None]:
-        response = self._responses.get(header.id)
-        if response is not None:
-            log.debug("Found previous response %d", response.id)
+    def _parse_multipart_payload(self, payload: bytes) -> ClientEvent:
+        if payload.startswith(b"\xff\xff\xff\xff"):
+            log.debug("Stripping nested simple header from multipart payload")
+            payload = payload[4:]
 
-            if isinstance(header, MultiHeader):
-                expected_size = self._source_sizes.get(header.id)
-                if expected_size != header.size:
-                    raise PacketSizeMismatchError(expected_size, header.size)
-
-            staged = MultiPartResponse(
-                id=response.id,
-                total=response.total,
-                compressed=response.compressed,
-                payloads=response.payloads.copy(),
-            )
-
-            return staged, None
-
-        log.debug("Creating new response %d", header.id)
-        compressed = header.compressed if isinstance(header, MultiHeader) else None
-        response = MultiPartResponse(
-            id=header.id,
-            total=header.total,
-            compressed=compressed,
-        )
-        source_size = header.size if isinstance(header, MultiHeader) else None
-
-        return response, source_size
+        return self._parse_event(payload)
 
     def _parse_event(self, data: bytes) -> ClientEvent:
         reader = Reader(data)
