@@ -60,6 +60,7 @@ nitpick_ignore = [
 # https://www.sphinx-doc.org/en/master/usage/extensions/intersphinx.html
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
+    "trio": ("https://trio.readthedocs.io/en/stable/", None),
 }
 
 # https://github.com/tox-dev/sphinx-autodoc-typehints

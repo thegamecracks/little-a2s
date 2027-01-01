@@ -8,40 +8,18 @@ Build a Trio client with the Sans-I/O protocol
 .. meta::
    :description: Drive the little-a2s Sans-I/O protocol directly with artificial datagrams, then wrap it in a Trio client for querying A2S servers.
 
-.. admonition:: AI Disclosure
-
-   This page was written with AI assistance. The artificial datagrams and
-   example client were tested against little-a2s's protocol implementation and
-   a live A2S server.
-
 In this tutorial, we'll build a client for the Valve Source Query (A2S) protocol
 using little-a2s's Sans-I/O interface and `Trio <https://trio.readthedocs.io/en/stable/>`_.
 We'll start by calling :class:`A2SClientProtocol` directly with artificial
-datagrams and no sockets. Then we'll wrap the same protocol calls in a small
-Trio client that queries a real server.
+datagrams, then wrap the protocol with a Trio client to send and receive network
+packets.
 
 This tutorial assumes you're familiar with Trio. If you haven't used it before,
 read the `Trio tutorial <https://trio.readthedocs.io/en/stable/tutorial.html>`_
 first.
 
-Before we start
----------------
-
-Make sure you have these prerequisites:
-
-- Python 3.11 or newer.
-- An A2S-compatible game server. It can be your own game server or a public one.
-
 Step 1: Build request packets
 -----------------------------
-
-Install little-a2s with pip:
-
-.. code-block:: sh
-
-   python3 -m pip install little-a2s
-
-On Windows, run ``py -m pip install little-a2s`` instead.
 
 Create a file named ``protocol.py`` and add the following code:
 
@@ -69,12 +47,11 @@ The output should look like this:
    PLAYERS: b'\xff\xff\xff\xffU\xff\xff\xff\xff'
    RULES: b'\xff\xff\xff\xffV\xff\xff\xff\xff'
 
-Notice that no sockets were created. :class:`A2SClientProtocol` is a state
-machine: :meth:`~A2SClientProtocol.info`,
+:class:`A2SClientProtocol` is a state machine: :meth:`~A2SClientProtocol.info`,
 :meth:`~A2SClientProtocol.players`, and :meth:`~A2SClientProtocol.rules` create
 frozen :class:`ClientPacket` objects, and ``bytes(packet)`` turns each one into
-the exact datagram you would send over UDP. The trailing ``\xff\xff\xff\xff``
-is the initial challenge value of ``-1`` encoded as a signed 32-bit integer.
+datagrams you can send over UDP. The trailing ``\xff\xff\xff\xff`` is the
+initial challenge value of ``-1`` encoded as a signed 32-bit integer.
 
 Step 2: Feed a challenge response
 ---------------------------------
@@ -99,17 +76,15 @@ Run the script again. The new output should look like this:
    CHALLENGE: 305419896
    INFO AFTER CHALLENGE: b'\xff\xff\xff\xffTSource Engine Query\x00xV4\x12'
 
-The byte literal is a minimal ``S2C_CHALLENGE`` response: a simple response
-header (``\xff\xff\xff\xff``), the ``0x41`` selector, and the challenge
-``305419896`` (``0x12345678``) in little-endian order.
-:meth:`~A2SClientProtocol.receive_datagram` parsed the datagram and updated the
-protocol's ``challenge`` state. :meth:`~A2SClientProtocol.events_received`
-returned the queued events and cleared them.
+The byte literal is a
+`S2C_CHALLENGE <https://developer.valvesoftware.com/wiki/Server_queries#Challenge_Mechanism>`_
+response. :meth:`~A2SClientProtocol.receive_datagram` parses the datagram and
+stores the challenge number, while also emitting a :class:`ClientEventChallenge`
+event from the :meth:`~A2SClientProtocol.events_received` method.
 
 When we call ``protocol.info()`` again, the new packet includes the updated
-challenge at the end. In a real query, servers commonly challenge the first
-request and expect the client to send the request again with that challenge.
-We'll handle that retry once we add the Trio client.
+challenge at the end. Most game servers typically challenge the first request
+and expect the client to retry the request with that challenge.
 
 Step 3: Parse a player response
 --------------------------------
@@ -136,11 +111,11 @@ Run the script. It should now end with:
 
    PLAYERS EVENT: [ClientEventPlayers(players=[Player(index=0, name='Player', score=42, duration=12.5)])]
 
-The ``0x44`` selector identifies an ``A2S_PLAYER`` payload. The response starts
-with a count byte, then one record with the player's index, null-terminated
-name, score, and duration. The protocol turned those bytes into a
-:class:`ClientEventPlayers` event whose ``players`` field is a sequence of
-:class:`Player` objects.
+This is an
+`A2S_PLAYER <https://developer.valvesoftware.com/wiki/Server_queries#A2S_PLAYER>`_
+payload, containing each player's index, name, score, and duration. The protocol
+turns this into a :class:`ClientEventPlayers` event with a ``players`` attribute
+containing a sequence of :class:`Player` objects.
 
 Step 4: Parse a rules response
 ------------------------------
@@ -165,15 +140,13 @@ Run the script one more time. The final line should be:
 
    RULES EVENT: [ClientEventRules(rules={b'title': b'Hello world!'})]
 
-The ``0x45`` selector identifies an ``A2S_RULES`` payload, which contains a
-16-bit rule count followed by null-terminated name and value pairs. The
-protocol produces a :class:`ClientEventRules` event that behaves like a mapping.
-Rule names and values stay as :class:`bytes` because not every game sends valid
-UTF-8 text; use :meth:`ClientEventRules.decode` when you know the server does.
-
-We've now used the protocol without any I/O at all: we built packets, fed it
-datagrams, and read events. Keep those three steps in mind. A real client only
-adds a transport around them.
+This is a
+`A2S_RULES <https://developer.valvesoftware.com/wiki/Server_queries#A2S_RULES>`_
+payload, a server-defined mapping of name and value pairs. The
+:class:`ClientEventRules` event implements the Mapping protocol so you can
+retrieve values by doing ``event[b"hello"]`` or ``event.rules[b"hello"]``.
+You can also call :meth:`ClientEventRules.decode` to return a dictionary of
+UTF-8 decoded strings, if you know the game server always sends valid text.
 
 Step 5: Move the protocol calls behind a Trio client
 ----------------------------------------------------
@@ -185,28 +158,24 @@ Install Trio:
    python3 -m pip install trio
 
 Now we'll replace the artificial datagrams with a connected Trio UDP socket.
-The complete script is available at ``examples/trio_protocol.py``. We'll look at
-the main parts first, then put the whole file together.
+The complete script is available at
+`examples/trio_protocol.py <https://github.com/thegamecracks/little-a2s/blob/main/examples/trio_protocol.py>`_.
+We'll look at the main parts first, then put the whole file together.
 
 Resolving the address and opening the socket
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``TrioA2S.from_addr()`` is an asynchronous context manager that resolves a host
-and port, opens a connected UDP socket, and yields the client:
+Let's call our class ``TrioA2S``. We could make it take a plain ``host`` and
+``port`` as parameters, but we can provide more flexibility by letting it accept
+any UDP socket since that's all it needs anyway. For convenience, we'll
+add a ``TrioA2S.from_addr()`` factory method to create the socket and client:
 
 .. literalinclude:: ../../examples/trio_protocol.py
    :language: python
    :pyobject: TrioA2S.from_addr
 
-It uses ``trio.socket.getaddrinfo()`` instead of blocking the Trio run loop,
-sorts IPv4 results first when ``prefer_ipv4`` is true, and falls back to IPv6
-when no IPv4 result exists. The ``with trio.socket.socket(...) as sock:`` block
-uses Trio's synchronous socket context manager to close the socket when the
-client exits. Because the socket is connected, later calls to ``send()`` and
-``recv()`` don't need an address.
-
-You can also construct ``TrioA2S(sock)`` directly with a socket you own. We'll
-show that after the full script. For a deeper look at address handling, see
+It uses :func:`trio.socket.getaddrinfo` to resolve hostnames and selects the
+first IPv4 address by default. For a deeper look at address handling, see
 :doc:`/explanation/about-hostname-resolution`.
 
 Sending a packet and receiving an event
@@ -219,55 +188,76 @@ come from the socket:
    :language: python
    :pyobject: TrioA2S._send
 
-The method converts the packet with ``bytes(packet)``, sends it, then keeps
-calling ``recv()`` and :meth:`~A2SClientProtocol.receive_datagram` until
+The method converts the packet with ``bytes(packet)``, sends it, then calls
+``recv()`` and :meth:`~A2SClientProtocol.receive_datagram` until
 :meth:`~A2SClientProtocol.events_received` returns an event. Usually one
-datagram is enough. Large responses can arrive as several datagrams, and the
-protocol buffers those parts until the response is complete, so no event appears
-until the last part arrives. See
+datagram is enough. Large responses can arrive as several datagrams, so the
+protocol buffers those parts until the response is complete. See
 :doc:`/explanation/about-protocol-processing` for the multipart framing and
 assembly rules.
 
-Malformed datagrams raise :class:`PayloadError`, which propagates out of
-``_send()`` here. For a more resilient client, you could log and ignore those
-errors and keep waiting instead.
+Malformed datagrams raise :class:`PayloadError` which propagates out of
+``_send()`` in this example. It's a good idea to document this for your callers.
 
 Retrying challenged requests
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Servers commonly challenge a request before answering it. The helper receives
-a request method instead of a packet so it can ask the protocol for a new packet
-after each challenge:
+Servers commonly challenge a request before answering it, which means the
+request packet has to change to append the new challenge. To handle this,
+we add a ``_send_or_challenge()`` helper method which takes a callable to
+generate a packet:
 
 .. literalinclude:: ../../examples/trio_protocol.py
    :language: python
    :pyobject: TrioA2S._send_or_challenge
 
-The protocol updates its challenge when it emits a
-:class:`ClientEventChallenge` event, so calling ``self._protocol.info()``,
-``players()``, or ``rules()`` again produces a packet with the new challenge.
-The loop retries up to 3 times and raises ``TooManyChallengesError`` if the
-server keeps challenging us.
+The protocol updates its challenge when it emits a :class:`ClientEventChallenge`
+event, so calling ``self._protocol.info()``, ``players()``, or ``rules()`` again
+produces a packet with the new challenge. For misconfigured servers, we make
+sure to stop after 3 retries and raise ``TooManyChallengesError`` so we're not
+infinitely sending packets.
 
 Running the client
 ~~~~~~~~~~~~~~~~~~
 
-The example keeps requests sequential rather than starting several at once:
+Here's how to use the client:
 
 .. literalinclude:: ../../examples/trio_protocol.py
    :language: python
    :pyobject: main
 
-Each request waits for its own event before the next one starts. The protocol's
-events don't carry a request ID, so if you send several packets at once, you
-need to match the events back to the waiting callers yourself. Serializing
-requests avoids that bookkeeping for this minimal client. For a larger client,
-you might route events by type or run one protocol instance per in-flight
-request.
+Each request waits for its own event before the next one starts. A2S doesn't
+support request IDs, so if you send several packets at once, you need to match
+the events back to the waiting callers yourself. For simplicity, a lock can be
+used to serialize requests, but for a larger client, you might route events
+by type or run one protocol instance per in-flight request.
 
-The ``with trio.fail_after(3):`` block is a caller-owned cancel scope. The
-client doesn't set timeouts on its own, so you can choose a deadline for the
-whole session or separate deadlines around individual calls.
+Alternatively, because we made ``TrioA2S`` accept a socket, we can also use the
+client with any UDP socket we want:
+
+.. code-block:: python
+
+   import trio
+
+   from trio_protocol import TrioA2S
+
+
+   async def main() -> None:
+       sock = trio.socket.socket(
+           trio.socket.AF_INET,
+           trio.socket.SOCK_DGRAM,
+           trio.socket.IPPROTO_UDP,
+       )
+
+       with trio.fail_after(3), sock:
+           await sock.connect(("203.0.113.10", 27015))
+           a2s = TrioA2S(sock)
+           info = await a2s.info()
+
+       print(info.name)
+
+
+   trio.run(main)
 
 The complete script
 ~~~~~~~~~~~~~~~~~~~
@@ -294,43 +284,11 @@ The output should look something like this (server details vary):
    - Bob: score 1, 45s
    14 rules
 
-Using your own socket
-~~~~~~~~~~~~~~~~~~~~~
+.. note::
 
-``TrioA2S(sock)`` doesn't close or own the socket you pass in. If you already
-have a connected Trio UDP socket, create the client directly and manage the
-socket with your own context manager:
-
-.. code-block:: python
-
-   import trio
-
-   from trio_protocol import TrioA2S
-
-
-   async def main() -> None:
-       addresses = await trio.socket.getaddrinfo(
-           "203.0.113.10",
-           27015,
-           type=trio.socket.SOCK_DGRAM,
-           proto=trio.socket.IPPROTO_UDP,
-       )
-       family, type_, proto, _, sockaddr = addresses[0]
-
-       with trio.fail_after(3), trio.socket.socket(family, type_, proto) as sock:
-           await sock.connect(sockaddr)
-           a2s = TrioA2S(sock)
-           info = await a2s.info()
-
-       print(info.name)
-
-
-   trio.run(main)
-
-If you're querying a Goldsource server instead of a Source server, swap
-:class:`A2SClientProtocol` for :class:`A2SGoldsourceClientProtocol` in
-``TrioA2S.__init__``. The packet and event flow stays the same; the protocol
-just uses the Goldsource multipart framing.
+   Goldsource servers have a different payload format from Source-like servers.
+   If you're building a Goldsource client, you'll need the
+   :class:`A2SGoldsourceClientProtocol` instead.
 
 Next steps
 ----------
