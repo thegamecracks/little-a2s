@@ -40,6 +40,7 @@ class TrioA2S:
         """Initialize the client with an already-connected UDP socket."""
         self._sock = sock
         self._protocol = A2SClientProtocol()
+        self._lock = trio.Lock()
 
     @classmethod
     @asynccontextmanager
@@ -112,20 +113,20 @@ class TrioA2S:
 
     async def _send(self, packet: ClientPacket) -> ClientEvent:
         """Send one packet and receive one event from the protocol."""
-        await self._sock.send(bytes(packet))
+        async with self._lock:
+            await self._sock.send(bytes(packet))
 
-        events = self._protocol.events_received()
-        while not events:
-            # For large payloads, the server can send a multipart response.
-            # Keep reading datagrams until the protocol successfully parses
-            # an event.
-            data = await self._sock.recv(65535)
-            self._protocol.receive_datagram(data)
             events = self._protocol.events_received()
+            while not events:
+                # For large payloads, the server can send a multipart response.
+                # Keep reading datagrams until the protocol successfully parses
+                # an event.
+                data = await self._sock.recv(65535)
+                self._protocol.receive_datagram(data)
+                events = self._protocol.events_received()
 
-        assert len(events) == 1
-
-        return events[0]
+            assert len(events) == 1
+            return events[0]
 
 
 async def main() -> None:
