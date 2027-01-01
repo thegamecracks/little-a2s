@@ -22,6 +22,7 @@ See the [migration guide](https://little-a2s.readthedocs.io/en/latest/howto/migr
 - Export `ClientFactory` from `little_a2s.cli`, and export `Address` and `MultiAnyHeader` from `little_a2s`.
 - Add a full exception hierarchy overview to the errors reference.
 - Add a tutorial for querying several servers concurrently with asyncio.
+- Add a tutorial for building a Trio client with the Sans-I/O protocol.
 - Add an explanation of why unconnected clients reject hostname request addresses, including the asyncio datagram endpoint matrix from opengsq/opengsq-python#51, and link it from the concurrent servers tutorial.
 - Add per-page meta descriptions to the documentation so generated `llms.txt` summaries describe each page accurately.
 - Reuse the HTML doctrees for the Markdown sub-build to speed up documentation builds.

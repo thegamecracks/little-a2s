@@ -176,7 +176,8 @@ What about Trio and anyio?
 
 little-a2s only provides an asyncio client. If your application uses another
 event loop such as Trio or anyio, you can build a client on the
-:doc:`sans-I/O protocol </protocol>` instead. See
+:doc:`Sans-I/O protocol </protocol>` instead. See
+:doc:`/tutorials/trio-sans-io-client` for a worked Trio client, or
 :doc:`/explanation/about-protocol-processing` for how the protocol layer is
 separated from I/O.
 

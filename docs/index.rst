@@ -75,6 +75,7 @@ Documentation
 
    tutorials/query-your-first-server
    tutorials/query-servers-concurrently
+   tutorials/trio-sans-io-client
 
 .. toctree::
    :maxdepth: 1

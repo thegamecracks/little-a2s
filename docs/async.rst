@@ -10,7 +10,8 @@ This covers the asynchronous I/O client provided by little-a2s.
 
 little-a2s only provides an asyncio client. If you need to integrate with a
 different event loop such as `Trio`_, `anyio`_, or `gevent`_, you can use
-the :doc:`Sans-I/O interface </protocol>` to build your own client.
+the :doc:`Sans-I/O interface </protocol>` to build your own client. See
+:doc:`/tutorials/trio-sans-io-client` for a worked Trio example.
 
 .. _Trio: https://trio.readthedocs.io/
 .. _anyio: https://anyio.readthedocs.io/
