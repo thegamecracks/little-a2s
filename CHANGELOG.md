@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+This release comes with a lot of new features and bug fixes including Rust (game) support, a stricter parser, a new exception hierarchy, and new tutorials/guides following the [Diátaxis](https://diataxis.fr/) framework. Our test suite was also expanded to 100% coverage. See the [v1.0.0b1](https://github.com/thegamecracks/little-a2s/releases/tag/v1.0.0b1) release notes for additional changes.
+
+> [!CAUTION]
+>
+> This release was heavily AI-assisted. The last version to be LLM-free is [v0.7.3](https://github.com/thegamecracks/little-a2s/tree/v0.7.3).
+
 **Migration from 0.7.x:**
 
 See the [migration guide](https://little-a2s.readthedocs.io/en/latest/howto/migrate.html#migrate-v1-0) for complete upgrade steps. The breaking changes most likely to affect you are:
