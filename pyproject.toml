@@ -85,22 +85,6 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 
-[tool.ruff.lint.isort]
-combine-as-imports = true
-
-[tool.rumdl]
-line-length = 80
-exclude = [
-    ".git",
-    ".github",
-    "node_modules",
-    "vendor",
-]
-respect-gitignore = true
-
-[tool.rumdl.per-file-ignores]
-"CHANGELOG.md" = ["MD013"]
-
 # https://docs.astral.sh/ruff/configuration/
 [tool.ruff]
 line-length = 100
@@ -150,12 +134,28 @@ ignore = [
     "TD003",   # todo links
 ]
 
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
 [tool.ruff.lint.per-file-ignores]
 "docs/**" = ["INP001"]
 "examples/**" = ["INP001"]
 "scripts/**" = ["INP001"]
 "utils/**" = ["INP001"]
 "tests/**" = ["TRY003"]
+
+[tool.rumdl]
+line-length = 80
+exclude = [
+    ".git",
+    ".github",
+    "node_modules",
+    "vendor",
+]
+respect-gitignore = true
+
+[tool.rumdl.per-file-ignores]
+"CHANGELOG.md" = ["MD013"]
 
 [tool.rumdl.MD013]
 code-blocks = false
