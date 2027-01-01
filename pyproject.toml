@@ -53,6 +53,7 @@ dev = [
     "sphinx-autodoc-typehints>=3.6.1",
     "sphinx-book-theme>=1.4.0",
     "sphinx-llm>=1.2.0",
+    "trio>=0.35.0",
     "typing-extensions>=4.16.0",
 ]
 
