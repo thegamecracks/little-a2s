@@ -59,6 +59,12 @@ repos:
         stages: [commit-msg]
         args: []  # allow scopes using [--scopes, "api,backend,cli,frontend"]
 
+  # - repo: https://github.com/rstcheck/rstcheck
+  #   rev: ee160e7d8f0f9f25a9b37492312c23757b1ab38a  # frozen: v6.3.1
+  #   hooks:
+  #     - id: rstcheck
+  #       additional_dependencies: ['rstcheck[sphinx,toml]']
+
   - repo: https://github.com/sphinx-contrib/sphinx-lint
     rev: 753f5c6d22c5a06d55494a3b1388f9af88258502  # frozen: v1.1.0
     hooks:
