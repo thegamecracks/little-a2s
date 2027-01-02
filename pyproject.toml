@@ -198,5 +198,8 @@ extend-ignore-re = [
     '(?s)(#|//|..)\s*typos: disable.*?\n\s*(#|//|..)\s*typos: enable',
 ]
 
+[tool.typos.files]
+extend-exclude = ["wiki/raw"]
+
 [tool.uv]
 exclude-newer = "7 days"
