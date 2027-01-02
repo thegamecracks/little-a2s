@@ -11,3 +11,6 @@ documentation. Read the matching document before working in that area:
   [CONTRIBUTING.md](CONTRIBUTING.md).
 - When cutting a release or editing release automation, read
   [CONTRIBUTING.md](CONTRIBUTING.md#releases).
+- Project wiki: [wiki/](wiki/README.md) (config in
+  [wiki/AGENTS.md](wiki/AGENTS.md)). Load the `llm-wiki` skill before editing
+  wiki pages, ingesting a source, filing an answer, or linting.
