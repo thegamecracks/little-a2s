@@ -31,6 +31,7 @@ from little_a2s import (
     Arma3Mod,
     Arma3Rules,
     AsyncA2S,
+    AsyncA2SGoldsource,
     ChallengeError,
     ClientEvent,
     ClientEventChallenge,
@@ -539,6 +540,14 @@ def _arma3_rules_mapping(data: bytes) -> dict[bytes, bytes]:
 
 
 VALID_ARMA3_V2 = b"\x02\x00\x00\x00\x00\x00"
+
+
+def test_client_default_protocol_factories() -> None:
+    """Clients expose their protocol factory defaults as class attributes."""
+    assert A2S.default_protocol_factory is A2SClientProtocol
+    assert A2SGoldsource.default_protocol_factory is A2SGoldsourceClientProtocol
+    assert AsyncA2S.default_protocol_factory is A2SClientProtocol
+    assert AsyncA2SGoldsource.default_protocol_factory is A2SGoldsourceClientProtocol
 
 
 @pytest.mark.parametrize("name", PUBLIC_EXPORTS)

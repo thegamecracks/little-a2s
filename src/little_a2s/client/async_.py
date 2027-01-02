@@ -31,7 +31,11 @@ from little_a2s.events import (
     ClientEventRules,
 )
 from little_a2s.packets import ClientPacket
-from little_a2s.protocol import A2SClientProtocol, Dialect
+from little_a2s.protocol import (
+    A2SClientProtocol,
+    A2SClientProtocolLike,
+    A2SGoldsourceClientProtocol,
+)
 
 __all__ = (
     "AsyncA2S",
@@ -73,6 +77,11 @@ class AsyncA2S(asyncio.DatagramProtocol):
         to a remote address or ``None``. It must call :meth:`connection_made`
         with a usable datagram transport before returning. See also
         :meth:`from_addr()`, :meth:`from_ipv4()`, and :meth:`from_ipv6()`.
+    :param protocol_factory:
+        A callable creating one protocol instance per address identity.
+        Defaults to :attr:`default_protocol_factory`.
+
+        .. versionadded:: 1.0.0
 
     .. versionadded:: 0.5.0
 
@@ -93,13 +102,15 @@ class AsyncA2S(asyncio.DatagramProtocol):
         standard types.
     """
 
-    _dialect: ClassVar[Dialect] = Dialect.SOURCE
+    default_protocol_factory: ClassVar[Callable[[], A2SClientProtocolLike]] = A2SClientProtocol
     _info_event_type: ClassVar[type[ClientEvent]] = ClientEventInfo
     _scheduler: RequestScheduler | None
 
     def __init__(
         self,
         connector: Callable[[Self], Awaitable[Address | None]],
+        *,
+        protocol_factory: Callable[[], A2SClientProtocolLike] | None = None,
     ) -> None:
         """Initialize the client with the given transport connector.
 
@@ -109,7 +120,9 @@ class AsyncA2S(asyncio.DatagramProtocol):
         """
         self.connector = connector
         self._lifecycle = ConnectionLifecycle()
-        self._core = ClientCore(self._create_protocol, subject="Transport")
+        if protocol_factory is None:
+            protocol_factory = self.default_protocol_factory
+        self._core = ClientCore(protocol_factory, subject="Transport")
         self._scheduler = None
 
     def _reset(self) -> None:
@@ -248,6 +261,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
         port: int,
         *,
         prefer_ipv4: bool = True,
+        protocol_factory: Callable[[], A2SClientProtocolLike] | None = None,
     ) -> Self:
         """Resolve the given host and create a connected A2S query.
 
@@ -278,7 +292,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
             port=port,
             prefer_ipv4=prefer_ipv4,
         )
-        return cls(connector)
+        return cls(connector, protocol_factory=protocol_factory)
 
     async def _connect_from_addr(
         self,
@@ -309,7 +323,11 @@ class AsyncA2S(asyncio.DatagramProtocol):
         return endpoint.destination
 
     @classmethod
-    def from_ipv4(cls) -> Self:
+    def from_ipv4(
+        cls,
+        *,
+        protocol_factory: Callable[[], A2SClientProtocolLike] | None = None,
+    ) -> Self:
         """Create an unconnected A2S query with a UDP IPv4 datagram endpoint.
 
         This allows you to use the same endpoint with ``addr`` arguments::
@@ -326,10 +344,14 @@ class AsyncA2S(asyncio.DatagramProtocol):
             Request addresses are validated and canonicalized.
         """
         connector = partial(cls._connect_from_family, family=socket.AF_INET)
-        return cls(connector)
+        return cls(connector, protocol_factory=protocol_factory)
 
     @classmethod
-    def from_ipv6(cls) -> Self:
+    def from_ipv6(
+        cls,
+        *,
+        protocol_factory: Callable[[], A2SClientProtocolLike] | None = None,
+    ) -> Self:
         """Create an unconnected A2S query with a UDP IPv6 datagram endpoint.
 
         This allows you to use the same endpoint with ``addr`` arguments::
@@ -346,7 +368,7 @@ class AsyncA2S(asyncio.DatagramProtocol):
             Request addresses are validated and canonicalized.
         """
         connector = partial(cls._connect_from_family, family=socket.AF_INET6)
-        return cls(connector)
+        return cls(connector, protocol_factory=protocol_factory)
 
     async def _connect_from_family(self, *, family: socket.AddressFamily) -> None:
         """Create an unconnected datagram endpoint for the given family."""
@@ -487,10 +509,6 @@ class AsyncA2S(asyncio.DatagramProtocol):
             addr,
         )
 
-    def _create_protocol(self) -> A2SClientProtocol:
-        """Create the A2S protocol for this client's dialect."""
-        return A2SClientProtocol(dialect=self._dialect)
-
     # DatagramProtocol methods
 
     @override
@@ -609,5 +627,5 @@ class AsyncA2SGoldsource(AsyncA2S):
 
     """
 
-    _dialect = Dialect.GOLDSOURCE
+    default_protocol_factory = A2SGoldsourceClientProtocol
     _info_event_type = ClientEventGoldsourceInfo

@@ -24,7 +24,7 @@ from little_a2s.errors import (
     RemoteAddressDisallowedError,
 )
 from little_a2s.events import ClientEvent, ClientEventChallenge
-from little_a2s.protocol import A2SClientProtocol
+from little_a2s.protocol import A2SClientProtocolLike
 
 __all__ = (
     "ClientCore",
@@ -199,14 +199,14 @@ class ClientCore:
 
     def __init__(
         self,
-        protocol_factory: Callable[[], A2SClientProtocol],
+        protocol_factory: Callable[[], A2SClientProtocolLike],
         *,
         subject: str,
     ) -> None:
         """Initialize the core with a protocol factory and error subject."""
         self._protocol_factory = protocol_factory
         self._subject = subject
-        self._protocols: dict[AddressIdentity, A2SClientProtocol] = {}
+        self._protocols: dict[AddressIdentity, A2SClientProtocolLike] = {}
 
     def reset(self) -> None:
         """Discard all per-address protocol state and stored challenges."""
@@ -245,7 +245,7 @@ class ClientCore:
 
         return normalize_address(raw_addr)
 
-    def protocol_for(self, identity: AddressIdentity) -> A2SClientProtocol:
+    def protocol_for(self, identity: AddressIdentity) -> A2SClientProtocolLike:
         """Return the protocol for an address identity, creating it if needed.
 
         Each address identity gets its own protocol instance with independent

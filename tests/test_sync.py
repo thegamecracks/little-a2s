@@ -10,12 +10,17 @@ import pytest
 
 from little_a2s import (
     A2S,
+    A2SClientProtocol,
     A2SGoldsource,
     ChallengeError,
+    ClientEvent,
     ClientEventGoldsourceInfo,
     ClientEventInfo,
     ClientEventPlayers,
     ClientEventRules,
+    ClientPacketInfo,
+    ClientPacketPlayers,
+    ClientPacketRules,
     PayloadError,
 )
 
@@ -788,3 +793,47 @@ def test_multipart_state_is_isolated_per_address_and_background_parts_are_droppe
 
         fresh_b = client.info(server_b.address)
         assert fresh_b.name == "fresh"
+
+
+def test_custom_protocol_factory_is_used_by_constructors() -> None:
+    """A custom protocol factory overrides the default through constructors."""
+
+    class CustomProtocol:
+        def __init__(self) -> None:
+            self.delegate = A2SClientProtocol()
+            self.calls: list[object] = []
+
+        def receive_datagram(self, data: bytes) -> None:
+            self.delegate.receive_datagram(data)
+
+        def events_received(self) -> list[ClientEvent]:
+            return self.delegate.events_received()
+
+        def info(self) -> ClientPacketInfo:
+            self.calls.append("info")
+            return self.delegate.info()
+
+        def players(self) -> ClientPacketPlayers:
+            self.calls.append("players")
+            return self.delegate.players()
+
+        def rules(self) -> ClientPacketRules:
+            self.calls.append("rules")
+            return self.delegate.rules()
+
+    created: list[CustomProtocol] = []
+
+    def factory() -> CustomProtocol:
+        protocol = CustomProtocol()
+        created.append(protocol)
+        return protocol
+
+    with (
+        UDPServer(_respond_info) as server,
+        A2S.from_ipv4(timeout=0.5, protocol_factory=factory) as client,
+    ):
+        event = client.info(server.address)
+
+    assert isinstance(event, ClientEventInfo)
+    assert len(created) == 1
+    assert created[0].calls == ["info"]

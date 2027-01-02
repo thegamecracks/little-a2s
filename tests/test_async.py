@@ -11,9 +11,11 @@ from collections.abc import AsyncIterator
 import pytest
 
 from little_a2s import (
+    A2SClientProtocol,
     AsyncA2S,
     AsyncA2SGoldsource,
     ChallengeError,
+    ClientEvent,
     ClientEventGoldsourceInfo,
     ClientEventInfo,
     ClientEventPlayers,
@@ -1955,3 +1957,53 @@ async def test_send_failure_is_raised_from_request() -> None:
         await asyncio.wait_for(client.info(), 1.0)
     assert excinfo.value is loss
     await client.close()
+
+
+async def test_custom_protocol_factory_is_used_by_constructors() -> None:
+    """A custom protocol factory overrides the default through constructors."""
+
+    class CustomProtocol:
+        def __init__(self) -> None:
+            self.delegate = A2SClientProtocol()
+            self.calls: list[object] = []
+
+        def receive_datagram(self, data: bytes) -> None:
+            self.delegate.receive_datagram(data)
+
+        def events_received(self) -> list[ClientEvent]:
+            return self.delegate.events_received()
+
+        def info(self) -> ClientPacketInfo:
+            self.calls.append("info")
+            return self.delegate.info()
+
+        def players(self) -> ClientPacketPlayers:
+            self.calls.append("players")
+            return self.delegate.players()
+
+        def rules(self) -> ClientPacketRules:
+            self.calls.append("rules")
+            return self.delegate.rules()
+
+    created: list[CustomProtocol] = []
+
+    def factory() -> CustomProtocol:
+        protocol = CustomProtocol()
+        created.append(protocol)
+        return protocol
+
+    def handler(server: UdpServer, data: bytes, addr: Address) -> None:
+        server.send(simple(source_info_payload(name="Custom")), addr)
+
+    async with udp_server(handler) as server:
+        client = AsyncA2S.from_addr(
+            "127.0.0.1",
+            server.port,
+            protocol_factory=factory,
+        )
+        async with client:
+            event = await asyncio.wait_for(client.info(), 1.0)
+
+    assert isinstance(event, ClientEventInfo)
+    assert len(created) == 1
+    assert created[0].calls == ["info"]

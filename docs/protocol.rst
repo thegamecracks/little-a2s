@@ -19,6 +19,7 @@ Protocols
 
 .. autoclass:: little_a2s.Dialect
    :no-inherited-members:
+.. autoclass:: little_a2s.A2SClientProtocolLike
 .. autoclass:: little_a2s.A2SClientProtocol
 .. autoclass:: little_a2s.A2SGoldsourceClientProtocol
 

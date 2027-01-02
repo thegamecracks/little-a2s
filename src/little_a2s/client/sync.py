@@ -32,7 +32,11 @@ from little_a2s.events import (
     ClientEventRules,
 )
 from little_a2s.packets import ClientPacket
-from little_a2s.protocol import A2SClientProtocol, Dialect
+from little_a2s.protocol import (
+    A2SClientProtocol,
+    A2SClientProtocolLike,
+    A2SGoldsourceClientProtocol,
+)
 
 __all__ = (
     "A2S",
@@ -70,6 +74,11 @@ class A2S:
         :meth:`~socket.socket.settimeout()` if desired, or use
         :meth:`from_addr()`, :meth:`from_ipv4()`, or :meth:`from_ipv6()` to
         construct the socket for you.
+    :param protocol_factory:
+        A callable creating one protocol instance per address identity.
+        Defaults to :attr:`default_protocol_factory`.
+
+        .. versionadded:: 1.0.0
 
     .. versionadded:: 0.2.0
 
@@ -96,11 +105,16 @@ class A2S:
     """
 
     buffer_size = 32768  # probably overkill?
+    default_protocol_factory: ClassVar[Callable[[], A2SClientProtocolLike]] = A2SClientProtocol
     _remote_addr: Address | None = None
-    _dialect: ClassVar[Dialect] = Dialect.SOURCE
     _info_event_type: ClassVar[type[ClientEvent]] = ClientEventInfo
 
-    def __init__(self, sock: socket.socket) -> None:
+    def __init__(
+        self,
+        sock: socket.socket,
+        *,
+        protocol_factory: Callable[[], A2SClientProtocolLike] | None = None,
+    ) -> None:
         """Initialize the client with the given UDP socket.
 
         See :doc:`/reference/client-behaviour` for socket validation and connected
@@ -115,7 +129,9 @@ class A2S:
             raise InvalidSocketTypeError
 
         self._sock = sock
-        self._core = ClientCore(self._create_protocol, subject="Socket")
+        if protocol_factory is None:
+            protocol_factory = self.default_protocol_factory
+        self._core = ClientCore(protocol_factory, subject="Socket")
         try:
             peer = sock.getpeername()
         except OSError as exc:
@@ -155,6 +171,7 @@ class A2S:
         timeout: float | None = DEFAULT_TIMEOUT,
         *,
         prefer_ipv4: bool = True,
+        protocol_factory: Callable[[], A2SClientProtocolLike] | None = None,
     ) -> Self:
         """Resolve the given host and create a connected A2S query.
 
@@ -192,10 +209,15 @@ class A2S:
         endpoint = resolve_endpoint(addresses, prefer_ipv4=prefer_ipv4)
         sock = endpoint.connect_socket(timeout=timeout)
 
-        return cls(sock)
+        return cls(sock, protocol_factory=protocol_factory)
 
     @classmethod
-    def from_ipv4(cls, timeout: float | None = DEFAULT_TIMEOUT) -> Self:
+    def from_ipv4(
+        cls,
+        timeout: float | None = DEFAULT_TIMEOUT,
+        *,
+        protocol_factory: Callable[[], A2SClientProtocolLike] | None = None,
+    ) -> Self:
         """Create an unconnected A2S query with a UDP IPv4 socket.
 
         This allows you to use the same socket with ``addr`` arguments::
@@ -216,10 +238,15 @@ class A2S:
         """
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         sock.settimeout(timeout)
-        return cls(sock)
+        return cls(sock, protocol_factory=protocol_factory)
 
     @classmethod
-    def from_ipv6(cls, timeout: float | None = DEFAULT_TIMEOUT) -> Self:
+    def from_ipv6(
+        cls,
+        timeout: float | None = DEFAULT_TIMEOUT,
+        *,
+        protocol_factory: Callable[[], A2SClientProtocolLike] | None = None,
+    ) -> Self:
         """Create an unconnected A2S query with a UDP IPv6 socket.
 
         This allows you to use the same socket with ``addr`` arguments::
@@ -240,7 +267,7 @@ class A2S:
         """
         sock = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         sock.settimeout(timeout)
-        return cls(sock)
+        return cls(sock, protocol_factory=protocol_factory)
 
     # Request methods
 
@@ -372,10 +399,6 @@ class A2S:
     def _get_addr(self, addr: Address | None) -> tuple[AddressIdentity, Address]:
         return self._core.normalize_request_address(self._remote_addr, addr)
 
-    def _create_protocol(self) -> A2SClientProtocol:
-        """Create the A2S protocol for this client's dialect."""
-        return A2SClientProtocol(dialect=self._dialect)
-
     def _send(
         self,
         t: type[ClientEventT],
@@ -462,5 +485,5 @@ class A2SGoldsource(A2S):
 
     """
 
-    _dialect = Dialect.GOLDSOURCE
+    default_protocol_factory = A2SGoldsourceClientProtocol
     _info_event_type = ClientEventGoldsourceInfo
