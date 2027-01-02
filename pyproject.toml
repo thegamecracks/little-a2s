@@ -156,6 +156,7 @@ exclude = [
     ".github",
     "node_modules",
     "vendor",
+    "wiki/raw",
 ]
 respect-gitignore = true
 
