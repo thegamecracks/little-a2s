@@ -110,6 +110,7 @@ PUBLIC_EXPORTS = [
     "ClientPacketRules",
     "Dialect",
     "A2SClientProtocol",
+    "A2SClientProtocolLike",
     "A2SGoldsourceClientProtocol",
     "MultiPartResponse",
     "Readable",

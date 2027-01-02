@@ -2,7 +2,7 @@
 
 import logging
 from enum import StrEnum
-from typing import assert_never
+from typing import Protocol, assert_never
 
 from little_a2s._enums import EnumReprMixin
 from little_a2s.errors import (
@@ -37,6 +37,7 @@ from little_a2s.reader import Reader
 
 __all__ = (
     "A2SClientProtocol",
+    "A2SClientProtocolLike",
     "A2SGoldsourceClientProtocol",
     "Dialect",
     "MultiPartResponse",  # backwards compatibility
@@ -68,6 +69,40 @@ class Dialect(EnumReprMixin, StrEnum):
     """Source framing."""
     GOLDSOURCE = "goldsource"
     """Goldsource framing."""
+
+
+class A2SClientProtocolLike(Protocol):
+    """The structural interface required by the A2S clients.
+
+    A protocol implementation parses datagrams for one server address and
+    creates request packets using its current challenge. The clients rely only
+    on this interface, so a game-specific implementation can be plugged in
+    through ``protocol_factory`` without subclassing
+    :class:`A2SClientProtocol`.
+
+    .. versionadded:: 1.0.0
+
+    """
+
+    def receive_datagram(self, data: bytes) -> None:
+        """Process a packet from the server."""
+        ...
+
+    def events_received(self) -> list[ClientEvent]:
+        """Return and clear all events queued since the previous call."""
+        ...
+
+    def info(self) -> ClientPacketInfo:
+        """Create an A2S_INFO packet from the current challenge."""
+        ...
+
+    def players(self) -> ClientPacketPlayers:
+        """Create an A2S_PLAYER packet from the current challenge."""
+        ...
+
+    def rules(self) -> ClientPacketRules:
+        """Create an A2S_RULES packet from the current challenge."""
+        ...
 
 
 class A2SClientProtocol:

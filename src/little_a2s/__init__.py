@@ -103,6 +103,7 @@ from .packets import (
 )
 from .protocol import (
     A2SClientProtocol as A2SClientProtocol,
+    A2SClientProtocolLike as A2SClientProtocolLike,
     A2SGoldsourceClientProtocol as A2SGoldsourceClientProtocol,
     Dialect as Dialect,
 )
