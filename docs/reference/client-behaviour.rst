@@ -98,6 +98,12 @@ Sequential requests may be issued within one context.
 framing, and :meth:`A2SGoldsource.info` waits for and returns
 :class:`ClientEventGoldsourceInfo`.
 
+Both client classes accept a ``protocol_factory`` callable and expose a
+``default_protocol_factory`` class attribute. The factory is called lazily to
+create one protocol instance per canonical address identity, and may be called
+more than once over a client's lifetime. Each call must return an independent
+:class:`A2SClientProtocolLike` implementation.
+
 .. _async-client-contract:
 
 Asynchronous client contract
@@ -218,3 +224,7 @@ exceptions as the synchronous client.
 :class:`AsyncA2SGoldsource` follows the same contract but uses Goldsource
 multipart framing, and :meth:`AsyncA2S.info` waits for and returns
 :class:`ClientEventGoldsourceInfo`.
+
+As with the synchronous clients, ``protocol_factory`` overrides the
+``default_protocol_factory`` class attribute and is called lazily for each
+canonical address identity.

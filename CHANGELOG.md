@@ -24,6 +24,7 @@ See the [migration guide](https://little-a2s.readthedocs.io/en/latest/howto/migr
 
 ### Added
 
+- Add the `A2SClientProtocolLike` structural interface and injectable `protocol_factory` support to sync and async clients, with a public `default_protocol_factory` class attribute for custom protocol implementations.
 - Add a migration guide covering v0.7.x to v1.0.0.
 - Export `ClientFactory` from `little_a2s.cli`, and export `Address` and `MultiAnyHeader` from `little_a2s`.
 - Add a full exception hierarchy overview to the errors reference.
